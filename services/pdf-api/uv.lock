@@ -5,10 +5,10 @@ resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin'",
     "python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
-    "python_full_version >= '3.14' and sys_platform == 'darwin'",
     "python_full_version < '3.14' and sys_platform == 'darwin'",
 ]
 
@@ -255,19 +255,19 @@ wheels = [
 
 [[package]]
 name = "docling"
-version = "2.152.0"
+version = "2.156.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docling-slim", extra = ["standard"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3c/5a/660f1f1950031c17d31d6b753d56def4fe4f68b07b345e8d9ce31d7def46/docling-2.152.0.tar.gz", hash = "sha256:bfd9904c0489a5c7688c4ca99ee3387c8c61ad4ac12de3b65235da40ea11c271", size = 9316, upload-time = "2026-11-23T13:33:05.14Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/77/0d/64bcf3f48c0eb1b4a369e1c4c0c6b87aa4ff4378263ff817b9f76a597978/docling-2.156.0.tar.gz", hash = "sha256:e7290002d50f105d8fbe77da44665aeee60fea138adaceb3847e51fb171af698", size = 9315, upload-time = "2026-12-02T10:15:17.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/e3/6d24b6b5e832f9c203aa3e9bff364d866a970d5224780cfb1824a49d2e5a/docling-2.152.0-py3-none-any.whl", hash = "sha256:0a88b84d2bfb4f0654232e58d6a8c14e4516d6a3bb1b7053162fd21f3ea12f0e", size = 5366, upload-time = "2026-11-23T13:33:03.935Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/04/78100f2c98ac8dc8474d84daca8948150cc9f511651e03a3aaf173e996db/docling-2.156.0-py3-none-any.whl", hash = "sha256:10bc0c1b4b11e9c8542f6d59636efa4d79a7e216b60f8958f471ffa88a8c3b38", size = 5367, upload-time = "2026-12-02T10:15:15.744Z" },
 ]
 
 [[package]]
 name = "docling-core"
-version = "2.108.0"
+version = "2.109.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "defusedxml" },
@@ -285,9 +285,9 @@ dependencies = [
     { name = "typer" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/bf/c33b425d1d38816225090c1f9564d8b9cf2bc8db95c66488a755c64bb663/docling_core-2.108.0.tar.gz", hash = "sha256:14176b28ec993584207b3b84dcc0cbd1c6f258cf66e2621f4fcee00d3301ab2b", size = 525056, upload-time = "2026-11-20T14:35:28.14Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/58/21/45e1d6c84a45d373c53502aa6b743158bd279988d9ee0291f1e731350470/docling_core-2.109.0.tar.gz", hash = "sha256:65341f0ca97a013b23019d06f19913e266ab6b6b005f7d9c0a9d8d472b20652c", size = 554069, upload-time = "2026-12-01T13:11:54.149Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b4/ff/2b5e353fb307916e0927692a5fe40285ce035f396e25f1cc3721cb1dbf5c/docling_core-2.108.0-py3-none-any.whl", hash = "sha256:ffda59d5f497aa2cf4d9b17fc706ea89a9e160ca0fdc502560bb31980d9c9036", size = 358558, upload-time = "2026-11-20T14:35:26.48Z" },
+    { url = "https://files.pythonhosted.org/packages/02/be/5c4c24586e14aaf5aa787541d83f6e056764ef4dcce120f3ff1995d6b722/docling_core-2.109.0-py3-none-any.whl", hash = "sha256:b1dcf44a288561f1d66d8d79fcbbd88c5e35ba51acaff1844cc5be185e4b1782", size = 367986, upload-time = "2026-12-01T13:11:52.284Z" },
 ]
 
 [package.optional-dependencies]
@@ -352,7 +352,7 @@ wheels = [
 
 [[package]]
 name = "docling-slim"
-version = "2.152.0"
+version = "2.156.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -365,9 +365,9 @@ dependencies = [
     { name = "requests" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e9/8b/57f8749209294b03376ba96fec7f0dc0569a2e222152258a0af9dff96f04/docling_slim-2.152.0.tar.gz", hash = "sha256:0ca80a276de1fa07cc42fedcced76176273bf1afc8c71e1f0d93583426052d12", size = 1079749, upload-time = "2026-11-23T13:31:43.25Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/50/80b368857136ee14784500f1d17b6f0d267c1a705e94981dce74c94a41c7/docling_slim-2.156.0.tar.gz", hash = "sha256:cc36ee00106c25654d3aec2b92bf7fc873e5ef937f6ab458b9951416f052a763", size = 1114656, upload-time = "2026-12-02T10:13:42.13Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/51/fd/ba7f060a559a336877769a4e1cad3efdc386061bdedc2747ab819626b6af/docling_slim-2.152.0-py3-none-any.whl", hash = "sha256:573edc5eae33f7ff29120636a78b6ce9e3205a927bedbb4b3501e3410a467349", size = 1291752, upload-time = "2026-11-23T13:31:41.079Z" },
+    { url = "https://files.pythonhosted.org/packages/58/59/0a71a6e38e0777c9e4f77100e02eff0289ce57bd578acd71d206dcf302c9/docling_slim-2.156.0-py3-none-any.whl", hash = "sha256:dc024f1a1c5546675531ac78dc090ea34037e799bcb0b18941a3cb2a828b7d34", size = 1331014, upload-time = "2026-12-02T10:13:40.251Z" },
 ]
 
 [package.optional-dependencies]
@@ -451,7 +451,7 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.165.0"
+version = "0.165.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -462,9 +462,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/27/f9/e7820ef181026fea100bde02d811445bf8e883362d7092b6928767147056/fastapi-0.165.0.tar.gz", hash = "sha256:dd94d4128319c1e1d50535ab023ab698f850a4d2822f0e181747b46f4ff3c0ab", size = 557984, upload-time = "2026-11-18T19:15:37.076Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/24/06/01d4248ce9aa478969328411e9028c04b07df549239f720457e0a3e8c7a7/fastapi-0.165.1.tar.gz", hash = "sha256:d8c10e536963d61a40379cc9e7e3dc677b4be27061aa4c8b5332dea7ec30c4a8", size = 558685, upload-time = "2026-12-03T13:11:39.62Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/c1/3b74c030262a1b38b1fee180f80b4007bbc11c9ac12028cb18c7bcecaec9/fastapi-0.165.0-py3-none-any.whl", hash = "sha256:896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b", size = 159475, upload-time = "2026-11-18T19:15:35.345Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/f7/7b5ee0a6b83e48196f2b7c7f407c917dbaa5996f37e91aa29e4c0f258fe7/fastapi-0.165.1-py3-none-any.whl", hash = "sha256:67064692e45839910709f7d39e1ebaafcc7af022e3b2e1d3a80eea6baceb3c8b", size = 159878, upload-time = "2026-12-03T13:11:38.202Z" },
 ]
 
 [[package]]
