@@ -16,6 +16,8 @@ async function emailSetting(key: string): Promise<string | null> {
 	return z.string().safeParse(row?.value).data ?? null;
 }
 
+const SENDER = { name: env.SMTP_FROM_NAME, address: env.SMTP_FROM_EMAIL };
+
 /** `from` is a no-reply relay, so replies need steering to a real mailbox. */
 async function resolveReplyTo(): Promise<string | null> {
 	return (await emailSetting("CONTACT_EMAIL")) || null;
@@ -109,7 +111,7 @@ export async function sendRawEmail(mail: RawEmail): Promise<void> {
 		mail.text ?? (mail.html ? textAlternative(mail.html) : undefined);
 	const replyTo = mail.replyTo || (await resolveReplyTo());
 	await transporter.sendMail({
-		from: env.SMTP_FROM_EMAIL,
+		from: SENDER,
 		to: mail.to,
 		cc: mail.cc?.length ? mail.cc : undefined,
 		bcc: mail.bcc?.length ? mail.bcc : undefined,
@@ -162,7 +164,7 @@ export async function sendEmail(
 
 		await sendWithRetry(() =>
 			transporter.sendMail({
-				from: env.SMTP_FROM_EMAIL,
+				from: SENDER,
 				to,
 				cc: template.ccEmails.length > 0 ? template.ccEmails : undefined,
 				bcc: template.bccEmails.length > 0 ? template.bccEmails : undefined,
@@ -250,7 +252,7 @@ export async function sendTestEmail(
 	const replyTo = await resolveReplyTo();
 
 	const mailOptions = {
-		from: env.SMTP_FROM_EMAIL,
+		from: SENDER,
 		to,
 		replyTo: replyTo || undefined,
 		subject: resolvedSubject,
