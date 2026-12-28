@@ -6,7 +6,6 @@ import {
 	setSettingFn,
 } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -34,7 +33,6 @@ export function ProgramThemeSection() {
 			});
 			toast.success("Program theme updated");
 		},
-		onError: (error) => toast.error(getErrorMessage(error)),
 	});
 
 	const authorInfoMutation = useMutation({
@@ -46,7 +44,6 @@ export function ProgramThemeSection() {
 			});
 			toast.success("Author info setting updated");
 		},
-		onError: (error) => toast.error(getErrorMessage(error)),
 	});
 
 	const current = theme ?? "default";

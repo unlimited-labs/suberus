@@ -1,0 +1,34 @@
+import type { MutationOptions } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { beforeEach, expect, it, vi } from "vitest";
+import { getContext } from "./root-provider";
+
+vi.mock("./offline", () => ({ setupOfflineProgram: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
+beforeEach(() => vi.clearAllMocks());
+
+async function fail(options: MutationOptions) {
+	const { queryClient } = getContext();
+	await queryClient
+		.getMutationCache()
+		.build(queryClient, {
+			mutationFn: () => Promise.reject(new Error("You cannot do that")),
+			...options,
+		})
+		.execute(undefined)
+		.catch(() => {});
+}
+
+it("shows the server's reason when a mutation does not handle its error", async () => {
+	await fail({});
+	expect(toast.error).toHaveBeenCalledExactlyOnceWith("You cannot do that");
+});
+
+it.each([
+	["its own onError", { onError: () => {} }],
+	["an inline error", { meta: { showsOwnError: true } }],
+])("stays quiet for a mutation with %s", async (_name, options) => {
+	await fail(options);
+	expect(toast.error).not.toHaveBeenCalled();
+});

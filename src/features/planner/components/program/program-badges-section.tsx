@@ -6,7 +6,6 @@ import { saveProgramBadgesFn } from "@/features/planner/api/badges";
 import { adminSettingQueryOptions } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import type { ProgramBadge } from "@/features/settings/types";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -43,7 +42,6 @@ function BadgesEditor({ saved }: { saved: ProgramBadge[] }) {
 			});
 			toast.success("Badges saved");
 		},
-		onError: (error) => toast.error(getErrorMessage(error)),
 	});
 
 	const patch = (id: string, fields: Partial<ProgramBadge>) =>

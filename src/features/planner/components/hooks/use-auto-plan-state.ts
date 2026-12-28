@@ -22,6 +22,7 @@ export function useAutoPlanState() {
 	const start = useMutation({
 		mutationFn: () => startAutoPlanFn(),
 		onSuccess: (res) => setJobId(res.jobId),
+		meta: { showsOwnError: true },
 	});
 
 	const sse = useJobSSE(jobId);
@@ -41,6 +42,7 @@ export function useAutoPlanState() {
 			toast.success("Auto-plan applied");
 			navigate({ to: "/admin/program-planner" });
 		},
+		meta: { showsOwnError: true },
 	});
 
 	const { running, proposal, errorMsg } = deriveAutoPlanState({
