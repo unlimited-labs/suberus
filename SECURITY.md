@@ -54,4 +54,4 @@ There is **no bug bounty programme** — this is an open-source project with no 
 
 ## Hardening for self-hosters
 
-Keep secrets in `.env` and never commit them, set a strong unique `AUTH_SECRET`, terminate TLS in front of the application, restrict the database to the application network, and redeploy the latest image regularly. Deployment and configuration guidance lives in the [documentation](https://docs.suberus.app).
+Keep secrets in `.env` and never commit them, set a strong unique `AUTH_SECRET`, terminate TLS in front of the application, restrict the database to the application network, and redeploy the latest image regularly. [`.env.example`](.env.example) lists the settings, [`deploy/common/compose.yml`](deploy/common/compose.yml) runs the shared services, and the [documentation](https://docs.suberus.app) covers running a conference.

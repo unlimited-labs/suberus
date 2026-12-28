@@ -1,6 +1,6 @@
 ---
 title: Activity log
-description: The immutable audit trail of everything that happens in the conference.
+description: The audit trail of everything that happens in the conference.
 sidebar:
   order: 10
 ---
@@ -28,6 +28,8 @@ history is shown on its detail page.
 | **Decision events** | Editor decisions, desk accept/reject, decision overrides. |
 | **Invitation events** | Created, used, cancelled. |
 | **Admin events** | Fee marked paid/unpaid. |
+| **Exhibitor events** | Application sent, approved, rejected, withdrawn. |
+| **Document events** | A document generated from a template, uploaded or deleted. |
 | **Settings events** | Changes to the [Conference tab](/settings/conference/), listing exactly which fields changed. Recorded whether the change came from the settings screen or from an [AI assistant](/managing/ai-assistant/). |
 | **E-mail not delivered** | An automatic email that the mail server refused, or that could not be sent after about three hours of repeated attempts: the subject, the address and the reason. See [Email Templates](/settings/email-templates/#when-the-mail-server-is-down). |
 | **MCP client events** | An outside application registering itself against the AI assistant connection (with its client ID, declared name and redirect URLs), and any later change to that declared metadata. |
@@ -40,9 +42,10 @@ MCP client registrations have no performer — nobody in Suberus triggers them,
 the outside application does — so they are shown as *system*, with the
 application's name as the subject.
 
-<Aside type="caution" title="Immutable by design">
-Activity records are **never edited or deleted** — that's what makes them
-trustworthy for disputes. Decisions, overrides, and desk actions all require a
+<Aside type="caution" title="Entries stay">
+Nobody can edit or delete an entry, and entries outlive what they describe. Deleting a
+submission or a user keeps them, but they no longer link to it, and what a deleted user
+did is shown as *system*. Desk actions, confirmed conditions and overrides all require a
 reason precisely so the log explains *why*, not just *what*.
 </Aside>
 
