@@ -23,7 +23,7 @@ function FailureReason({ error }: { error: string }) {
 		<button
 			className={`text-destructive mt-0.5 block text-left text-xs ${
 				open
-					? "max-w-md break-words whitespace-pre-wrap"
+					? "max-w-md wrap-break-word whitespace-pre-wrap"
 					: "max-w-48 cursor-pointer truncate"
 			}`}
 			data-testid="doc-error"
