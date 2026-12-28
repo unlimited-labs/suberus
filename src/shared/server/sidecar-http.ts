@@ -66,3 +66,40 @@ export function sidecarBase(url: string | undefined, envName: string): string {
 	if (!url) throw new Error(`${envName} is not configured`);
 	return url.replace(/\/+$/, "");
 }
+
+export interface SidecarHealth {
+	status: "healthy" | "unavailable";
+	message: string;
+}
+
+/** Trusts the body, not the status code: any other service answers 200 too. */
+export async function probeSidecar(
+	url: string | undefined,
+	envName: string,
+	name: string,
+): Promise<SidecarHealth> {
+	if (!url) {
+		return { status: "unavailable", message: `${envName} not configured` };
+	}
+	try {
+		const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+		if (!response.ok) {
+			return {
+				status: "unavailable",
+				message: `${name} returned ${response.status}`,
+			};
+		}
+		// SAFETY: only `status` is read, and a missing one counts as unhealthy.
+		const body = (await response.json().catch(() => null)) as {
+			status?: string;
+		} | null;
+		return body?.status === "healthy"
+			? { status: "healthy", message: "Connected" }
+			: {
+					status: "unavailable",
+					message: `${name} did not report healthy status`,
+				};
+	} catch {
+		return { status: "unavailable", message: `Cannot reach ${name}` };
+	}
+}

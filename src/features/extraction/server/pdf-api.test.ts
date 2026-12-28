@@ -47,12 +47,21 @@ describe("checkPdfApiHealth", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it("reports healthy when the service returns ok", async () => {
-		fetchMock.mockResolvedValue(res({ ok: true }));
+	it("reports healthy when the service says so in the body", async () => {
+		fetchMock.mockResolvedValue(res({ ok: true, json: { status: "healthy" } }));
 		const { checkPdfApiHealth } = await load();
 		expect(await checkPdfApiHealth()).toEqual({
 			status: "healthy",
 			message: "Connected",
+		});
+	});
+
+	it("does not take another service's 200 for a healthy pdf-api", async () => {
+		fetchMock.mockResolvedValue(res({ ok: true, json: { hello: "world" } }));
+		const { checkPdfApiHealth } = await load();
+		expect(await checkPdfApiHealth()).toEqual({
+			status: "unavailable",
+			message: "PDF API did not report healthy status",
 		});
 	});
 
@@ -70,7 +79,7 @@ describe("checkPdfApiHealth", () => {
 		const { checkPdfApiHealth } = await load();
 		expect(await checkPdfApiHealth()).toEqual({
 			status: "unavailable",
-			message: "Cannot reach PDF API service",
+			message: "Cannot reach PDF API",
 		});
 	});
 });
@@ -100,7 +109,7 @@ describe("getPdfApiMarkdown", () => {
 		fetchMock.mockImplementation((url: string) =>
 			isMarkdown(url)
 				? Promise.resolve(res({ ok: true, json: { markdown: "# Title" } }))
-				: Promise.resolve(res({ ok: true })),
+				: Promise.resolve(res({ ok: true, json: { status: "healthy" } })),
 		);
 		const { getPdfApiMarkdown } = await load();
 		expect(await getPdfApiMarkdown(buffer, "paper.pdf")).toBe("# Title");
@@ -122,7 +131,7 @@ describe("getPdfApiMarkdown", () => {
 		fetchMock.mockImplementation((url: string) =>
 			isMarkdown(url)
 				? Promise.resolve(res({ ok: true, json: { markdown: "ok" } }))
-				: Promise.resolve(res({ ok: true })),
+				: Promise.resolve(res({ ok: true, json: { status: "healthy" } })),
 		);
 		const { getPdfApiMarkdown } = await load();
 		await getPdfApiMarkdown(buffer, "paper.pdf");
@@ -134,7 +143,7 @@ describe("getPdfApiMarkdown", () => {
 		fetchMock.mockImplementation((url: string) =>
 			isMarkdown(url)
 				? Promise.resolve(res({ ok: false, status: 422 }))
-				: Promise.resolve(res({ ok: true })),
+				: Promise.resolve(res({ ok: true, json: { status: "healthy" } })),
 		);
 		const { getPdfApiMarkdown } = await load();
 		expect(await getPdfApiMarkdown(buffer, "paper.pdf")).toBeNull();
@@ -144,7 +153,7 @@ describe("getPdfApiMarkdown", () => {
 		fetchMock.mockImplementation((url: string) =>
 			isMarkdown(url)
 				? Promise.resolve(res({ ok: true, json: {} }))
-				: Promise.resolve(res({ ok: true })),
+				: Promise.resolve(res({ ok: true, json: { status: "healthy" } })),
 		);
 		const { getPdfApiMarkdown } = await load();
 		expect(await getPdfApiMarkdown(buffer, "paper.pdf")).toBeNull();
@@ -157,7 +166,7 @@ describe("getPdfApiMarkdown", () => {
 				markdownCalls++;
 				return Promise.reject(new Error("network down"));
 			}
-			return Promise.resolve(res({ ok: true }));
+			return Promise.resolve(res({ ok: true, json: { status: "healthy" } }));
 		});
 		const { getPdfApiMarkdown } = await load();
 		expect(await getPdfApiMarkdown(buffer, "paper.pdf")).toBeNull();
