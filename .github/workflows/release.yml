@@ -38,11 +38,14 @@ jobs:
           ref: ${{ steps.ref.outputs.sha }}
 
       # The docker-bake.hcl of an old ref tags every build as latest.
-      - name: Use the bake file of this workflow
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+      - name: Drop the fixed latest tags
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.ref != 'master' }}
+        env:
+          TAG: check
         run: |
-          git fetch --depth=1 origin "$GITHUB_SHA"
-          git show FETCH_HEAD:docker-bake.hcl > docker-bake.hcl
+          sed -i '/[:-]latest",\?$/d' docker-bake.hcl
+          docker buildx bake --print > "$RUNNER_TEMP/bake.json"
+          if grep -E '[:-]latest"' "$RUNNER_TEMP/bake.json"; then exit 1; fi
 
       - id: meta
         run: |

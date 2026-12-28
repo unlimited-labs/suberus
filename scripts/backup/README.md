@@ -146,7 +146,8 @@ the old names in both files again.
 can give them up, drop the database it filled and repeat with `--allow-missing-files`.
 The restored database then loses its records of the files that are not in the bucket
 either: the submissions stay, without that file. Keep the printed list to know whom
-to ask for a new copy.
+to ask for a new copy. It can also name review files (`reviews/...`) and attachments of
+bulk e-mails (`campaigns/...`): attach those again before you send the restored draft.
 
 **When `PG_USER` is not a Postgres superuser** it may create neither a database nor
 the `vector` extension. Prepare the target as an admin, then pass it with

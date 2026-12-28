@@ -116,7 +116,7 @@ VERIFY_PG_DB="$TARGET_DB" VERIFY_BUCKET="$TARGET_BUCKET" \
 
 # A record without its file would make every later backup.sh fail.
 if [[ -s "$missing_list" ]]; then
-  log "removing the records of the missing files"
+  log "removing the records of the missing files; attach the campaigns/ ones again before sending those drafts"
   target_psql -c 'CREATE TEMP TABLE missing (key text)' -c '\copy missing FROM pstdin' \
     -c 'DELETE FROM files WHERE "storageKey" IN (SELECT key FROM missing)' < "$missing_list"
 fi
