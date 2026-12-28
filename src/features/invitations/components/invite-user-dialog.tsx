@@ -52,10 +52,11 @@ export function InviteUserDialog({
 		defaultValues,
 		validators: { onChange: inviteSchema, onSubmit: inviteSchema },
 		onSubmit: async ({ value, formApi }) => {
+			let emailSent: boolean;
 			try {
-				await createInvitationFn({
+				({ emailSent } = await createInvitationFn({
 					data: { email: value.email.trim(), role: value.role },
-				});
+				}));
 			} catch (error) {
 				const msg = getErrorMessage(error, "Failed to send invitation");
 				toast.error(
@@ -65,7 +66,13 @@ export function InviteUserDialog({
 				);
 				return;
 			}
-			toast.success("Invitation sent");
+			if (emailSent) {
+				toast.success("Invitation sent");
+			} else {
+				toast.warning(
+					"Invitation created, but the email could not be sent — check SMTP and that the “Invitation” template is enabled, then use Resend",
+				);
+			}
 			formApi.reset();
 			onOpenChange(false);
 			onSuccess();
