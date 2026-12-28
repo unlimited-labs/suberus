@@ -346,6 +346,18 @@ export const auth = betterAuth({
 	databaseHooks: {
 		session: {
 			create: {
+				before: async (session) => {
+					const user = await prisma.user.findUnique({
+						where: { id: session.userId },
+						select: { isActive: true },
+					});
+					if (user && !user.isActive) {
+						throw new APIError("FORBIDDEN", {
+							message:
+								"This account has been deactivated. Contact the organizers.",
+						});
+					}
+				},
 				after: async (session) => {
 					await prisma.user.update({
 						where: { id: session.userId },

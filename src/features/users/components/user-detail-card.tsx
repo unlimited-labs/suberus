@@ -38,15 +38,15 @@ interface UserDetailCardProps {
 
 export function UserDetailCard({ user }: UserDetailCardProps) {
 	const {
+		user: currentUser,
 		canChangeRoles,
 		canAssignAdminRole,
 		canEditProfiles,
 		canDeleteUsers,
 	} = useAdminAuth();
+	const canManageAccount = canAssignAdminRole || user.role !== "ADMIN";
 	const canChangeThisRole =
-		canChangeRoles &&
-		(canAssignAdminRole || user.role !== "ADMIN") &&
-		user.role !== "EXHIBITOR";
+		canChangeRoles && canManageAccount && user.role !== "EXHIBITOR";
 	const { formatDateTime } = useDateFormat();
 	const fmtDate = (date: Date | null) => (date ? formatDateTime(date) : "—");
 
@@ -95,6 +95,8 @@ export function UserDetailCard({ user }: UserDetailCardProps) {
 					canChangeThisRole={canChangeThisRole}
 					canDeleteUsers={canDeleteUsers}
 					canEditProfiles={canEditProfiles}
+					canManageAccount={canManageAccount}
+					canToggleActive={canManageAccount && user.id !== currentUser?.id}
 					isPending={isPending}
 					isResendPending={isResendPending}
 					onChangeRole={() => setRoleDialogOpen(true)}
@@ -117,6 +119,7 @@ export function UserDetailCard({ user }: UserDetailCardProps) {
 
 				<SectionCard icon={IconUserCircle} title="Account Information">
 					<UserAccountSection
+						canVerifyEmail={canManageAccount}
 						fmtDate={fmtDate}
 						isPending={isPending}
 						onVerifyEmail={handleVerifyEmail}

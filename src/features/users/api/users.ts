@@ -75,8 +75,12 @@ export const createAdminUser = createServerFn({ method: "POST" })
 export const resendSetPasswordEmail = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(userIdInput)
-	.handler(async ({ data }) => {
-		return resendSetPasswordLink(data.id);
+	.handler(async ({ data, context }) => {
+		return resendSetPasswordLink(data.id, {
+			id: context.user.id,
+			// SAFETY: session role mirrors the DB enum column.
+			role: context.user.role as UserRole,
+		});
 	});
 
 export const patchAdminUser = createServerFn({ method: "POST" })

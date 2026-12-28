@@ -627,17 +627,14 @@ test.describe("Admin Users Management", () => {
 	test.describe("User Status Toggle", () => {
 		test("can toggle user active status", async ({ adminUsersPage, userDetailPage, page }) => {
 			test.slow(); // Toggle + restore requires multiple mutations and query invalidations
-			// Start from a known state: the menu item shown depends on it, and a
-			// sibling test may have left the seeded user deactivated.
-			const { getPrisma } = await import("../helpers/test-db")
-			await getPrisma().user.update({
-				where: { email: TEST_USER.email },
-				data: { isActive: true },
-			})
+			// Deactivating ends every session of the account, so never use a shared one.
+			const id = randomUUID().slice(0, 8)
+			const target = { email: `toggle-${id}@e2e.local`, firstName: "Toggle", lastName: id }
+			const { id: targetId } = await createTestUser(target)
 
 			await adminUsersPage.goto()
 			await adminUsersPage.waitForLoad()
-			await adminUsersPage.openUserDetail(TEST_USER)
+			await adminUsersPage.openUserDetail(target)
 
 			// Each menu item selection closes the dropdown, so reopen between steps.
 			await userDetailPage.openActions()
@@ -652,6 +649,7 @@ test.describe("Admin Users Management", () => {
 
 			const errorToast = adminUsersPage.page.locator("[data-sonner-toast][data-type='error']")
 			await expect(errorToast).not.toBeVisible({ timeout: 1000 })
+			await deleteTestUser(targetId)
 		})
 	})
 
@@ -969,7 +967,7 @@ test.describe("Admin Users Management", () => {
 			await expect(page.getByRole("option", { name: "Administrator" })).toHaveCount(0)
 		})
 
-		test("editor cannot change an admin's role", async ({ page, userDetailPage }) => {
+		test("editor cannot manage an admin's account", async ({ page, userDetailPage }) => {
 			await loginAs(page, EDITOR_USER, { clearCookies: true })
 
 			const { getPrisma } = await import("../helpers/test-db")
@@ -978,7 +976,10 @@ test.describe("Admin Users Management", () => {
 			await expect(userDetailPage.getUserEmail()).toBeVisible({ timeout: 10000 })
 
 			await userDetailPage.openActions()
+			await expect(page.getByTestId("add-submission-action")).toBeVisible()
 			await expect(userDetailPage.changeRoleButton).not.toBeVisible()
+			await expect(userDetailPage.deactivateButton).not.toBeVisible()
+			await expect(userDetailPage.resendSetPasswordButton).not.toBeVisible()
 		})
 	})
 })

@@ -11,6 +11,7 @@ interface UserAccountSectionProps {
 	user: AdminUserDetail;
 	fmtDate: (date: Date | null) => string;
 	isPending: boolean;
+	canVerifyEmail: boolean;
 	onVerifyEmail: () => void;
 }
 
@@ -18,6 +19,7 @@ export function UserAccountSection({
 	user,
 	fmtDate,
 	isPending,
+	canVerifyEmail,
 	onVerifyEmail,
 }: UserAccountSectionProps) {
 	return (
@@ -40,15 +42,17 @@ export function UserAccountSection({
 					<>
 						<IconMailX className="size-4 text-yellow-600" />
 						<span className="text-yellow-600">Email not verified</span>
-						<Button
-							className="ml-2 h-7"
-							disabled={isPending}
-							onClick={onVerifyEmail}
-							size="sm"
-							variant="outline"
-						>
-							Verify
-						</Button>
+						{canVerifyEmail && (
+							<Button
+								className="ml-2 h-7"
+								disabled={isPending}
+								onClick={onVerifyEmail}
+								size="sm"
+								variant="outline"
+							>
+								Verify
+							</Button>
+						)}
 					</>
 				)}
 			</div>

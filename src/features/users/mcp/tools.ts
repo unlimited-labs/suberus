@@ -87,7 +87,7 @@ const updateUser = defineTool({
 	name: "users_update",
 	title: "Update user status",
 	description:
-		"Change role, active/late-submission flags, fee status or email verification. For name, email and billing details use users_update_profile.",
+		"Change role, active/late-submission flags, fee status or email verification. isActive=false signs the user out everywhere and blocks sign-in. Editors can change only the fee status of an admin. For name, email and billing details use users_update_profile.",
 	input: userPatchInput,
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_USERS_WRITE,

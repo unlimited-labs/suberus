@@ -6,6 +6,7 @@ import {
 } from "@/features/activity-log/server/activity-log";
 import { updateUserAuditingBilling } from "@/features/activity-log/server/billing-change-audit";
 import { activityDetail } from "@/features/activity-log/types";
+import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import {
 	billingColumnsToDb,
 	type InvoiceState,
@@ -540,6 +541,21 @@ export interface RoleChangePerformer {
 	role: UserRole;
 }
 
+export async function assertCanManageAccounts(
+	performer: RoleChangePerformer,
+	targetUserIds: string[],
+): Promise<void> {
+	if (performer.role === "ADMIN") return;
+	const adminTargets = await prisma.user.count({
+		where: { id: { in: targetUserIds }, role: "ADMIN" },
+	});
+	if (adminTargets > 0) {
+		throw new Response("Only an admin can manage an admin's account", {
+			status: 403,
+		});
+	}
+}
+
 async function assertRoleChangeAllowed(
 	performer: RoleChangePerformer,
 	targetUserIds: string[],
@@ -548,21 +564,12 @@ async function assertRoleChangeAllowed(
 	if (targetUserIds.includes(performer.id)) {
 		throw new Response("You cannot change your own role", { status: 403 });
 	}
-	if (performer.role !== "ADMIN") {
-		if (newRole === "ADMIN") {
-			throw new Response("Only an admin can grant the ADMIN role", {
-				status: 403,
-			});
-		}
-		const adminTargets = await prisma.user.count({
-			where: { id: { in: targetUserIds }, role: "ADMIN" },
+	if (performer.role !== "ADMIN" && newRole === "ADMIN") {
+		throw new Response("Only an admin can grant the ADMIN role", {
+			status: 403,
 		});
-		if (adminTargets > 0) {
-			throw new Response("Only an admin can change an admin's role", {
-				status: 403,
-			});
-		}
 	}
+	await assertCanManageAccounts(performer, targetUserIds);
 }
 
 export interface ChangeUserRoleInput {
@@ -630,6 +637,7 @@ export async function toggleUserActive(
 			where: { id: data.userId },
 			data: { isActive: data.isActive },
 		});
+		if (!data.isActive) await revokeUserAccess(tx, data.userId);
 
 		await logActivityTx(tx, {
 			type: "USER_TOGGLED_ACTIVE",
@@ -989,6 +997,20 @@ export async function patchUser(
 			"markFeePaid needs feeType, feeAmount and feeCurrency; to take them from the configured fee types, use the mark-fee-paid action instead",
 			{ status: 400 },
 		);
+	}
+
+	// Fee status is bookkeeping, not account access, so editors keep it for admins too.
+	const managesAccount = [
+		data.role,
+		data.isActive,
+		data.allowLateSubmission,
+		data.verifyEmail,
+	].some((value) => value !== undefined);
+	if (managesAccount) await assertCanManageAccounts(performer, [data.id]);
+	if (data.isActive === false && data.id === performer.id) {
+		throw new Response("You cannot deactivate your own account", {
+			status: 403,
+		});
 	}
 
 	if (data.role !== undefined) {

@@ -32,6 +32,8 @@ interface UserDetailHeaderProps {
 	user: AdminUserDetail;
 	canEditProfiles: boolean;
 	canChangeThisRole: boolean;
+	canManageAccount: boolean;
+	canToggleActive: boolean;
 	canDeleteUsers: boolean;
 	isPending: boolean;
 	isResendPending: boolean;
@@ -54,6 +56,8 @@ export function UserDetailHeader({
 	user,
 	canEditProfiles,
 	canChangeThisRole,
+	canManageAccount,
+	canToggleActive,
 	canDeleteUsers,
 	isPending,
 	isResendPending,
@@ -110,36 +114,40 @@ export function UserDetailHeader({
 									Change Role
 								</DropdownMenuItem>
 							)}
-							<DropdownMenuItem disabled={isPending} onClick={onToggleActive}>
-								{user.isActive ? (
-									<>
-										<IconUserX className="mr-2 size-4" />
-										Deactivate
-									</>
-								) : (
-									<>
-										<IconUserCheck className="mr-2 size-4" />
-										Activate
-									</>
-								)}
-							</DropdownMenuItem>
-							<DropdownMenuItem
-								data-testid="toggle-late-submission"
-								disabled={isPending}
-								onClick={onToggleLateSubmission}
-							>
-								{user.allowLateSubmission ? (
-									<>
-										<IconClockX className="mr-2 size-4" />
-										Disallow late submission
-									</>
-								) : (
-									<>
-										<IconClockPlus className="mr-2 size-4" />
-										Allow late submission
-									</>
-								)}
-							</DropdownMenuItem>
+							{canToggleActive && (
+								<DropdownMenuItem disabled={isPending} onClick={onToggleActive}>
+									{user.isActive ? (
+										<>
+											<IconUserX className="mr-2 size-4" />
+											Deactivate
+										</>
+									) : (
+										<>
+											<IconUserCheck className="mr-2 size-4" />
+											Activate
+										</>
+									)}
+								</DropdownMenuItem>
+							)}
+							{canManageAccount && (
+								<DropdownMenuItem
+									data-testid="toggle-late-submission"
+									disabled={isPending}
+									onClick={onToggleLateSubmission}
+								>
+									{user.allowLateSubmission ? (
+										<>
+											<IconClockX className="mr-2 size-4" />
+											Disallow late submission
+										</>
+									) : (
+										<>
+											<IconClockPlus className="mr-2 size-4" />
+											Allow late submission
+										</>
+									)}
+								</DropdownMenuItem>
+							)}
 							<DropdownMenuItem asChild>
 								<Link
 									data-testid="add-submission-action"
@@ -150,14 +158,16 @@ export function UserDetailHeader({
 									Add submission
 								</Link>
 							</DropdownMenuItem>
-							<DropdownMenuItem
-								data-testid="resend-set-password"
-								disabled={isResendPending}
-								onClick={onResendSetPassword}
-							>
-								<IconMailForward className="mr-2 size-4" />
-								Resend set-password link
-							</DropdownMenuItem>
+							{canManageAccount && (
+								<DropdownMenuItem
+									data-testid="resend-set-password"
+									disabled={isResendPending}
+									onClick={onResendSetPassword}
+								>
+									<IconMailForward className="mr-2 size-4" />
+									Resend set-password link
+								</DropdownMenuItem>
+							)}
 							<DropdownMenuItem
 								data-testid="generate-document-action"
 								onClick={onGenerateDocument}

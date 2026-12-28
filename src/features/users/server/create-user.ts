@@ -13,6 +13,7 @@ import { upsertAffiliation } from "@/shared/server/affiliations";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import { linkCoAuthorsByEmail } from "@/shared/server/link-coauthors";
+import { assertCanManageAccounts, type RoleChangePerformer } from "./users";
 
 const SET_PASSWORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -110,7 +111,10 @@ export async function createUserByAdmin(
 
 export async function resendSetPasswordLink(
 	userId: string,
+	performer: RoleChangePerformer,
 ): Promise<{ emailSent: boolean }> {
+	await assertCanManageAccounts(performer, [userId]);
+
 	const user = await prisma.user.findUnique({
 		where: { id: userId },
 		select: { email: true, firstName: true },
