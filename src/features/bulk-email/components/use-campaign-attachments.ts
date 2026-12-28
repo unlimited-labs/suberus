@@ -6,8 +6,10 @@ import {
 	deleteBulkEmailAttachment,
 	uploadBulkEmailAttachment,
 } from "@/features/bulk-email/api/bulk-email";
-import { MAX_ATTACHMENT_FILE_BYTES } from "@/features/bulk-email/lib/attachment-limits";
-import { EMAIL_ATTACHMENT_EXTENSIONS } from "@/features/settings/file-types";
+import {
+	EMAIL_ATTACHMENT_EXTENSIONS,
+	MAX_ATTACHMENT_FILE_BYTES,
+} from "@/features/bulk-email/lib/attachment-limits";
 import { getErrorMessage } from "@/shared/lib/error-message";
 
 function extensionOf(name: string): string {

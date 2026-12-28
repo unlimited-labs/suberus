@@ -5,8 +5,8 @@ import {
 	IconUpload,
 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+import { EMAIL_ATTACHMENT_ACCEPT_ATTRIBUTE } from "@/features/bulk-email/lib/attachment-limits";
 import type { CampaignAttachment } from "@/features/bulk-email/server/attachments";
-import { EMAIL_ATTACHMENT_ACCEPT_ATTRIBUTE } from "@/features/settings/file-types";
 import { cn, formatFileSize } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { useCampaignAttachments } from "./use-campaign-attachments";
