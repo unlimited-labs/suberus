@@ -2,6 +2,7 @@ import { activityDetail } from "@/features/activity-log/types";
 import {
 	DOCUMENT_GENERATE_QUEUE,
 	ENQUEUE_OPTS,
+	uploadedDocumentKey,
 } from "@/features/documents/server/generate";
 import {
 	displayName,
@@ -11,6 +12,7 @@ import { getSigningConfig } from "@/features/settings/server/document-signing";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/db.server";
 import { ensureQueueAndSend } from "@/shared/server/queue";
+import { fileExists } from "@/shared/server/storage";
 
 interface BulkSkip {
 	userId: string;
@@ -124,18 +126,31 @@ export async function startBulk(opts: {
  * the public verifier. Reset each signed doc to PENDING and re-enqueue it by id:
  * the worker re-renders from the template and re-signs with the CURRENT cert,
  * overwriting the same (deterministic) storage key — so no orphan rows are left.
+ * A document whose template is gone and that has no uploaded original can't be
+ * rebuilt: it keeps its file and the old signature, counted in `skipped`.
  * No-op unless signing is currently enabled (re-rendering with signing off would
  * silently strip signatures and re-notify participants for nothing).
  */
-export async function resignSignedDocuments(): Promise<{ count: number }> {
+export async function resignSignedDocuments(): Promise<{
+	count: number;
+	skipped: number;
+}> {
 	const signing = await getSigningConfig();
-	if (!signing?.enabled) return { count: 0 };
+	if (!signing?.enabled) return { count: 0, skipped: 0 };
 
-	const docs = await prisma.generatedDocument.findMany({
+	const signedDocs = await prisma.generatedDocument.findMany({
 		where: { signed: true },
-		select: { id: true },
+		select: { id: true, templateId: true },
 	});
-	if (docs.length === 0) return { count: 0 };
+	const rebuildable = await Promise.all(
+		signedDocs.map(
+			async (d) =>
+				d.templateId !== null || (await fileExists(uploadedDocumentKey(d.id))),
+		),
+	);
+	const docs = signedDocs.filter((_, i) => rebuildable[i]);
+	const skipped = signedDocs.length - docs.length;
+	if (docs.length === 0) return { count: 0, skipped };
 
 	await prisma.generatedDocument.updateMany({
 		where: { id: { in: docs.map((d) => d.id) } },
@@ -150,7 +165,7 @@ export async function resignSignedDocuments(): Promise<{ count: number }> {
 			),
 		),
 	);
-	return { count: docs.length };
+	return { count: docs.length, skipped };
 }
 
 export interface BatchProgress {

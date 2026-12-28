@@ -113,10 +113,18 @@ const resignAfterRotation = async () => {
 			return;
 		}
 		// SAFETY: shape is the service's documented response contract; a mismatch surfaces on first field read.
-		const { count } = (await res.json()) as { count: number };
+		const { count, skipped } = (await res.json()) as {
+			count: number;
+			skipped: number;
+		};
 		if (count > 0) {
 			toast.success(
 				`Re-signing ${count} previously signed document(s) with the new certificate`,
+			);
+		}
+		if (skipped > 0) {
+			toast.warning(
+				`${skipped} document(s) keep the old signature: their template was deleted, so they can't be re-issued`,
 			);
 		}
 	} catch (e) {
