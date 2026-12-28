@@ -9,6 +9,7 @@ import {
 } from "@/features/users/labels";
 import type { SurveyQuestionType } from "@/generated/prisma/enums";
 import type { AdminUser } from "./users";
+import type { VatIdConsultationSummary } from "./vat-id-consultations";
 
 export type ExportUser = Pick<
 	AdminUser,
@@ -33,7 +34,7 @@ export type ExportUser = Pick<
 	| "createdAt"
 	| "lastLoginAt"
 	| "surveyAnswers"
->;
+> & { latestVatIdConsultation: VatIdConsultationSummary | null };
 
 export interface ExportQuestion {
 	id: string;
@@ -87,6 +88,19 @@ function vatIdCheckColumns(
 	};
 }
 
+function vatIdConsultationColumns(
+	consultation: ExportUser["latestVatIdConsultation"],
+	fmtDate: FormatExportDate,
+) {
+	return {
+		"VAT ID consultation number": consultation?.requestIdentifier ?? "",
+		"VAT ID consultation date": fmtDate(consultation?.checkedAt),
+		"VAT ID consultation status": consultation
+			? vatIdStatusLabels[consultation.status]
+			: "",
+	};
+}
+
 export function buildUserExportRow(
 	user: ExportUser,
 	questions: ExportQuestion[],
@@ -106,6 +120,7 @@ export function buildUserExportRow(
 		"Fee Paid At": fmtDate(user.fee?.paidAt),
 		...billingColumns(user),
 		...vatIdCheckColumns(user.vatIdCheck, fmtDate),
+		...vatIdConsultationColumns(user.latestVatIdConsultation, fmtDate),
 		"Registration Date": fmtDate(user.createdAt),
 		"Last Login": fmtDate(user.lastLoginAt),
 		...buildSurveyColumns(user.surveyAnswers, questions),

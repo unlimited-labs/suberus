@@ -16,6 +16,7 @@ import { Button } from "@/shared/ui/button";
 import { BillingChangedAfterPayment } from "./billing-changed-after-payment";
 import { useRecheckVatId } from "./use-recheck-vat-id";
 import { VatIdStatusIcon } from "./user-invoice-cells";
+import { VatIdConsultations } from "./vat-id-consultations";
 
 function BillingRow({
 	label,
@@ -115,6 +116,7 @@ function VatIdRow({
 						{registry}
 					</span>
 				)}
+				<VatIdConsultations consultations={user.vatIdConsultations} />
 			</dd>
 		</div>
 	);

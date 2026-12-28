@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx"
 import {
 	createFee,
 	createTestUser,
@@ -48,6 +49,13 @@ test.describe.serial("Users - Billing details", () => {
 			update: { status: "VERIFIED", source: "VIES", registryName: "UNIWERSYTET JAGIELLOŃSKI", checkedAt: new Date() },
 		})
 
+		await db.vatIdConsultation.createMany({
+			data: [
+				{ vatId, status: "NOT_FOUND", source: "VIES", requestIdentifier: "OLDER-NUMBER", checkedAt: new Date("2026-10-01T10:00:00Z") },
+				{ vatId, status: "VERIFIED", source: "MF", requestIdentifier: "NEWEST-NUMBER", checkedAt: new Date("2026-11-01T10:00:00Z") },
+			],
+		})
+
 		changed = await createTestUser({
 			email: `billing-changed-${stamp}@e2e.local`,
 			firstName: "Billing",
@@ -79,6 +87,7 @@ test.describe.serial("Users - Billing details", () => {
 		await getPrisma().activityLog.deleteMany({ where: { userId: changed.id } })
 		await deleteTestUser(changed.id)
 		await getPrisma().vatIdCheck.deleteMany({ where: { vatId } })
+		await getPrisma().vatIdConsultation.deleteMany({ where: { vatId } })
 		await restore()
 	})
 
@@ -133,6 +142,28 @@ test.describe.serial("Users - Billing details", () => {
 		await expect(section).toContainText("Verified")
 		await expect(section).toContainText("Registry: UNIWERSYTET JAGIELLOŃSKI")
 		await expect(section.getByRole("button", { name: "Re-check" })).toBeVisible()
+	})
+
+	test("user detail lists the consultation numbers, newest first", async ({ page }) => {
+		await page.goto(`/admin/users/${requested.id}`)
+
+		const consultations = page.getByTestId("vat-id-consultations")
+		await consultations.getByRole("button", { name: "Consultation numbers (2)" }).click()
+		const items = consultations.getByRole("listitem")
+		await expect(items).toContainText(["NEWEST-NUMBER", "OLDER-NUMBER"])
+		await expect(items.first()).toContainText("Polish VAT payer list · Verified")
+		await expect(items.last()).toContainText("VIES · Not found")
+	})
+
+	test("the XLSX export carries the latest consultation number", async ({ page }) => {
+		const response = await page.request.get("/api/admin/users/export")
+		expect(response.status()).toBe(200)
+		const wb = XLSX.read(await response.body(), { type: "buffer" })
+		const rows = XLSX.utils.sheet_to_json<Record<string, string>>(wb.Sheets[wb.SheetNames[0]])
+		const row = rows.find((r) => r.Email === requested.email)
+		expect(row?.["VAT ID consultation number"]).toBe("NEWEST-NUMBER")
+		expect(row?.["VAT ID consultation status"]).toBe("Verified")
+		expect(row?.["VAT ID consultation date"]).toBeTruthy()
 	})
 
 	test("Incomplete users reach a Bulk email draft through the filter and select-all", async ({
