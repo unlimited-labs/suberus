@@ -63,6 +63,7 @@ test.describe.serial("Planner — Break editor", () => {
 		await plannerPage.goto();
 		await plannerPage.openBreakEditor(breakId);
 		await plannerPage.page.getByTestId("break-editor-delete").click();
+		await plannerPage.confirmDelete("Delete break");
 
 		const db = getPrisma();
 		await expect

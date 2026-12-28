@@ -9,7 +9,6 @@ import {
 import {
 	assignChairFn,
 	continueSeriesFn,
-	deleteSessionFn,
 	removeChairFn,
 	splitSessionFn,
 	updateSessionFn,
@@ -76,10 +75,5 @@ export function useSessionEditorMutations(sessionId: string) {
 			if (r !== null) toast.success("Session split");
 			return r;
 		},
-		deleteSession: () =>
-			run(
-				() => deleteSessionFn({ data: { id: sessionId } }),
-				"Failed to delete session",
-			),
 	};
 }

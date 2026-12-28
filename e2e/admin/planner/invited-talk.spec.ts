@@ -115,6 +115,7 @@ test.describe.serial("Planner — Invited talks", () => {
 			.toBe(`${testRun.testRunId}_Renamed keynote`);
 
 		await plannerPage.page.getByTestId(`presentation-remove-${slot.id}`).click();
+		await plannerPage.confirmDelete("Delete invited talk");
 
 		await expect
 			.poll(

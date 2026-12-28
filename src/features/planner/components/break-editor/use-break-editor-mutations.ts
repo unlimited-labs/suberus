@@ -1,4 +1,4 @@
-import { deleteBreakFn, updateBreakFn } from "@/features/planner/api/breaks";
+import { updateBreakFn } from "@/features/planner/api/breaks";
 import { useInvalidatePlannerQueries } from "../hooks/use-invalidate-planner-queries";
 import { useMutationRun } from "../hooks/use-mutation-run";
 
@@ -17,15 +17,11 @@ export function useBreakEditorMutations(breakId: string) {
 	const run = useMutationRun(invalidate);
 
 	return {
+		invalidate,
 		updateHeader: (fields: BreakHeaderFields) =>
 			run(
 				() => updateBreakFn({ data: { id: breakId, ...fields } }),
 				"Failed to save",
-			),
-		deleteBreak: () =>
-			run(
-				() => deleteBreakFn({ data: { id: breakId } }),
-				"Failed to delete break",
 			),
 	};
 }

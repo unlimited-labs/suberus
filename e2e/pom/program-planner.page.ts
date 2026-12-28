@@ -90,6 +90,12 @@ export class ProgramPlannerPage {
 		await expect(this.breakEditor).toBeVisible();
 	}
 
+	async confirmDelete(label: "Delete session" | "Delete break" | "Delete event" | "Delete invited talk") {
+		const dialog = this.page.getByRole("dialog", { name: /^Delete "/ });
+		await dialog.getByRole("button", { name: label }).click();
+		await expect(dialog).toBeHidden();
+	}
+
 	async openIssuesPopover() {
 		await this.issuesTrigger.click();
 		await expect(this.issuesPopover).toBeVisible();

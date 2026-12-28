@@ -183,6 +183,7 @@ test.describe.serial("Planner — Session editor", () => {
 		await plannerPage.goto();
 		await plannerPage.openSessionEditor(sessionId);
 		await plannerPage.page.getByTestId("session-editor-delete").click();
+		await plannerPage.confirmDelete("Delete session");
 
 		const db = getPrisma();
 		await expect

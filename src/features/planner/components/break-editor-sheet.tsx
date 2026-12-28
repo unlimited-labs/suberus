@@ -2,6 +2,7 @@ import { IconTrash } from "@tabler/icons-react";
 import { useStore } from "@tanstack/react-store";
 import { useRef } from "react";
 import { Form } from "@/shared/components/composable/form";
+import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
 import { Button } from "@/shared/ui/button";
 import { Field, FieldError } from "@/shared/ui/field";
@@ -67,7 +68,7 @@ export function BreakEditorSheet({ breakId, onClose }: BreakEditorSheetProps) {
 }
 
 function BreakEditorBody() {
-	const { breakItem, rooms, form, deleting, onDelete } = useBreakEditor();
+	const { breakItem, rooms, form, deletion } = useBreakEditor();
 	const isEvent = breakItem.kind === "EVENT";
 	const isDirty = useStore(form.store, (s) => s.isDirty);
 	const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
@@ -295,8 +296,8 @@ function BreakEditorBody() {
 				<Button
 					className="w-full"
 					data-testid="break-editor-delete"
-					disabled={deleting}
-					onClick={onDelete}
+					disabled={deletion.pendingId !== null}
+					onClick={() => deletion.askDelete(breakItem.id)}
 					size="sm"
 					type="button"
 					variant="destructive"
@@ -305,6 +306,20 @@ function BreakEditorBody() {
 					{isEvent ? "Delete event" : "Delete break"}
 				</Button>
 			</SheetFooter>
+			<DeleteConfirmDialog
+				confirmLabel={isEvent ? "Delete event" : "Delete break"}
+				description="This cannot be undone."
+				isChecking={false}
+				isPending={false}
+				onConfirm={() => deletion.remove(breakItem.id)}
+				onOpenChange={(open) => !open && deletion.cancelDelete()}
+				open={deletion.confirmId !== null}
+				title={`Delete "${breakItem.title}"?`}
+			>
+				<p className="text-sm">
+					{isEvent ? "The event" : "The break"} disappears from the program.
+				</p>
+			</DeleteConfirmDialog>
 		</Form>
 	);
 }

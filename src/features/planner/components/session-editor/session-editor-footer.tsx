@@ -6,6 +6,7 @@ import {
 	IconTrash,
 } from "@tabler/icons-react";
 import { useStore } from "@tanstack/react-store";
+import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
 import { Button } from "@/shared/ui/button";
 import {
 	DropdownMenu,
@@ -17,6 +18,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { SheetFooter } from "@/shared/ui/sheet";
+import { deletedTalksSummary } from "./deleted-talks-summary";
 import { useSessionEditor } from "./session-editor-context";
 
 export function SessionEditorFooter() {
@@ -24,9 +26,8 @@ export function SessionEditorFooter() {
 		session,
 		sortedPresentations: presentations,
 		form,
-		deleting,
+		deletion,
 		mutations,
-		onDelete,
 	} = useSessionEditor();
 	const isDirty = useStore(form.store, (s) => s.isDirty);
 	const isSubmitting = useStore(form.store, (s) => s.isSubmitting);
@@ -47,8 +48,8 @@ export function SessionEditorFooter() {
 			</Button>
 			<Button
 				data-testid="session-editor-delete"
-				disabled={deleting}
-				onClick={onDelete}
+				disabled={deletion.pendingId !== null}
+				onClick={() => deletion.askDelete(session.id)}
 				size="sm"
 				type="button"
 				variant="destructive"
@@ -101,6 +102,18 @@ export function SessionEditorFooter() {
 					</DropdownMenuSub>
 				</DropdownMenuContent>
 			</DropdownMenu>
+			<DeleteConfirmDialog
+				confirmLabel="Delete session"
+				description="This cannot be undone."
+				isChecking={false}
+				isPending={false}
+				onConfirm={() => deletion.remove(session.id)}
+				onOpenChange={(open) => !open && deletion.cancelDelete()}
+				open={deletion.confirmId !== null}
+				title={`Delete "${session.title}"?`}
+			>
+				<p className="text-sm">{deletedTalksSummary(presentations)}</p>
+			</DeleteConfirmDialog>
 		</SheetFooter>
 	);
 }
