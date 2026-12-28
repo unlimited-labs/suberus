@@ -742,6 +742,9 @@ test.describe("Admin - Bulk Email", () => {
 				})
 				.toBe("SCHEDULED|true")
 
+			await page.getByTestId("test-send-btn").click()
+			await expect(page.getByText("Test email sent to")).toBeVisible()
+
 			await page.getByTestId("cancel-schedule-btn").click()
 
 			await expect(page.getByTestId("campaign-status")).toHaveText("DRAFT")

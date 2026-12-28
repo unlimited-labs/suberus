@@ -97,7 +97,7 @@ ${debouncedBody}`);
 
 	const testMutation = useMutation({
 		mutationFn: async () => {
-			await persist();
+			if (isDraft) await persist();
 			return sendBulkEmailTest({ data: { id: campaign.id } });
 		},
 		onSuccess: (r) => toast.success(`Test email sent to ${r.sentTo}`),
