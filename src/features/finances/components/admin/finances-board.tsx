@@ -22,13 +22,13 @@ import {
 	dueStatus,
 	type ExpenseFilter,
 	type ExpenseSort,
-	evalAmount,
 	expenseStats,
 	type FeeProjectionRow,
 	type FinanceRow as FinanceRowValue,
 	grossAmount,
 	matchesExpenseFilter,
 	netAmount,
+	parseAmount,
 	projectFeeIncome,
 	sortExpenses,
 	sumGross,
@@ -427,7 +427,7 @@ export function FinancesBoard() {
 									{(sub) => (
 										<FormulaInput
 											data-testid={`${testIdPrefix}-amount-${index}`}
-											evaluate={evalAmount}
+											evaluate={parseAmount}
 											format={(n) => formatCurrency(n, currency)}
 											onValueChange={sub.handleChange}
 											placeholder="formula (2*250) or value"

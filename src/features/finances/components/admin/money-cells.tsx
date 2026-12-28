@@ -1,4 +1,4 @@
-import { evalAmount } from "@/features/finances/calc";
+import { parseAmount } from "@/features/finances/calc";
 import { formatCurrency } from "@/shared/lib/format-currency";
 import { cn } from "@/shared/lib/utils";
 import { FormulaInput } from "@/shared/ui/formula-input";
@@ -42,7 +42,7 @@ export function MoneyCells({
 				<span className={LABEL_CLS}>Netto</span>
 				<FormulaInput
 					data-testid={`${testIdPrefix}-net-${index}`}
-					evaluate={evalAmount}
+					evaluate={parseAmount}
 					format={fmt}
 					inputClassName={cn(!showNetResult && "text-muted-foreground")}
 					onValueChange={onNetChange}
@@ -78,7 +78,7 @@ export function MoneyCells({
 				<span className={LABEL_CLS}>Gross</span>
 				<FormulaInput
 					data-testid={`${testIdPrefix}-gross-${index}`}
-					evaluate={evalAmount}
+					evaluate={parseAmount}
 					format={fmt}
 					inputClassName={cn(
 						"font-semibold",

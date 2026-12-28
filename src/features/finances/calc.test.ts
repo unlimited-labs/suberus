@@ -8,11 +8,14 @@ import {
 	grossAmount,
 	matchesExpenseFilter,
 	netAmount,
+	parseAmount,
 	projectFeeIncome,
 	sortExpenses,
 	sumGross,
 	sumNet,
 } from "@/features/finances/calc";
+import { saveFinancesSchema } from "@/features/finances/validations";
+import { sanitizeMath } from "@/shared/ui/formula-input";
 
 const row = (over: Partial<FinanceRow>): FinanceRow => ({
 	label: "x",
@@ -34,6 +37,54 @@ describe("evalAmount", () => {
 		expect(evalAmount("abc")).toBe(0);
 		expect(evalAmount("-5")).toBe(0);
 	});
+});
+
+describe("parseAmount", () => {
+	// The input turns every comma into a dot before the amount gets here.
+	const typed = (raw: string) => parseAmount(sanitizeMath(raw));
+
+	it.each([
+		["", 0],
+		["1200,50", 1200.5],
+		["1200.50", 1200.5],
+		["1200,5", 1200.5],
+		["1 200", 1200],
+		["1 200,50", 1200.5],
+		["1\u00a0200\u202f000", 1_200_000],
+		["2*1 200", 2400],
+		["100*4,255", 425.5],
+	])("reads %j as %d", (raw, amount) => {
+		expect(typed(raw)).toBeCloseTo(amount, 10);
+	});
+
+	it.each([
+		"1,200",
+		"1.200",
+		"1,234.50",
+		"1.234,50",
+		"1,200,000",
+		"12 50",
+		"1 2000",
+		"2*",
+		"1/0",
+		"-5",
+	])("refuses %j instead of guessing", (raw) => {
+		expect(typed(raw)).toBeNull();
+	});
+
+	it("refuses a raw comma sent past the input", () => {
+		expect(parseAmount("1,200")).toBeNull();
+	});
+});
+
+it("saving is refused, with the amount named, when one cannot be read", () => {
+	const save = (amountExpr: string) =>
+		saveFinancesSchema.safeParse({
+			expenses: [{ label: "Venue", amountExpr }],
+			income: [],
+		});
+	expect(save("1 200").success).toBe(true);
+	expect(save("1.200").error?.issues[0].message).toContain("“1.200”");
 });
 
 describe("VAT gross/net conversion", () => {
