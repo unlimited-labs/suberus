@@ -2,7 +2,8 @@
 
 Production backup of the **whole application state** — PostgreSQL **and** the
 Garage S3 bucket — as a single, consistent, encrypted, off-site **restic**
-snapshot. Designed to survive Prisma migrations and S3 key-layout changes.
+snapshot. Designed to survive Prisma migrations and S3 key-layout changes. The
+instance `.env` is included when `INSTANCE_ENV` points at it.
 
 ## Why this design
 
@@ -77,7 +78,13 @@ bash scripts/backup/backup.sh
 ```
 
 Steps: `pg_dump` → `rclone sync` bucket → write `manifest.json` →
-**verify consistency (fails on dangling refs)** → `restic backup` → `restic forget --prune`.
+add the instance `.env` → **verify consistency (fails on dangling refs)** →
+`restic backup` → `restic forget --prune`.
+
+Set `INSTANCE_ENV` to the `.env` the app runs with. It holds `AUTH_SECRET`: without
+it the stored signing-certificate password cannot be read and every link already
+mailed stops working. When the file is missing the backup still runs and logs a
+warning.
 
 **Retention** keeps `KEEP_DAILY` daily and `KEEP_WEEKLY` weekly snapshots. Earlier versions
 of `backup.sh` used to delete nothing, so the first run on an

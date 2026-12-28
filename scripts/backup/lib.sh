@@ -40,6 +40,9 @@ load_config() {
   GARAGE_REGION="${GARAGE_REGION:-garage}"
   GARAGE_S3_PORT="${GARAGE_S3_PORT:-3902}"
 
+  # Holds AUTH_SECRET, without which the stored signing-certificate password is unreadable.
+  INSTANCE_ENV="${INSTANCE_ENV:-$REPO_ROOT/.env}"
+
   KEEP_DAILY="${KEEP_DAILY:-7}"
   KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
 
