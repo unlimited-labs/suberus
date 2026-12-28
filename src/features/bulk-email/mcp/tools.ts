@@ -102,7 +102,7 @@ const getCampaignTool = defineTool({
 	name: "email_campaign_get",
 	title: "Get email campaign",
 	description:
-		"Fetch one campaign: subject, body, status, sent/failed counts and up to 200 recipient rows with their per-recipient delivery status.",
+		"Fetch one campaign: subject, body, status, sent/failed counts and up to 200 recipient rows, failed ones first, with their per-recipient delivery status.",
 	input: campaignIdInput,
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_EMAIL_SEND,

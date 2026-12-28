@@ -171,6 +171,14 @@ const SENT_DIRECTLY: ReadonlySet<EmailEventType> = new Set<EmailEventType>([
 
 export const EMAIL_QUEUE = "email";
 
+/** Backs off from half a minute to half an hour, about three hours in all. */
+export const MAIL_OUTAGE_RETRY = {
+	retryLimit: 10,
+	retryDelay: 30,
+	retryBackoff: true,
+	retryDelayMax: 1800,
+} as const;
+
 export interface EmailJobData {
 	eventType: EmailEventType;
 	mail: RawEmail;
@@ -178,13 +186,11 @@ export interface EmailJobData {
 
 async function queueEmail(data: EmailJobData): Promise<boolean> {
 	try {
-		// Backs off from half a minute to half an hour, about three hours in all.
-		const jobId = await ensureQueueAndSend(EMAIL_QUEUE, data, {
-			retryLimit: 10,
-			retryDelay: 30,
-			retryBackoff: true,
-			retryDelayMax: 1800,
-		});
+		const jobId = await ensureQueueAndSend(
+			EMAIL_QUEUE,
+			data,
+			MAIL_OUTAGE_RETRY,
+		);
 		return jobId !== null;
 	} catch (error) {
 		logger.warn("[email] queue unreachable, sending directly:", error);

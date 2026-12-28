@@ -568,6 +568,19 @@ test.describe("Admin - Bulk Email", () => {
 				"2 failed",
 			)
 			await expect(page.getByTestId("recipient-summary")).toContainText("FAILED")
+
+			await db.emailCampaignRecipient.updateMany({
+				where: { campaignId: campaign.id },
+				data: { email: `ivy-${runId}@e2e.local` },
+			})
+			await page.getByTestId("retry-failed-btn").click()
+			await expect(page.getByTestId("campaign-status")).toHaveText("SENT", {
+				timeout: 30000,
+			})
+			await expect(page.getByTestId("recipient-summary")).toContainText(
+				"2 sent",
+			)
+			await expect(page.getByTestId("retry-failed-btn")).toBeHidden()
 		} finally {
 			await db.emailCampaign.delete({ where: { id: campaign.id } }).catch(() => {})
 			await clearMailpit(runId)

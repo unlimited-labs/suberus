@@ -21,6 +21,7 @@ export default defineConfig({
 			SMTP_HOST: "localhost",
 			SMTP_PORT: "1",
 			SMTP_FROM_EMAIL: "noreply@suberus.local",
+			BULK_EMAIL_DELAY_SECONDS: "0",
 			LOG_LEVEL: "error",
 			AUTH_SECRET: "db-test-secret-that-is-at-least-32-chars",
 		},

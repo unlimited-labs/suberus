@@ -22,6 +22,7 @@ import {
 	saveDraft,
 	sendCampaignTest,
 } from "@/features/bulk-email/server/bulk-email";
+import { retryFailedRecipients } from "@/features/bulk-email/server/campaign-job";
 import {
 	campaignCheckInput,
 	campaignCreateInput,
@@ -99,6 +100,13 @@ export const sendBulkEmailCampaign = createServerFn({ method: "POST" })
 	.handler(async ({ data, context }) => {
 		return finalizeAndEnqueue(data.id, context.user.id, data.scheduledAt);
 	});
+
+export const retryFailedBulkEmail = createServerFn({ method: "POST" })
+	.middleware([adminMiddleware])
+	.validator(campaignIdInput)
+	.handler(({ data, context }) =>
+		retryFailedRecipients(data.id, context.user.id),
+	);
 
 export const cancelScheduledBulkEmail = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])

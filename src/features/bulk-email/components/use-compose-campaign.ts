@@ -12,6 +12,7 @@ import {
 	type getBulkEmailCampaign,
 	bulkEmailPlaceholderIssuesQueryOptions,
 	bulkEmailPreviewQueryOptions,
+	retryFailedBulkEmail,
 	saveBulkEmailDraft,
 	sendBulkEmailCampaign,
 	sendBulkEmailTest,
@@ -120,6 +121,18 @@ ${debouncedBody}`);
 		onError: (e) => toast.error(getErrorMessage(e, "Failed to send campaign")),
 	});
 
+	const retryMutation = useMutation({
+		mutationFn: () => retryFailedBulkEmail({ data: { id: campaign.id } }),
+		onSuccess: (r) => {
+			setJobId(r.jobProgressId);
+			toast.success("Campaign queued again");
+			queryClient.invalidateQueries({
+				queryKey: bulkEmailCampaignQueryOptions(campaign.id).queryKey,
+			});
+		},
+		onError: (e) => toast.error(getErrorMessage(e, "Failed to retry")),
+	});
+
 	const cancelScheduleMutation = useMutation({
 		mutationFn: () => cancelScheduledBulkEmail({ data: { id: campaign.id } }),
 		onSuccess: () => {
@@ -184,7 +197,12 @@ ${debouncedBody}`);
 	);
 	const canSend = formReady && !hasUnknownTokens && schedule.ready;
 
+	const isFinished = campaign.status === "SENT" || campaign.status === "FAILED";
+
 	return {
+		undelivered: isFinished ? campaign.totalRecipients - campaign.sentCount : 0,
+		retryFailed: retryMutation.mutate,
+		isRetrying: retryMutation.isPending,
 		isDraft,
 		isScheduled,
 		canSend,

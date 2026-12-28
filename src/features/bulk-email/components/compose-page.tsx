@@ -6,6 +6,7 @@ import {
 	IconFlask,
 	IconMailForward,
 	IconPaperclip,
+	IconRefresh,
 	IconSend,
 	IconSpeakerphone,
 	IconTrash,
@@ -327,6 +328,17 @@ export function ComposePage({ campaignId }: ComposePageProps) {
 										</>
 									) : (
 										<>
+											{compose.undelivered > 0 ? (
+												<Button
+													className="w-full"
+													data-testid="retry-failed-btn"
+													disabled={compose.isRetrying}
+													onClick={() => compose.retryFailed()}
+												>
+													<IconRefresh className="mr-2 size-4" />
+													Retry failed ({compose.undelivered})
+												</Button>
+											) : null}
 											<Button
 												className="w-full"
 												data-testid="copy-campaign-btn"

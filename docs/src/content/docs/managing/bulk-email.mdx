@@ -160,6 +160,7 @@ same set of files.
 | **Send campaign** / **Schedule send** | Asks for confirmation (the send cannot be stopped once started), then renders the final body and either starts delivery or holds the campaign until the chosen time. |
 | **Cancel schedule** | Shown on a SCHEDULED campaign: calls off the pending send and returns the campaign to an editable draft. Unavailable once the send has begun. |
 | **SENT badge** | Shown next to a recipient once their message went out. Hover it for an envelope icon, click to read the delivered copy — final subject, delivery time, and the body with that person's placeholder values already filled in. Campaigns sent before this archive existed show a plain badge that does not open. |
+| **Retry failed** | Shown on a finished campaign that did not reach everyone, with the number of people left. Sends the unchanged message to them only. Failed recipients are listed first in the **Recipients** panel; hover a **FAILED** badge to see why. |
 | **Copy to new draft** | Shown once a campaign has been sent: clones the subject, body, format, Reply-To, attachments, and the exact recipient list into a fresh draft you can edit and resend. |
 
 ## Placeholders
@@ -190,6 +191,15 @@ Emails are sent through a background queue with a pause between each one (set by
 overwhelming the mail server. The send is **resumable**: if the server restarts
 mid-campaign, it continues with the recipients that haven't been sent yet rather
 than starting over.
+
+If the mail server is down or asks to try later, the campaign pauses and tries again with
+growing pauses for about three hours; nobody is marked as failed because of an outage. If
+it still cannot be sent by then, the campaign ends as **FAILED** and **Sending progress**
+says why. An address the mail server refuses for good is marked **FAILED** right away and
+the rest of the campaign goes on.
+
+**Retry failed** then sends the same message only to the people who have not received it,
+so nobody gets it twice.
 
 <Aside type="caution">
 There is no "unsend" once delivery starts. A **scheduled** campaign is the one exception
