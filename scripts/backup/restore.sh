@@ -114,7 +114,11 @@ RESTORE DONE. The app still uses its old database. To switch:
   1. In the instance .env set the database name in DATABASE_URL to: $TARGET_DB
      (and S3_BUCKET to $TARGET_BUCKET if it differs).
      If that .env was lost: restic restore $SNAPSHOT --include instance.env --target <dir>
-  2. docker compose up -d --force-recreate   (migrate brings the schema up to date first)
-  3. Tell the organizers that scheduled mail and announcements are drafts again.
-  4. Drop the old database once the restored instance has been checked.
+  2. In ${BACKUP_ENV:-$LIB_DIR/backup.env} set PG_DB to: $TARGET_DB
+     (and GARAGE_BUCKET to $TARGET_BUCKET if it differs).
+     Until then the nightly backup keeps saving the OLD database and reports success.
+  3. docker compose up -d --force-recreate   (migrate brings the schema up to date first)
+  4. Run backup.sh and check that it ends with "DONE" and dumped $TARGET_DB.
+  5. Tell the organizers that scheduled mail and announcements are drafts again.
+  6. Drop the old database once the restored instance has been checked.
 TXT

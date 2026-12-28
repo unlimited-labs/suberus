@@ -81,3 +81,9 @@ RESTIC_REPOSITORY="$tmp/repo" RESTIC_PASSWORD=test \
   restic restore latest -q --include instance.env --target "$tmp/env"
 is "the instance .env is in the backup" "AUTH_SECRET=from-the-lost-server" \
   "$(cat "$(find "$tmp/env" -name instance.env)")"
+
+is "the operator is told to back up the new database" 1 "$(grep -c "set PG_DB to: $TARGET" "$tmp/log")"
+
+sed -i "s/^PG_DB=.*/PG_DB=$TARGET/" "$BACKUP_ENV"
+bash scripts/backup/backup.sh >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+is "the switched backup saves the new database" 1 "$(grep -c "dumping database.*-d $TARGET " "$tmp/log")"

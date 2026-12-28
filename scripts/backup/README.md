@@ -123,13 +123,23 @@ bash scripts/backup/restore.sh <short-id> --target-db suberus_restored
 4. returns scheduled mail and announcements to draft,
 5. only now copies the files the bucket is missing. It never deletes files, so
    those newer than the backup stay (nothing in the restored database uses them),
-6. checks the database against the bucket and prints how to switch: put the new
-   database name in `DATABASE_URL` in the instance `.env`, then
-   `docker compose up -d --force-recreate`. The migrate container brings an older
+6. checks the database against the bucket and prints how to switch.
+
+**Switch the app and the backup together:**
+
+1. Put the new database name in `DATABASE_URL` in the instance `.env`.
+2. Put the same name in `PG_DB` in `backup.env`. If you skip this, the nightly backup
+   keeps saving the old database and reports success, while the new data is saved
+   nowhere.
+3. After a restore with `--target-bucket`, set `S3_BUCKET` in the `.env` and
+   `GARAGE_BUCKET` in `backup.env` as well.
+4. `docker compose up -d --force-recreate`. The migrate container brings an older
    schema up to date.
+5. Run `backup.sh`. Its log must name the new database in the "dumping database" line
+   and end with `DONE`.
 
 Drop the old database once the restored instance has been checked. To go back, put
-the old name in `DATABASE_URL` again.
+the old names in both files again.
 
 **When `PG_USER` is not a Postgres superuser** it may create neither a database nor
 the `vector` extension. Prepare the target as an admin, then pass it with
