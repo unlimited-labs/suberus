@@ -25,6 +25,7 @@ const baseUser: ExportUser = {
 	billingCity: null,
 	vatId: null,
 	vatIdCheck: null,
+	latestVatIdConsultation: null,
 	country: null,
 	createdAt: new Date("2026-01-02"),
 	lastLoginAt: null,
@@ -52,6 +53,9 @@ describe("buildUserExportRow", () => {
 			"VAT ID status": "",
 			"VAT ID checked at": "",
 			"Registry name": "",
+			"VAT ID consultation number": "",
+			"VAT ID consultation date": "",
+			"VAT ID consultation status": "",
 			"Registration Date": "FORMATTED",
 			"Last Login": "",
 		});
@@ -90,7 +94,7 @@ describe("buildUserExportRow", () => {
 	it("keeps the fixed billing column order whatever the form", () => {
 		const keys = Object.keys(buildUserExportRow(baseUser, [], fmtDate));
 		const start = keys.indexOf("Need Invoice");
-		expect(keys.slice(start, start + 11)).toEqual([
+		expect(keys.slice(start, start + 14)).toEqual([
 			"Need Invoice",
 			"Billing details (text)",
 			"Organization name",
@@ -102,6 +106,9 @@ describe("buildUserExportRow", () => {
 			"VAT ID status",
 			"VAT ID checked at",
 			"Registry name",
+			"VAT ID consultation number",
+			"VAT ID consultation date",
+			"VAT ID consultation status",
 		]);
 	});
 
@@ -120,6 +127,12 @@ describe("buildUserExportRow", () => {
 					checkedAt: new Date("2026-11-08"),
 					registryName: "UNIWERSYTET JAGIELLOŃSKI",
 				},
+				latestVatIdConsultation: {
+					requestIdentifier: "WAPIAAAAY1",
+					source: "VIES",
+					status: "NOT_FOUND",
+					checkedAt: new Date("2026-11-07"),
+				},
 			},
 			[],
 			fmtDate,
@@ -129,6 +142,9 @@ describe("buildUserExportRow", () => {
 			"VAT ID status": "Verified",
 			"VAT ID checked at": "FORMATTED",
 			"Registry name": "UNIWERSYTET JAGIELLOŃSKI",
+			"VAT ID consultation number": "WAPIAAAAY1",
+			"VAT ID consultation date": "FORMATTED",
+			"VAT ID consultation status": "Not found",
 			"Organization name": "ACME Institute",
 			"Street address": "1 Main St",
 			"Postal code": "30-059",

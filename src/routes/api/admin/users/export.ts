@@ -5,6 +5,7 @@ import { getSetting } from "@/features/settings/server/settings";
 import { getSurveyQuestions } from "@/features/survey/server/survey";
 import { buildUserExportRow } from "@/features/users/server/user-export-row";
 import { getUsers } from "@/features/users/server/users";
+import { latestVatIdConsultations } from "@/features/users/server/vat-id-consultations";
 import type { UserRole } from "@/generated/prisma/enums";
 import { formatDateTime } from "@/shared/lib/format-date";
 import { writeXlsxBuffer } from "@/shared/server/xlsx-write";
@@ -42,8 +43,20 @@ export const Route = createFileRoute("/api/admin/users/export")({
 				const fmtDate = (date: Date | null | undefined) =>
 					date ? formatDateTime(date, dateFormat, timeFormat) : "";
 
+				const consultations = await latestVatIdConsultations(
+					users.flatMap((u) => (u.vatId ? [u.vatId] : [])),
+				);
+
 				const rows = users.map((u) =>
-					buildUserExportRow(u, questions, fmtDate),
+					buildUserExportRow(
+						{
+							...u,
+							latestVatIdConsultation:
+								(u.vatId && consultations.get(u.vatId)) || null,
+						},
+						questions,
+						fmtDate,
+					),
 				);
 
 				const buffer = writeXlsxBuffer(rows, "Users");

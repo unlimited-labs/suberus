@@ -41,6 +41,11 @@ export const vatIdStatusLabels = {
 	NOT_CHECKABLE: "Not checkable",
 } satisfies Record<VatIdCheckStatus, string>;
 
+export const vatIdConsultationSourceLabels = {
+	VIES: "VIES",
+	MF: "Polish VAT payer list",
+};
+
 export const vatIdStatusFilterOptions = [
 	...Object.entries(vatIdStatusLabels)
 		.filter(([value]) => value !== "NOT_CHECKABLE")

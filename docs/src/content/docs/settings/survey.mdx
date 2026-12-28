@@ -121,7 +121,19 @@ overwrites what they typed. Nothing is filled until they click it.
 The check is **advisory only**: it never blocks registration or a profile save. A result
 is reused for 24 hours; the number is checked again when it changes, also when you or the
 AI assistant change it. There is no periodic re-check. Lookups that no participant kept are
-deleted after a day. The AI assistant reads the last result of each user's VAT ID.
+deleted after a day. The AI assistant reads the last result of each user's VAT ID and its consultation numbers.
+
+#### Consultation numbers
+
+A consultation number is the register's proof that you checked a VAT ID on a given day, for
+example for a reverse-charge invoice within the EU. VIES gives one only when **Organizer's EU
+VAT ID** is filled in; the Polish VAT payer list gives one when it confirms the number. The
+Swiss and Norwegian registers give none.
+
+Suberus keeps every number it receives, with no time limit, also after the user is deleted. You
+find them on the [user's page](/managing/users/#information-cards) and the latest one in the
+users XLSX export. The list covers the user's **current** VAT ID. For an invoice, pick the
+number whose date fits the invoice.
 
 🖼️ [Screenshot placeholder: VAT ID field with the "Found in VIES" status]
 

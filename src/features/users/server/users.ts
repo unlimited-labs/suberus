@@ -42,6 +42,10 @@ import {
 	selectFeeType,
 	summarizeUserChanges,
 } from "./patch-user-helpers";
+import {
+	listVatIdConsultations,
+	type VatIdConsultationSummary,
+} from "./vat-id-consultations";
 
 export type { PatchUserData } from "./patch-user-helpers";
 
@@ -109,6 +113,7 @@ export interface AdminUserDetail extends AdminUser {
 	submissions: AdminUserSubmission[];
 	billingChangesAfterPayment: BillingChanges | null;
 	billingLastChangeAt: Date | null;
+	vatIdConsultations: VatIdConsultationSummary[];
 }
 
 export type UsersFilters = z.infer<typeof usersListInput>;
@@ -372,15 +377,17 @@ export async function getUserById(id: string): Promise<AdminUserDetail | null> {
 
 	if (!user) return null;
 
-	const [billing, afterPayment] = await Promise.all([
+	const [billing, afterPayment, vatIdConsultations] = await Promise.all([
 		billingStatusLookup([user]),
 		billingChangesAfterPayment(user),
+		listVatIdConsultations(user.vatId),
 	]);
 
 	return {
 		...billing(user),
 		billingChangesAfterPayment: afterPayment?.changes ?? null,
 		billingLastChangeAt: afterPayment?.lastChangeAt ?? null,
+		vatIdConsultations,
 		id: user.id,
 		email: user.email,
 		firstName: user.firstName,
