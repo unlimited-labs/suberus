@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
-import { test, ADMIN_USER } from "./fixtures";
+import { test, ADMIN_USER, EDITOR_USER } from "./fixtures";
+import { loginAs } from "../helpers/auth";
 import { clearMailpitForAddress, waitForEmail, getMailpitMessage } from "../helpers/mailpit";
 import { getPrisma, setAppSetting } from "../helpers/test-db";
 
@@ -156,6 +157,35 @@ test.describe("Admin Settings - Email Templates", () => {
 			where: { eventType: "ACCOUNT_CREATED" },
 			data: { ccEmails: [], bccEmails: [] },
 		});
+	});
+
+	test("rejects a template save replayed by an editor", async ({ page }) => {
+		const where = { eventType: "PASSWORD_RESET" } as const;
+		const db = getPrisma();
+		const { description } = await db.emailTemplate.findUniqueOrThrow({ where });
+		await openTemplateEditor(page, description!);
+
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("BCC", { exact: true }).fill("editor-bcc@example.com");
+		const saveRequest = page.waitForRequest(
+			(r) =>
+				r.method() === "POST" &&
+				(r.postData() ?? "").includes("editor-bcc@example.com"),
+		);
+		await dialog.getByRole("button", { name: "Save" }).click();
+		const saved = await saveRequest;
+		expect((await saved.response())?.status()).toBe(200);
+		await db.emailTemplate.update({ where, data: { bccEmails: [] } });
+
+		await loginAs(page, EDITOR_USER, { clearCookies: true });
+		const replay = await page.request.post(saved.url(), {
+			headers: { ...saved.headers(), "sec-fetch-site": "same-origin" },
+			data: saved.postData()!,
+		});
+
+		expect(replay.status()).toBe(403);
+		const after = await db.emailTemplate.findUniqueOrThrow({ where });
+		expect(after.bccEmails).toEqual([]);
 	});
 });
 

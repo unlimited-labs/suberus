@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { env } from "@/env";
-import { adminMiddleware } from "@/features/auth/server/middleware";
+import { adminOnlyMiddleware } from "@/features/auth/server/middleware";
 import { getSetting } from "@/features/settings/server/settings";
 import { EmailEventType } from "@/generated/prisma/enums";
 import { MAX_BULK_ITEMS } from "@/shared/lib/validations/zod-helpers";
@@ -21,13 +21,13 @@ export const emailTemplatesQueryOptions = () =>
 	});
 
 export const getEmailTemplatesFn = createServerFn({ method: "GET" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.handler(async () => {
 		return getEmailTemplates();
 	});
 
 export const updateEmailTemplateFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			eventType: emailEventTypeEnum,
@@ -44,7 +44,7 @@ export const updateEmailTemplateFn = createServerFn({ method: "POST" })
 	});
 
 export const sendTestEmailFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			subject: z.string().min(1),
