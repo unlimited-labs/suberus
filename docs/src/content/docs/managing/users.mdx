@@ -39,7 +39,8 @@ whatever form you use: `Need Invoice`, `Billing details (text)`, `Organization n
 `Street address`, `Postal code`, `City`, `Country`, `VAT ID`, `VAT ID status`,
 `VAT ID checked at`, `Registry name`, `VAT ID consultation number`, `VAT ID consultation date`,
 `VAT ID consultation status` (empty when not given). The last three describe the latest
-[consultation number](/settings/survey/#consultation-numbers), which can be older than the last check. Select rows for **bulk actions**. **Mark fee paid** skips anyone already
+[consultation number](/settings/survey/#consultation-numbers), which can be older than the last check. Each survey question gets its own column: when its name is already taken,
+a number is added (`Diet (2)`), and an empty cell means the person never answered. Select rows for **bulk actions**. **Mark fee paid** skips anyone already
 marked as paid, so their fee type, amount and date stay as recorded; a message tells you how many were
 marked and how many skipped. To correct one person's fee, use their **Fee** badge. Your column choices
 are remembered in this browser and restored next time you open the page.

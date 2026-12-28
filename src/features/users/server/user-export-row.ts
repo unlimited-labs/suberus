@@ -45,16 +45,26 @@ export interface ExportQuestion {
 
 export type FormatExportDate = (date: Date | null | undefined) => string;
 
+function freeColumnName(name: string, taken: ReadonlySet<string>): string {
+	let free = name;
+	for (let n = 2; taken.has(free); n++) free = `${name} (${n})`;
+	return free;
+}
+
 function buildSurveyColumns(
 	surveyAnswers: ExportUser["surveyAnswers"],
 	questions: ExportQuestion[],
+	fixedNames: string[],
 ): Record<string, string> {
 	const answerByQuestion = new Map(
 		surveyAnswers.map((a) => [a.questionId, a.value]),
 	);
+	const taken = new Set(fixedNames);
 	const columns: Record<string, string> = {};
 	for (const q of questions) {
-		columns[q.fieldName ?? q.label] = formatSurveyAnswerValue(
+		const name = freeColumnName(q.fieldName ?? q.label, taken);
+		taken.add(name);
+		columns[name] = formatSurveyAnswerValue(
 			q.type,
 			answerByQuestion.get(q.id) ?? "",
 		);
@@ -106,7 +116,7 @@ export function buildUserExportRow(
 	questions: ExportQuestion[],
 	fmtDate: FormatExportDate,
 ) {
-	return {
+	const fixed = {
 		"First Name": user.firstName ?? "",
 		"Last Name": user.lastName ?? "",
 		Email: user.email,
@@ -123,6 +133,9 @@ export function buildUserExportRow(
 		...vatIdConsultationColumns(user.latestVatIdConsultation, fmtDate),
 		"Registration Date": fmtDate(user.createdAt),
 		"Last Login": fmtDate(user.lastLoginAt),
-		...buildSurveyColumns(user.surveyAnswers, questions),
+	};
+	return {
+		...fixed,
+		...buildSurveyColumns(user.surveyAnswers, questions, Object.keys(fixed)),
 	};
 }
