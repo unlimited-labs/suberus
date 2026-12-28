@@ -153,7 +153,7 @@ export function AnnouncementComposePage({ announcementId }: ComposePageProps) {
 									<div className="space-y-3 text-sm">
 										<SendAction
 											{...publishTexts}
-											canSend={compose.canPublish}
+											canSend={compose.canSend}
 											isPending={compose.isPublishPending}
 											onConfirm={compose.publish}
 											schedule={compose.schedule}

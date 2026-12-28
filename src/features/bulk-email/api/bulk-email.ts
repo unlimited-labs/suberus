@@ -226,15 +226,3 @@ export const bulkEmailPreviewQueryOptions = (
 		queryFn: () => previewBulkEmail({ data: { format, bodySource } }),
 		staleTime: Number.POSITIVE_INFINITY,
 	});
-
-export const bulkEmailPlaceholderIssuesQueryOptions = (
-	id: string,
-	tokens: string[],
-) => {
-	const sorted = tokens.toSorted();
-	return queryOptions({
-		queryKey: ["bulk-email", "placeholder-issues", id, sorted] as const,
-		queryFn: () => checkBulkEmailPlaceholders({ data: { id, tokens: sorted } }),
-		staleTime: Number.POSITIVE_INFINITY,
-	});
-};

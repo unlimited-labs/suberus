@@ -172,12 +172,6 @@ export const announcementsQueryOptions = () =>
 		queryFn: () => listAnnouncementsFn(),
 	});
 
-export const announcementIssuesQueryOptions = (id: string, tokens: string[]) =>
-	queryOptions({
-		queryKey: ["announcement", id, "placeholders", tokens.toSorted()],
-		queryFn: () => checkAnnouncementPlaceholders({ data: { id, tokens } }),
-	});
-
 export const myAnnouncementsQueryOptions = () =>
 	queryOptions({
 		queryKey: ["announcements", "mine"],
