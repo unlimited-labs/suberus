@@ -79,6 +79,16 @@ bash scripts/backup/backup.sh
 Steps: `pg_dump` → `rclone sync` bucket → write `manifest.json` →
 **verify consistency (fails on dangling refs)** → `restic backup` → `restic forget --prune`.
 
+**Retention** keeps `KEEP_DAILY` daily and `KEEP_WEEKLY` weekly snapshots. Earlier versions
+of `backup.sh` used to delete nothing, so the first run on an
+existing repository removes the whole backlog. Look at it first:
+
+```bash
+set -a; source scripts/backup/backup.env; set +a
+restic forget --dry-run --group-by host --tag suberus --host "$BACKUP_HOST_TAG" \
+  --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY"
+```
+
 ## Restore
 
 ```bash

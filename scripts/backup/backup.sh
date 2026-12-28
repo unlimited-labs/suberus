@@ -81,9 +81,10 @@ restic_cmd backup "$work" \
   --tag suberus --tag db+s3 \
   --host "${BACKUP_HOST_TAG:-suberus-prod}"
 
-# 6. Retention (scoped by tag AND host so a shared repo can't cross-prune)
+# 6. Retention (scoped by tag AND host so a shared repo can't cross-prune).
+# Grouped by host: restic also groups by path, and every run has its own staging path.
 log "pruning (keep-daily=$KEEP_DAILY keep-weekly=$KEEP_WEEKLY)"
-restic_cmd forget --prune \
+restic_cmd forget --prune --group-by host \
   --keep-daily "$KEEP_DAILY" \
   --keep-weekly "$KEEP_WEEKLY" \
   --tag suberus --host "${BACKUP_HOST_TAG:-suberus-prod}"
