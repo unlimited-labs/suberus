@@ -39,6 +39,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { useConfirmDelete } from "../program/use-confirm-delete";
 import { InvitedTalkDialog } from "./invited-talk-dialog";
+import { MoveToSessionMenu } from "./move-to-session-menu";
 import { useSessionEditor } from "./session-editor-context";
 
 const NO_BADGE = "none";
@@ -225,6 +226,7 @@ function PresentationRow({
 							<TooltipContent>Edit invited talk</TooltipContent>
 						</Tooltip>
 					)}
+					<MoveToSessionMenu presentation={p} />
 				</div>
 			</div>
 
@@ -244,7 +246,7 @@ function PresentationRow({
 				<TooltipContent>
 					{p.invited
 						? "Delete this invited talk"
-						: "Remove from this session - the abstract returns to the unscheduled queue"}
+						: "Remove from this session - the abstract returns to the unscheduled queue and attendees lose it from their favourites"}
 				</TooltipContent>
 			</Tooltip>
 		</div>

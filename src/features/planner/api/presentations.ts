@@ -9,6 +9,7 @@ import {
 import {
 	createPresentation,
 	deletePresentation,
+	movePresentation,
 	reorderPresentations,
 	setPresentationBadge,
 	setPresentationCancelled,
@@ -22,6 +23,7 @@ import {
 	presentationCancelInput,
 	presentationCreateInput,
 	presentationDurationInput,
+	presentationMoveInput,
 	presentationReorderInput,
 } from "@/features/planner/validations";
 
@@ -58,6 +60,13 @@ export const setPresentationBadgeFn = createServerFn({ method: "POST" })
 	.validator(presentationBadgeInput)
 	.handler(async ({ data }) => {
 		await setPresentationBadge(data.id, data.badgeId);
+	});
+
+export const movePresentationFn = createServerFn({ method: "POST" })
+	.middleware([adminMiddleware])
+	.validator(presentationMoveInput)
+	.handler(async ({ data }) => {
+		await movePresentation(data.id, data.sessionId);
 	});
 
 export const reorderPresentationsFn = createServerFn({ method: "POST" })

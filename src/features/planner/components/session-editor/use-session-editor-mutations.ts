@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import {
 	deletePresentationFn,
+	movePresentationFn,
 	reorderPresentationsFn,
 	setPresentationBadgeFn,
 	setPresentationCancelledFn,
@@ -15,6 +16,7 @@ import {
 } from "@/features/planner/api/sessions";
 import { useInvalidatePlannerQueries } from "../hooks/use-invalidate-planner-queries";
 import { useMutationRun } from "../hooks/use-mutation-run";
+import type { PlannerSession } from "../types";
 import type { SessionPatch } from "./session-patch";
 
 export function useSessionEditorMutations(sessionId: string) {
@@ -40,6 +42,13 @@ export function useSessionEditorMutations(sessionId: string) {
 			),
 		removePresentation: (id: string) =>
 			run(() => deletePresentationFn({ data: { id } }), "Failed to remove"),
+		movePresentation: async (id: string, target: PlannerSession) => {
+			const r = await run(
+				() => movePresentationFn({ data: { id, sessionId: target.id } }),
+				"Failed to move",
+			);
+			if (r !== null) toast.success(`Moved to "${target.title}"`);
+		},
 		updatePresentationDuration: (id: string, durationMin: number) =>
 			run(
 				() => updatePresentationDurationFn({ data: { id, durationMin } }),

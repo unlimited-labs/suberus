@@ -170,6 +170,52 @@ test.describe.serial("Planner — Session editor", () => {
 		await expect.poll(slotOrder, { timeout: 10000 }).toBe(1);
 	});
 
+	test("moves a talk to another session, keeping its slot", async ({
+		plannerPage,
+		testRun,
+		cleanup,
+	}) => {
+		const talk = await createSubmission({
+			testRunId: testRun.testRunId,
+			title: "Movable Talk",
+			status: SubmissionStatus.ACCEPTED,
+			type: SubmissionType.ABSTRACT,
+		});
+		cleanup.track(talk.id);
+		const roomId = await createRoom(testRun.testRunId, "Room E");
+		const [fromId, toId] = await Promise.all(
+			[9, 13].map((hour) =>
+				createProgramSession({
+					testRunId: testRun.testRunId,
+					title: `Block ${hour}`,
+					startAt: isoDay(0, hour),
+					endAt: isoDay(0, hour + 2),
+					roomId,
+				}),
+			),
+		);
+		const slotId = await addPresentationToSession(fromId, talk.id, {
+			order: 0,
+		});
+
+		await plannerPage.goto();
+		await plannerPage.openSessionEditor(fromId);
+		await plannerPage.page.getByTestId(`presentation-move-${slotId}`).click();
+		await plannerPage.page
+			.getByTestId(`presentation-move-target-${toId}`)
+			.click();
+
+		const db = getPrisma();
+		await expect
+			.poll(
+				async () =>
+					(await db.presentationSlot.findUnique({ where: { id: slotId } }))
+						?.sessionId,
+				{ timeout: 10000 },
+			)
+			.toBe(toId);
+	});
+
 	test("deletes session from editor", async ({ plannerPage, testRun }) => {
 		const roomId = await createRoom(testRun.testRunId, "Room C");
 		const sessionId = await createProgramSession({

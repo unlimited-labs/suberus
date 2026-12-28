@@ -17,6 +17,7 @@ import {
 import {
 	createPresentation,
 	deletePresentation,
+	movePresentation,
 	reorderPresentations,
 	setPresentationBadge,
 	setProgramBadges,
@@ -66,6 +67,7 @@ import {
 	jobIdInput,
 	presentationCreateInput,
 	presentationDurationValue,
+	presentationMoveInput,
 	presentationReorderInput,
 	programBadgesSchema,
 	programRangeInput,
@@ -431,6 +433,21 @@ const presentationUpdate = defineTool({
 	},
 });
 
+const presentationMove = defineTool({
+	name: "program_presentation_move",
+	title: "Move a presentation to another session",
+	description:
+		"Move a presentation slot (also an invited talk) to the end of another session. Its duration, badge, cancellation and attendees' favourites stay with it. Rejected when the target session has no room left. Use this instead of deleting and scheduling again, which loses the favourites.",
+	input: presentationMoveInput,
+	roles: ADMIN_AND_EDITOR,
+	scope: MCP_SCOPE_SCHEDULE_WRITE,
+	destructive: true,
+	async handler({ id, sessionId }) {
+		await movePresentation(id, sessionId);
+		return { id, sessionId };
+	},
+});
+
 const badgesSet = defineTool({
 	name: "program_badges_set",
 	title: "Set programme badges",
@@ -478,7 +495,7 @@ const presentationDelete = defineTool({
 	name: "program_presentation_delete",
 	title: "Unschedule a presentation",
 	description:
-		"Remove a presentation slot; the submission returns to the unscheduled pool and the remaining slots close the gap. An invited talk has no submission to return, so it is deleted outright.",
+		"Remove a presentation slot; the submission returns to the unscheduled pool, the later talks start earlier, and attendees lose it from their favourites. To put it in another session use program_presentation_move. An invited talk has no submission to return, so it is deleted outright.",
 	input: idInput,
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
@@ -628,6 +645,7 @@ export const plannerMcpTools: readonly McpTool[] = [
 	sessionSplit,
 	presentationCreate,
 	presentationUpdate,
+	presentationMove,
 	presentationDelete,
 	presentationReorder,
 	badgesSet,

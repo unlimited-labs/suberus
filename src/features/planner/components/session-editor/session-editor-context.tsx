@@ -25,6 +25,8 @@ type SessionForm = ReturnType<typeof useSessionEditorForm>;
 
 interface SessionEditorContextValue {
 	session: PlannerSession;
+	otherSessions: PlannerSession[];
+	tz: string;
 	rooms: Array<{ id: string; name: string; order: number }>;
 	tracks: NonNullable<PlannerSession["track"]>[];
 	users: ChairCandidate[];
@@ -97,6 +99,8 @@ export function SessionEditorProvider({
 
 	const value: SessionEditorContextValue = {
 		session,
+		otherSessions: sessions.filter((s) => s.id !== sessionId),
+		tz,
 		rooms,
 		tracks,
 		users,

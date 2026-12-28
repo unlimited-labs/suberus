@@ -337,6 +337,11 @@ export const presentationBadgeInput = z.object({
 	badgeId: z.uuid().nullable(),
 });
 
+export const presentationMoveInput = z.object({
+	id: z.uuid(),
+	sessionId: z.uuid(),
+});
+
 export const presentationReorderInput = z.object({
 	sessionId: z.uuid(),
 	orderedIds: z.array(z.uuid()).min(1).max(MAX_BULK_ITEMS),

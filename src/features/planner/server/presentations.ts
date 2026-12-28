@@ -143,6 +143,26 @@ export async function setPresentationBadge(
 	await prisma.presentationSlot.update({ where: { id }, data: { badgeId } });
 }
 
+/** Keeps the row, so favourites, badge, duration and cancellation move with it. */
+export async function movePresentation(
+	id: string,
+	sessionId: string,
+): Promise<void> {
+	await prisma.$transaction(async (tx) => {
+		const slot = await tx.presentationSlot.findUnique({
+			where: { id },
+			select: { sessionId: true, durationMin: true },
+		});
+		if (!slot) throw new Error("Presentation not found");
+		if (slot.sessionId === sessionId) return;
+		const order = await reserveSlotOrder(tx, sessionId, slot.durationMin);
+		await tx.presentationSlot.update({
+			where: { id },
+			data: { sessionId, order },
+		});
+	});
+}
+
 /**
  * An INVITED placeholder exists only to back its slot, so it dies with it.
  * The gap left in `order` stays: closing it trips the per-row unique check.
