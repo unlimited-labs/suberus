@@ -1,7 +1,8 @@
 import { test, expect } from "./fixtures";
-import { createSubmission } from "../helpers/test-db";
+import { createSubmission, getPrisma, getTestUserIds } from "../helpers/test-db";
+import { REVIEWER_USER } from "../helpers/test-users";
 import { skipOnMobile } from "../helpers/skip-on-mobile";
-import { SubmissionStatus } from "../../src/generated/prisma/enums";
+import { SubmissionStatus, SubmissionType } from "../../src/generated/prisma/enums";
 
 test.describe("Author - My Submissions List", () => {
 	test("displays submissions page with New Submission button", async ({ page }) => {
@@ -109,6 +110,44 @@ test.describe("Author - Submission Detail View", () => {
 
 		await expect(page.getByText(/Submitted/i).first()).toBeVisible();
 	});
+
+	for (const { type, mode } of [
+		{ type: SubmissionType.POSTER, mode: "single-blind" },
+		{ type: SubmissionType.ABSTRACT, mode: "double-blind" },
+	]) {
+		test(`author's page data never names the reviewer who completed the round (${mode})`, async ({ page, testRun, cleanup }) => {
+			const { id, title } = await createSubmission({
+				testRunId: testRun.testRunId,
+				title: `Blind History ${mode}`,
+				type,
+				status: SubmissionStatus.UNDER_REVIEW,
+			});
+			cleanup.track(id);
+			const { reviewerUserId } = await getTestUserIds();
+			const event = await getPrisma().activityLog.create({
+				data: {
+					type: "SUBMISSION_STATUS_CHANGED",
+					submissionId: id,
+					performedBy: reviewerUserId,
+					detail: {
+						type: "SUBMISSION_STATUS_CHANGED",
+						fromStatus: SubmissionStatus.UNDER_REVIEW,
+						toStatus: SubmissionStatus.REVIEWS_COMPLETE,
+						round: 1,
+						event: "ALL_REVIEWS_COMPLETE",
+						reason: "All reviews completed - auto-transition",
+					},
+				},
+			});
+
+			const html = await (await page.request.get(`/submissions/${id}`)).text();
+
+			expect(html).toContain(title);
+			expect(html).toContain(event.id);
+			expect(html).not.toContain(`${REVIEWER_USER.firstName} ${REVIEWER_USER.lastName}`);
+			expect(html).not.toContain(reviewerUserId);
+		});
+	}
 
 	test("back button navigates to submissions list", async ({ page, testRun, cleanup }) => {
 		const { id } = await createSubmission({

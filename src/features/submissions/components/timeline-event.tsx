@@ -116,12 +116,6 @@ export function TimelineEvent({ event, isLast = false }: TimelineEventProps) {
 					<p className="text-muted-foreground text-sm">
 						{formatDateTime(timestamp)}
 					</p>
-					<p className="text-muted-foreground text-xs">{event.triggeredBy}</p>
-					{event.metadata?.comment && (
-						<p className="text-muted-foreground/80 mt-1 text-xs italic">
-							{event.metadata.comment}
-						</p>
-					)}
 				</div>
 			</TimelineContent>
 		</TimelineItem>

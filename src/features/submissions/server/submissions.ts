@@ -340,17 +340,14 @@ export interface UserSubmissionAuthor {
 const activityDetailSchema = z.object({
 	isDraft: z.boolean().optional(),
 	toStatus: z.enum(SubmissionStatus).optional(),
-	reason: z.string().optional(),
-	comment: z.string().optional(),
 });
 
+/** Author-facing: no performer or reason, auto-transitions are logged under the last reviewer. */
 export interface UserSubmissionStatusHistory {
 	id: string;
 	submissionId: string;
 	status: SubmissionStatus;
 	timestamp: Date;
-	triggeredBy: string;
-	metadata?: { reason?: string; comment?: string };
 }
 
 export interface UserSubmissionReview {
@@ -474,9 +471,6 @@ export async function getSubmissionById(
 						],
 					},
 				},
-				include: {
-					performer: { select: { firstName: true, lastName: true } },
-				},
 				orderBy: { createdAt: "asc" },
 			},
 			reviews: {
@@ -549,11 +543,6 @@ export async function getSubmissionById(
 				submissionId: h.submissionId ?? "",
 				status,
 				timestamp: h.createdAt,
-				triggeredBy: h.performer
-					? `${h.performer.firstName ?? ""} ${h.performer.lastName ?? ""}`.trim() ||
-						"System"
-					: "System",
-				metadata: detail,
 			};
 		});
 
