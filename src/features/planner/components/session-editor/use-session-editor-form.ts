@@ -8,7 +8,7 @@ import type { useSessionEditorMutations } from "./use-session-editor-mutations";
 
 type Mutations = ReturnType<typeof useSessionEditorMutations>;
 
-function sessionFormDefaults(
+export function sessionFormDefaults(
 	session: PlannerSession | undefined,
 	tz: string | undefined,
 	defaultPresentationMin: number,
@@ -40,7 +40,7 @@ function sessionFormDefaults(
 		startLocal: utcToWallClock(new Date(session.startAt), tz),
 		endLocal: utcToWallClock(new Date(session.endAt), tz),
 		untimedSlots: session.untimedSlots,
-		slotCount: Math.max(1, Math.round(durationMin / Math.max(1, slotMin))),
+		slotCount: Math.max(1, Math.floor(durationMin / Math.max(1, slotMin))),
 		slotMin,
 		roomId: session.roomId,
 		trackId: session.trackId,
