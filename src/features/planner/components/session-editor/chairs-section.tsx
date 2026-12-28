@@ -75,7 +75,7 @@ export function ChairsSection() {
 							</Button>
 						</PopoverTrigger>
 						<PopoverContent align="end" className="w-64 p-0">
-							<Command>
+							<Command shouldFilter={false}>
 								<CommandInput
 									onValueChange={setSearch}
 									placeholder="Search by name or email..."
@@ -88,7 +88,7 @@ export function ChairsSection() {
 											<CommandItem
 												key={u.id}
 												onSelect={() => handleSelect(u.id)}
-												value={userName(u)}
+												value={u.id}
 											>
 												<IconUser className="mr-2 shrink-0" size={13} />
 												<div className="min-w-0">
