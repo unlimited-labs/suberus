@@ -22,13 +22,28 @@
   ],
   // Known-good deps not TS imports
   "ignoreDependencies": ["tw-animate-css", "shadcn"],
-  "duplicates": {
+  "duplication": {
     // 3+ occurrences; lower to 2 to report every duplicate pair.
     "minOccurrences": 3
   },
   "rules": {
-    "unused-dependencies": "warn",
-    "boundary-violation": "error"
+    "unused-dependency": "warn",
+    "boundary-violation": "error",
+    "boundary-coverage": "error",
+    "boundary-call-violation": "error",
+    // v4 lowered these to warn.
+    "duplicate-export": "error",
+    "dynamic-segment-name-conflict": "error",
+    "high-cognitive-complexity": "error",
+    "high-crap-score": "error",
+    "high-cyclomatic-complexity": "error",
+    "long-file": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error"
   },
   "health": {
     // 10, not fallow's default 20: the same threshold `pnpm sloppiness` uses for

@@ -1,4 +1,4 @@
-// fallow-ignore-file security-sink
+// fallow-ignore-file security-sinks
 // Outbound fetch origin is env.DOCX_API_URL (internal sidecar, operator config),
 // never request-derived — not an SSRF surface.
 import { env } from "@/env";

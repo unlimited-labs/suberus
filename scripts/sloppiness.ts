@@ -39,6 +39,7 @@ function fallowJson(args: string[]): Record<string, unknown> {
 	throw new Error(`no fallow result record in: ${args.join(" ")}`);
 }
 
+type Report<T> = { rule: string; details: T };
 type Finding = { path: string; cyclomatic: number; line_count: number };
 type CloneInstance = { file: string; start_line: number; end_line: number };
 
@@ -61,8 +62,11 @@ function erosion(): { value: number; hot: number; total: number } {
 		"health", "--complexity",
 		"--max-cyclomatic", "0", "--max-cognitive", "65535", "--max-crap", "100000",
 	]);
-	// SAFETY: fallow health schema 11 — findings[] carries path/cyclomatic/line_count.
-	const findings = (health.findings as Finding[]).filter((f) => inScope(f.path));
+	// SAFETY: fallow v4 report — high-cyclomatic-complexity details carry path/cyclomatic/line_count.
+	const findings = (health.findings as Report<Finding>[])
+		.filter((f) => f.rule === "high-cyclomatic-complexity")
+		.map((f) => f.details)
+		.filter((f) => inScope(f.path));
 	const mass = (f: Finding) => f.cyclomatic * Math.sqrt(Math.max(f.line_count, 1));
 	const total = findings.reduce((sum, f) => sum + mass(f), 0);
 	const hot = findings.filter((f) => f.cyclomatic > 10).reduce((sum, f) => sum + mass(f), 0);
@@ -71,12 +75,12 @@ function erosion(): { value: number; hot: number; total: number } {
 
 function flaggedLines(): { lines: Set<string>; cloneLines: number; lintLines: number } {
 	const dupes = fallowJson([
-		"dupes", "--min-occurrences", "2", "--min-lines", "5", "--min-tokens", "50",
+		"duplication", "--min-occurrences", "2", "--min-lines", "5", "--min-tokens", "50",
 	]);
 	const lines = new Set<string>();
-	// SAFETY: fallow dupes schema — clone_groups[].instances[] carries file/start_line/end_line.
-	for (const group of dupes.clone_groups as { instances: CloneInstance[] }[]) {
-		for (const i of group.instances) {
+	// SAFETY: fallow v4 report — code-duplication details carry instances[] with file/start_line/end_line.
+	for (const { details } of dupes.findings as Report<{ instances: CloneInstance[] }>[]) {
+		for (const i of details.instances) {
 			if (!inScope(i.file)) continue;
 			for (let n = i.start_line; n <= i.end_line; n++) lines.add(`${i.file}:${n}`);
 		}
