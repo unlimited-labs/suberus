@@ -24,9 +24,8 @@ interface AffiliationSelectProps {
 	displayValue?: string;
 	/** If provided, fetches affiliation name on mount when displayValue is empty */
 	initValueId?: string | null;
+	/** Fires on every keystroke too, with a null id: typed text is no longer the affiliation it replaced. */
 	onChange: (affiliationId: string | null, affiliationName: string) => void;
-	/** Fires on every keystroke. onChange fires only on select, create or clear. */
-	onTextChange?: (affiliationName: string) => void;
 	hasError?: boolean;
 	className?: string;
 	placeholder?: string;
@@ -190,7 +189,6 @@ export function AffiliationSelect({
 	displayValue = "",
 	initValueId,
 	onChange,
-	onTextChange,
 	hasError,
 	className,
 	placeholder = "Type affiliation...",
@@ -205,7 +203,6 @@ export function AffiliationSelect({
 	}>({ query: "", items: [] });
 
 	const inputRef = useRef<HTMLInputElement>(null);
-	const isCreatingRef = useRef(false);
 	const isSelectingRef = useRef(false);
 	const blurTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -291,17 +288,16 @@ export function AffiliationSelect({
 	};
 
 	const handleCreate = async (name: string) => {
-		if (isCreatingRef.current) return;
-		isCreatingRef.current = true;
 		isSelectingRef.current = true;
 		try {
 			const affiliation = await createAffiliation({ data: { name } });
-			onChange(affiliation.id, affiliation.name);
+			// Retyped or unmounted while the request was running.
+			if (inputRef.current?.value.trim() !== name) return;
+			onChangeRef.current(affiliation.id, affiliation.name);
 			setInputValue(affiliation.name);
 			setOpen(false);
 			setHighlightedIndex(-1);
 		} catch {}
-		isCreatingRef.current = false;
 	};
 
 	const handleBlur = () => {
@@ -321,10 +317,10 @@ export function AffiliationSelect({
 	};
 
 	const handleValueChange = (val: string) => {
+		isSelectingRef.current = false;
 		setInputValue(val);
-		onTextChange?.(val);
+		onChange(null, val.trim() ? val : "");
 		if (!val.trim()) {
-			onChange(null, "");
 			setSearchResults({ query: debouncedInput, items: [] });
 			setOpen(false);
 		} else {
@@ -374,8 +370,7 @@ export function AffiliationSelect({
 			affiliationsLength: affiliations.length,
 			showCreate,
 		});
-		const uncommitted =
-			inputValue.trim() !== "" && inputValue.trim() !== displayValue.trim();
+		const uncommitted = inputValue.trim() !== "" && !value;
 		// Typed text becomes an affiliation only on blur/select, so Enter must not submit the surrounding form yet.
 		if (e.key === "Enter" && (open || uncommitted)) e.preventDefault();
 		applyKeyAction[action.type](action, e);
