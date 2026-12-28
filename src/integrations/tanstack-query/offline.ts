@@ -93,6 +93,12 @@ export function setupOfflineProgram(queryClient: QueryClient) {
 		void navigator.storage?.persist().catch(() => {});
 	}
 
+	// Collected queries leave the persisted copy too, and prefetched talk details have
+	// no observer to keep them past the default five minutes.
+	for (const queryKey of PERSISTED_KEYS) {
+		queryClient.setQueryDefaults(queryKey, { gcTime: PERSIST_MAX_AGE });
+	}
+
 	purgeContactDataOnEntitlementLoss(queryClient);
 
 	const favoritesKey = favoriteSlotsQueryOptions().queryKey;
