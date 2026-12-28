@@ -86,7 +86,7 @@ test.describe("Confirm Conditions Met", () => {
 
 		await page
 			.locator("#content")
-			.fill("Revised abstract content addressing the minor conditions. ".repeat(5));
+			.fill("Revised abstract content addressing the minor conditions. ".repeat(10));
 		await page.locator("#comment").fill("Fixed typos per reviewer notes");
 		// A conditional revision may also change tags — persisted + snapshotted
 		const condKeyword = "cond-kw";

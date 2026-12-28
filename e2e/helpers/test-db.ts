@@ -232,10 +232,8 @@ export async function createSubmission(options: CreateSubmissionOptions): Promis
 
 	const prefixedTitle = options.testRunId ? `${options.testRunId}_${options.title}` : options.title;
 
-	// A draft has to be complete before it can be submitted.
-	const keywords =
-		options.keywords ??
-		(options.status === SubmissionStatus.DRAFT ? ["alpha", "beta", "gamma"] : undefined);
+	// Complete by the organizer's default rules, so it can be submitted or revised.
+	const keywords = options.keywords ?? ["alpha", "beta", "gamma"];
 
 	const submission = await db.submission.create({
 		data: {

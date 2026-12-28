@@ -78,7 +78,8 @@ export class AdminUsersPage {
 	}
 
 	async selectUser(user: { email: string; firstName: string; lastName: string }) {
-		const row = this.page.getByTestId("user-row").filter({ visible: true, has: this.page.locator(`text="${user.email}"`) })
+		// Searched, not scanned: other specs leave users behind and the list is paged.
+		const row = await this.getRowByEmail(user)
 		await expect(row).toBeVisible({ timeout: 10000 })
 		const checkbox = row.getByRole("checkbox")
 		await checkbox.check()

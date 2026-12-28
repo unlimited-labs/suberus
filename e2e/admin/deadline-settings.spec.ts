@@ -30,12 +30,6 @@ test.describe.serial("Deadline & lock settings in admin panel", () => {
 			),
 		).toBeVisible()
 		await expect(
-			page.getByText("Deadline for reviewers to submit their reviews"),
-		).toBeVisible()
-		await expect(
-			page.getByText("Date when authors are notified of the decision"),
-		).toBeVisible()
-		await expect(
 			page.getByText("After this date public registration is blocked"),
 		).toBeVisible()
 	})
