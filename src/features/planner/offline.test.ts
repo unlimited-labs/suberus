@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { QueryClient, queryOptions } from "@tanstack/react-query";
+import {
+	onlineManager,
+	QueryClient,
+	queryOptions,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setupOfflineProgram } from "./offline";
+import { favoriteMutationKey, setupOfflineProgram } from "./offline";
 
 vi.mock("@/features/planner/api/favorites", () => ({
 	favoriteSlotsQueryOptions: () =>
@@ -34,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	onlineManager.setOnline(true);
 });
 
 it("keeps a prefetched talk for offline use while the page stays open", async () => {
@@ -49,4 +54,24 @@ it("keeps a prefetched talk for offline use while the page stays open", async ()
 
 	expect(queryClient.getQueryData(detail.queryKey)).toBeTruthy();
 	expect(persisted()).toContain("Dendrites grow");
+});
+
+it("keeps a favourite marked offline until the network is back", async () => {
+	const queryClient = new QueryClient({
+		defaultOptions: { mutations: { networkMode: "always" } },
+	});
+	setupOfflineProgram(queryClient);
+	onlineManager.setOnline(false);
+
+	const favourite = queryClient
+		.getMutationCache()
+		.build(
+			queryClient,
+			queryClient.defaultMutationOptions({ mutationKey: favoriteMutationKey }),
+		);
+	void favourite.execute("slot-2");
+	await vi.advanceTimersByTimeAsync(5000);
+
+	expect(favourite.state.isPaused).toBe(true);
+	expect(persisted()).toContain("slot-2");
 });

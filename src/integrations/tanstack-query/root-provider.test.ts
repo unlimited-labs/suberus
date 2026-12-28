@@ -1,4 +1,4 @@
-import type { MutationOptions } from "@tanstack/react-query";
+import { type MutationOptions, onlineManager } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { beforeEach, expect, it, vi } from "vitest";
 import { getContext } from "./root-provider";
@@ -6,7 +6,10 @@ import { getContext } from "./root-provider";
 vi.mock("@/features/planner/offline", () => ({ setupOfflineProgram: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+	vi.clearAllMocks();
+	onlineManager.setOnline(true);
+});
 
 async function fail(options: MutationOptions, message = "You cannot do that") {
 	const { queryClient } = getContext();
@@ -33,6 +36,12 @@ it("falls back to the mutation's own text when the error has none", async () => 
 		["You cannot do that"],
 		["Failed to delete"],
 	]);
+});
+
+it("fails at once when offline instead of waiting for the network", async () => {
+	onlineManager.setOnline(false);
+	await fail({});
+	expect(toast.error).toHaveBeenCalledOnce();
 });
 
 it.each([

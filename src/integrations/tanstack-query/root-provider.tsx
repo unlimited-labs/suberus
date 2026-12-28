@@ -26,6 +26,8 @@ export function getContext() {
 				staleTime: 30 * 1000,
 				retry: 1,
 			},
+			// Offline, a save fails at once instead of waiting unseen in localStorage.
+			mutations: { networkMode: "always" },
 		},
 	});
 

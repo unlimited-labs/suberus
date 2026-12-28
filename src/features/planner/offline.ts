@@ -106,6 +106,7 @@ export function setupOfflineProgram(queryClient: QueryClient) {
 	const favoritesKey = favoriteSlotsQueryOptions().queryKey;
 
 	queryClient.setMutationDefaults(favoriteMutationKey, {
+		networkMode: "online",
 		mutationFn: (slotId: string) => toggleFavoriteFn({ data: { slotId } }),
 		onMutate: async (slotId: string) => {
 			await queryClient.cancelQueries({ queryKey: favoritesKey });
