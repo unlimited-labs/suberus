@@ -85,6 +85,7 @@ Each email opens in an editor with these fields:
 | **Account Created** | User | When an account is created |
 | **Account Created by Organizer** | User | When an organizer creates the account from **[Users](/managing/users/)** — carries the set-password link (`setPasswordUrl`) |
 | **Password Reset** | User | On a reset request |
+| **Account Security Notice** | User, at the address used before the change | When the password is changed or reset, an e-mail change is requested or made by an organizer, or a passkey is added or removed (`change` says which). Keep it enabled: it is how the owner learns that someone else is using the account |
 | **Email Verification** | User | To verify an email address. The link works only for someone signed in to that account; anyone else is asked to sign in first |
 | **Invitation** | Invited user | When invited to join |
 | **New Registration (Admin)** | Admins | When someone registers |

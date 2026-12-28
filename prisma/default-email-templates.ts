@@ -47,6 +47,23 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		description: "Sent when a user requests a password reset",
 	},
 	{
+		eventType: "ACCOUNT_SECURITY_NOTICE",
+		subject: "Security notice for your {{conferenceName}} account",
+		body: "Hello {{firstName}},\n\nThis is about the security of your {{conferenceName}} account:\n\n{{change}}\n\nIf you expected this, no action is needed.\n\nIf you did not, reset your password right away: {{resetUrl}}\nThis signs out every device. Then remove any passkey you do not recognize in your profile. If you cannot reset the password, contact the organizers.",
+		isEnabled: true,
+		isHtml: false,
+		ccEmails: [],
+		bccEmails: [],
+		availablePlaceholders: [
+			"firstName",
+			"change",
+			"resetUrl",
+			"conferenceName",
+		],
+		description:
+			"Sent to the account's current address when its password, e-mail address or passkeys change",
+	},
+	{
 		eventType: "SUBMISSION_WITHDRAWN",
 		subject: "Submission Withdrawn: {{submissionTitle}}",
 		body: 'Dear {{authorName}},\n\nYour submission "{{submissionTitle}}" has been withdrawn.\n\nView: {{submissionUrl}}\n\nIf you did not request this, please contact us immediately.',

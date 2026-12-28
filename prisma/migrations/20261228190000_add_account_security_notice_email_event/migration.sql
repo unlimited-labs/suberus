@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "EmailEventType" ADD VALUE 'ACCOUNT_SECURITY_NOTICE';

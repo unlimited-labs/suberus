@@ -68,6 +68,7 @@ export const sendTestEmailFn = createServerFn({ method: "POST" })
 			verificationUrl: `${baseUrl}/verify?token=example`,
 			conferenceName,
 			resetUrl: `${baseUrl}/reset?token=example`,
+			change: "The password was changed.",
 			reviewerName: fullName,
 			deadline: "2026-03-15",
 			reviewUrl: `${baseUrl}/reviews/example`,

@@ -44,6 +44,7 @@ const eventTypeLabels = {
 	ACCOUNT_CREATED: "Account Created",
 	ACCOUNT_CREATED_BY_ADMIN: "Account Created by Organizer",
 	PASSWORD_RESET: "Password Reset",
+	ACCOUNT_SECURITY_NOTICE: "Account Security Notice",
 	EMAIL_VERIFICATION: "Email Verification",
 	INVITATION: "Invitation",
 	DECISION_OVERRIDDEN: "Decision Overridden",

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import type { Browser } from "@playwright/test"
 import { loginAs } from "../helpers/auth"
 import { createTestUser, deleteTestUser, getPrisma } from "../helpers/test-db"
+import { SettingsPage } from "../profile/fixtures"
 import { expect, getMailpitMessage, LoginPage, test, waitForEmail } from "./fixtures"
 
 const REGISTRANT_PASSWORD = "RegistrantPass123!"
@@ -82,11 +83,10 @@ test.describe("Verification link belongs to the registering party", () => {
 
 		try {
 			await loginAs(page, { email: user.email, password: REGISTRANT_PASSWORD })
-			const response = await page.request.post("/api/auth/change-email", {
-				data: { newEmail: victimEmail },
-				headers: { origin: new URL(page.url()).origin },
-			})
-			expect(response.ok()).toBe(true)
+			const settingsPage = new SettingsPage(page)
+			await settingsPage.goto()
+			await settingsPage.changeEmail(victimEmail, REGISTRANT_PASSWORD)
+			await settingsPage.expectToastSuccess(/verification email sent/i)
 
 			const victim = await newVisitor(browser, baseURL)
 			await victim.goto(await verificationLink(victimEmail))

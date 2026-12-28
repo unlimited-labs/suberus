@@ -1,0 +1,4 @@
+INSERT INTO "email_templates" ("id", "eventType", "subject", "body", "isHtml", "ccEmails", "bccEmails", "isEnabled", "availablePlaceholders", "description", "createdAt", "updatedAt")
+VALUES
+  (gen_random_uuid(), 'ACCOUNT_SECURITY_NOTICE', 'Security notice for your {{conferenceName}} account', E'Hello {{firstName}},\n\nThis is about the security of your {{conferenceName}} account:\n\n{{change}}\n\nIf you expected this, no action is needed.\n\nIf you did not, reset your password right away: {{resetUrl}}\nThis signs out every device. Then remove any passkey you do not recognize in your profile. If you cannot reset the password, contact the organizers.', false, '{}', '{}', true, '{"firstName","change","resetUrl","conferenceName"}', 'Sent to the account''s current address when its password, e-mail address or passkeys change', NOW(), NOW())
+ON CONFLICT ("eventType") DO NOTHING;

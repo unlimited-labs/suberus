@@ -9,6 +9,7 @@ import {
 	APIError,
 	createAuthMiddleware,
 	getSessionFromCtx,
+	isAPIError,
 } from "better-auth/api";
 import { verifyJWT } from "better-auth/crypto";
 import { jwt, lastLoginMethod } from "better-auth/plugins";
@@ -27,6 +28,7 @@ import {
 	containsAccountData,
 	isLeakedPassword,
 } from "@/features/auth/server/password-policy";
+import { sendSecurityNotice } from "@/features/auth/server/security-notice";
 import { MCP_SCOPES } from "@/features/mcp/scopes";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
@@ -176,6 +178,23 @@ async function requireStrongPassword(ctx: AuthHookContext): Promise<void> {
 	}
 }
 
+const SECURITY_CHANGES = new Map([
+	[
+		"/change-email",
+		"A change of the account's e-mail address was requested. It takes effect once the new address is confirmed.",
+	],
+	["/change-password", "The password was changed."],
+	["/passkey/verify-registration", "A passkey was added."],
+	["/passkey/delete-passkey", "A passkey was removed."],
+]);
+
+async function noticeSecurityChange(ctx: AuthHookContext): Promise<void> {
+	const change = SECURITY_CHANGES.get(ctx.path);
+	if (!change) return;
+	const session = await getSessionFromCtx(ctx);
+	if (session) sendSecurityNotice(authUserExtras(session.user), change);
+}
+
 /** Whoever registered an unverified account may not own its address: drop the
  * sign-in methods they planted that a password reset leaves in place. */
 async function dropPlantedCredentials(userId: string): Promise<void> {
@@ -262,8 +281,9 @@ const mcpPlugins = env.MCP_ENABLED
 export const auth = betterAuth({
 	baseURL: env.APP_BASE_URL,
 	secret: env.AUTH_SECRET,
-	// Participant writes go through our server fns, which enforce Billing details rules.
-	disabledPaths: ["/update-user"],
+	// HTTP only: our server fns call these with the checks the raw endpoints lack
+	// (Billing details rules, current password, activity log).
+	disabledPaths: ["/update-user", "/change-email", "/change-password"],
 	trustedOrigins:
 		env.NODE_ENV === "development"
 			? [
@@ -318,6 +338,9 @@ export const auth = betterAuth({
 			await requireAccountSession(ctx);
 			await requireStrongPassword(ctx);
 		}),
+		after: createAuthMiddleware(async (ctx) => {
+			if (!isAPIError(ctx.context.returned)) await noticeSecurityChange(ctx);
+		}),
 	},
 	emailAndPassword: {
 		enabled: true,
@@ -326,6 +349,10 @@ export const auth = betterAuth({
 		revokeSessionsOnPasswordReset: true,
 		onPasswordReset: async ({ user }) => {
 			if (!user.emailVerified) await dropPlantedCredentials(user.id);
+			sendSecurityNotice(
+				authUserExtras(user),
+				"The password was set using a link sent by e-mail.",
+			);
 		},
 		sendResetPassword: async ({ user, url }) => {
 			const extUser = authUserExtras(user);
@@ -417,6 +444,8 @@ export const auth = betterAuth({
 		modelName: "session",
 		expiresIn: 60 * 60 * 24 * 7,
 		updateAge: 60 * 60 * 24,
+		// Adding a passkey in an older session asks for the password again.
+		freshAge: 60 * 10,
 	},
 	account: {
 		modelName: "account",

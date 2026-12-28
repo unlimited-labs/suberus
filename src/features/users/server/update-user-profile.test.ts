@@ -21,6 +21,9 @@ vi.mock("@/shared/server/affiliations", () => ({
 vi.mock("@/features/settings/server/vat-id-check", () => ({
 	checkVatIdInBackground: vi.fn(),
 }));
+vi.mock("@/features/auth/server/security-notice", () => ({
+	sendSecurityNotice: vi.fn(),
+}));
 vi.mock("@/logger.ts", () => ({
 	logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
@@ -28,6 +31,8 @@ vi.mock("@/logger.ts", () => ({
 const { updateUserProfile } = await import("./users");
 const { checkVatIdInBackground } =
 	await import("@/features/settings/server/vat-id-check");
+const { sendSecurityNotice } =
+	await import("@/features/auth/server/security-notice");
 
 function savedData() {
 	return prismaMock.user.update.mock.calls[0][0].data;
@@ -45,6 +50,7 @@ describe("updateUserProfile (PATCH)", () => {
 		await updateUserProfile("u1", { billingText: "ACME" }, "admin");
 
 		expect(savedData()).toEqual({ billingText: "ACME" });
+		expect(sendSecurityNotice).not.toHaveBeenCalled();
 	});
 
 	it("clears a field sent as an empty string", async () => {
@@ -76,6 +82,10 @@ describe("updateUserProfile (PATCH)", () => {
 			email: "new@x.com",
 			emailVerified: false,
 		});
+		expect(sendSecurityNotice).toHaveBeenCalledWith(
+			expect.objectContaining({ email: "old@x.com" }),
+			expect.any(String),
+		);
 	});
 
 	it("prefixes a stored bare VAT ID from a country-only change", async () => {

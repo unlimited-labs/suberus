@@ -7,6 +7,7 @@ import {
 import { updateUserAuditingBilling } from "@/features/activity-log/server/billing-change-audit";
 import { activityDetail } from "@/features/activity-log/types";
 import { revokeUserAccess } from "@/features/auth/server/revoke-access";
+import { sendSecurityNotice } from "@/features/auth/server/security-notice";
 import {
 	billingColumnsToDb,
 	type InvoiceState,
@@ -792,7 +793,7 @@ export async function updateUserProfile(
 ): Promise<{ success: boolean }> {
 	const currentUser = await prisma.user.findUnique({
 		where: { id: userId },
-		select: { email: true, country: true, vatId: true },
+		select: { email: true, firstName: true, country: true, vatId: true },
 	});
 
 	if (!currentUser) {
@@ -847,6 +848,12 @@ export async function updateUserProfile(
 		},
 	);
 	if (after.vatId !== before.vatId) checkVatIdInBackground(after.vatId);
+	if (updateData.email) {
+		sendSecurityNotice(
+			currentUser,
+			"An organizer changed the account's e-mail address. This address can no longer be used to sign in.",
+		);
+	}
 
 	return { success: true };
 }

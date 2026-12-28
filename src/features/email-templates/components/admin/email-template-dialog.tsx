@@ -34,6 +34,7 @@ const PLACEHOLDER_DESCRIPTIONS = {
 	verificationUrl: "Email verification link",
 	conferenceName: "Name of the conference",
 	resetUrl: "Password reset link",
+	change: "What changed on the account",
 	reviewerName: "Reviewer's full name",
 	deadline: "Review/revision deadline date",
 	reviewUrl: "Link to review the submission",
