@@ -10,6 +10,7 @@ import {
 } from "@/features/exhibitors/api/exhibitors";
 import { exhibitorPresentationSchema } from "@/features/exhibitors/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
+import { getErrorMessage } from "@/shared/lib/error-message";
 import type { Author } from "@/shared/types/author";
 
 export type MyExhibitor = NonNullable<
@@ -134,9 +135,7 @@ export function useExhibitorApplicationForm({
 					queryKey: myExhibitorQueryOptions().queryKey,
 				});
 			} catch (error) {
-				toast.error(
-					error instanceof Error ? error.message : "Failed to save application",
-				);
+				toast.error(getErrorMessage(error, "Failed to save application"));
 			}
 		},
 	});

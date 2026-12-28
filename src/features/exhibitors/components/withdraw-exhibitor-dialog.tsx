@@ -1,6 +1,5 @@
 import { IconAlertTriangle, IconLoader2 } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
 	myExhibitorQueryOptions,
@@ -29,22 +28,17 @@ export function WithdrawExhibitorDialog({
 	hasPresentation,
 }: WithdrawExhibitorDialogProps) {
 	const queryClient = useQueryClient();
-	const [isSubmitting, setIsSubmitting] = useState(false);
 
-	const handleWithdraw = async () => {
-		setIsSubmitting(true);
-		try {
-			await withdrawMyExhibitorFn();
+	const withdraw = useMutation({
+		mutationFn: () => withdrawMyExhibitorFn(),
+		onSuccess: async () => {
 			toast.success("Application withdrawn");
 			onOpenChange(false);
 			await queryClient.invalidateQueries({
 				queryKey: myExhibitorQueryOptions().queryKey,
 			});
-		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "Withdraw failed");
-		}
-		setIsSubmitting(false);
-	};
+		},
+	});
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
@@ -69,7 +63,7 @@ export function WithdrawExhibitorDialog({
 
 				<DialogFooter>
 					<Button
-						disabled={isSubmitting}
+						disabled={withdraw.isPending}
 						onClick={() => onOpenChange(false)}
 						variant="outline"
 					>
@@ -77,11 +71,11 @@ export function WithdrawExhibitorDialog({
 					</Button>
 					<Button
 						data-testid="exhibitor-withdraw-confirm"
-						disabled={isSubmitting}
-						onClick={handleWithdraw}
+						disabled={withdraw.isPending}
+						onClick={() => withdraw.mutate()}
 						variant="destructive"
 					>
-						{isSubmitting && (
+						{withdraw.isPending && (
 							<IconLoader2 className="mr-2 size-4 animate-spin" />
 						)}
 						Withdraw application

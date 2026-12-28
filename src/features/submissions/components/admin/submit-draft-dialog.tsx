@@ -6,6 +6,7 @@ import {
 	adminSubmitDraftFn,
 	editorSubmissionQueryOptions,
 } from "@/features/submissions/api/admin-submissions";
+import { orThrow } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import {
 	Dialog,
@@ -34,12 +35,8 @@ export function SubmitDraftDialog({
 	const queryClient = useQueryClient();
 
 	const mutation = useMutation({
-		mutationFn: () => adminSubmitDraftFn({ data: { submissionId } }),
-		onSuccess: (result) => {
-			if (!result.success) {
-				toast.error(result.error ?? "Failed to submit the draft");
-				return;
-			}
+		mutationFn: () => orThrow(adminSubmitDraftFn({ data: { submissionId } })),
+		onSuccess: () => {
 			queryClient.invalidateQueries({
 				queryKey: adminSubmissionsQueryOptions().queryKey,
 			});
@@ -50,7 +47,6 @@ export function SubmitDraftDialog({
 			onSubmitted();
 			toast.success("Draft submitted");
 		},
-		onError: () => toast.error("Failed to submit the draft"),
 	});
 
 	return (

@@ -151,7 +151,7 @@ interface RevisionFormProps {
 		file: File | null;
 		authors: Author[];
 		keywords: string[];
-	}) => Promise<void>;
+	}) => void;
 }
 
 function RevisionForm({

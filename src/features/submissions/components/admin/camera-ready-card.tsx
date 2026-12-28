@@ -12,6 +12,7 @@ import {
 	deleteCameraReadyFn,
 	uploadCameraReadyFn,
 } from "@/features/submissions/api/camera-ready";
+import { orThrow } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import { SectionCard } from "@/shared/ui/section-card";
 
@@ -28,17 +29,12 @@ export function CameraReadyCard({ submissionId }: { submissionId: string }) {
 			const formData = new FormData();
 			formData.append("submissionId", submissionId);
 			formData.append("file", file);
-			return uploadCameraReadyFn({ data: formData });
+			return orThrow(uploadCameraReadyFn({ data: formData }));
 		},
-		onSuccess: (result) => {
-			if (result.success) {
-				toast.success("Camera-ready uploaded");
-				invalidate();
-			} else {
-				toast.error(result.error);
-			}
+		onSuccess: () => {
+			toast.success("Camera-ready uploaded");
+			invalidate();
 		},
-		onError: () => toast.error("Upload failed"),
 	});
 
 	const remove = useMutation({
@@ -47,7 +43,6 @@ export function CameraReadyCard({ submissionId }: { submissionId: string }) {
 			toast.success("Camera-ready removed");
 			invalidate();
 		},
-		onError: () => toast.error("Remove failed"),
 	});
 
 	const pickFile = (event: React.ChangeEvent<HTMLInputElement>) => {

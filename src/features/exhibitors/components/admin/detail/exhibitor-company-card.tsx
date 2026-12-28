@@ -1,9 +1,9 @@
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { setExhibitorPackageFn } from "@/features/exhibitors/api/exhibitors";
 import { exhibitorStatusBadge } from "@/features/exhibitors/labels";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -22,22 +22,18 @@ function PackageEditor({
 	onSaved: () => void;
 }) {
 	const [value, setValue] = useState(currentPackage ?? "");
-	const [isSaving, setIsSaving] = useState(false);
 	const isUnchanged = value.trim() === (currentPackage ?? "");
 
-	const handleSave = async () => {
-		setIsSaving(true);
-		try {
-			await setExhibitorPackageFn({
+	const save = useMutation({
+		mutationFn: () =>
+			setExhibitorPackageFn({
 				data: { id: exhibitorId, package: value.trim() || null },
-			});
+			}),
+		onSuccess: () => {
 			toast.success("Package saved");
 			onSaved();
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to save package"));
-		}
-		setIsSaving(false);
-	};
+		},
+	});
 
 	return (
 		<span className="flex w-full max-w-sm items-center gap-2">
@@ -49,12 +45,12 @@ function PackageEditor({
 			/>
 			<Button
 				data-testid="exhibitor-package-save"
-				disabled={isUnchanged || isSaving}
-				onClick={handleSave}
+				disabled={isUnchanged || save.isPending}
+				onClick={() => save.mutate()}
 				size="sm"
 				variant="outline"
 			>
-				{isSaving ? "Saving..." : "Save"}
+				{save.isPending ? "Saving..." : "Save"}
 			</Button>
 		</span>
 	);

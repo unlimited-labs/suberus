@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { changeSubmitterFn } from "@/features/submissions/api/admin-submissions";
@@ -7,6 +7,7 @@ import {
 	PersonPickerList,
 } from "@/features/submissions/components/admin/person-picker-list";
 import { submissionKeys } from "@/features/workflow/submission-keys";
+import { orThrow } from "@/shared/lib/error-message";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -55,7 +56,6 @@ export function ChangeSubmitterDialog({
 }: ChangeSubmitterDialogProps) {
 	const queryClient = useQueryClient();
 	const [search, setSearch] = useState("");
-	const [pendingUserId, setPendingUserId] = useState<string | null>(null);
 
 	const rows = (users.data ?? [])
 		.filter((u) => u.isActive && u.id !== currentSubmitterId)
@@ -72,27 +72,18 @@ export function ChangeSubmitterDialog({
 		}));
 	const candidates = filterPeople(rows, search).slice(0, MAX_RESULTS);
 
-	async function handleSelect(userId: string) {
-		setPendingUserId(userId);
-		try {
-			const result = await changeSubmitterFn({
-				data: { submissionId, userId },
+	const change = useMutation({
+		mutationFn: (userId: string) =>
+			orThrow(changeSubmitterFn({ data: { submissionId, userId } })),
+		onSuccess: async () => {
+			toast.success("Submitter changed");
+			await queryClient.invalidateQueries({
+				queryKey: submissionKeys.one(submissionId),
 			});
-			if (result.success) {
-				toast.success("Submitter changed");
-				await queryClient.invalidateQueries({
-					queryKey: submissionKeys.one(submissionId),
-				});
-				onChanged?.();
-				onOpenChange(false);
-			} else {
-				toast.error(result.error || "Failed to change submitter");
-			}
-		} catch (_error) {
-			toast.error("Failed to change submitter");
-		}
-		setPendingUserId(null);
-	}
+			onChanged?.();
+			onOpenChange(false);
+		},
+	});
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
@@ -126,9 +117,9 @@ export function ChangeSubmitterDialog({
 							emptySearchLabel="No users found matching search"
 							isLoading={users.isLoading}
 							onSearchChange={setSearch}
-							onSelect={handleSelect}
+							onSelect={(userId) => change.mutate(userId)}
 							optionTestId="submitter-option"
-							pendingId={pendingUserId}
+							pendingId={change.isPending ? change.variables : null}
 							rows={candidates}
 							search={search}
 						/>

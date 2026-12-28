@@ -1,5 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
 	adminSubmissionsQueryOptions,
@@ -11,10 +10,16 @@ import {
 	transitionToAwaitingDecisionFn,
 } from "@/features/workflow/api/workflow";
 import type { TransitionResult } from "@/features/workflow/types";
+import { orThrow } from "@/shared/lib/error-message";
+
+interface TransitionRequest {
+	run: () => Promise<TransitionResult>;
+	message: string;
+	onSuccess?: () => void;
+}
 
 export function useSubmissionTransitions(submissionId: string) {
 	const queryClient = useQueryClient();
-	const [isTransitioning, setIsTransitioning] = useState(false);
 
 	const invalidateSubmission = () =>
 		Promise.all([
@@ -26,52 +31,40 @@ export function useSubmissionTransitions(submissionId: string) {
 			}),
 		]);
 
-	async function runTransition(
-		fn: () => Promise<TransitionResult>,
-		successMsg: string,
-		onSuccess?: () => void,
-	) {
-		setIsTransitioning(true);
-		try {
-			const result = await fn();
-			if (result.success) {
-				toast.success(successMsg);
-				onSuccess?.();
-				await invalidateSubmission();
-			} else {
-				toast.error(result.error || "Transition failed");
-			}
-		} catch {
-			toast.error("Transition failed");
-		}
-		setIsTransitioning(false);
-	}
+	const transition = useMutation({
+		mutationFn: ({ run }: TransitionRequest) => orThrow(run()),
+		onSuccess: async (_, { message, onSuccess }) => {
+			toast.success(message);
+			onSuccess?.();
+			await invalidateSubmission();
+		},
+	});
 
 	const handleTransitionToAwaitingDecision = () =>
-		runTransition(
-			() => transitionToAwaitingDecisionFn({ data: { submissionId } }),
-			"Transitioned to Awaiting Decision",
-		);
+		transition.mutate({
+			run: () => transitionToAwaitingDecisionFn({ data: { submissionId } }),
+			message: "Transitioned to Awaiting Decision",
+		});
 
 	const handleEditorOverride = (reasoning: string, onSuccess?: () => void) =>
-		runTransition(
-			() => editorOverrideFn({ data: { submissionId, reasoning } }),
-			"Decision overridden — now in Awaiting Decision",
+		transition.mutate({
+			run: () => editorOverrideFn({ data: { submissionId, reasoning } }),
+			message: "Decision overridden — now in Awaiting Decision",
 			onSuccess,
-		);
+		});
 
 	const handleConfirmConditionsMet = (
 		reasoning: string,
 		onSuccess?: () => void,
 	) =>
-		runTransition(
-			() => confirmConditionsMetFn({ data: { submissionId, reasoning } }),
-			"Conditions confirmed — submission accepted",
+		transition.mutate({
+			run: () => confirmConditionsMetFn({ data: { submissionId, reasoning } }),
+			message: "Conditions confirmed — submission accepted",
 			onSuccess,
-		);
+		});
 
 	return {
-		isTransitioning,
+		isTransitioning: transition.isPending,
 		invalidateSubmission,
 		handleTransitionToAwaitingDecision,
 		handleEditorOverride,

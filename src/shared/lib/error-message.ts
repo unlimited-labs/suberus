@@ -60,3 +60,12 @@ export function getErrorMessage(
 	if (asString.success && asString.data.trim()) return asString.data;
 	return fallback;
 }
+
+/** For server functions that answer `{ success: false, error }` instead of throwing. */
+export async function orThrow<T extends { success: boolean; error?: string }>(
+	call: Promise<T>,
+): Promise<T> {
+	const result = await call;
+	if (!result.success) throw new Error(result.error ?? "");
+	return result;
+}

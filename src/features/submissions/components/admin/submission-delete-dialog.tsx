@@ -8,7 +8,6 @@ import {
 	submissionDeletableQueryOptions,
 } from "@/features/submissions/api/admin-submissions";
 import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface SubmissionDeleteDialogProps {
 	submissionId: string;
@@ -43,9 +42,6 @@ export function SubmissionDeleteDialog({
 			onOpenChange(false);
 			toast.success("Submission deleted");
 			navigate({ to: "/admin/submissions" });
-		},
-		onError: (error) => {
-			toast.error(getErrorMessage(error, "Failed to delete submission"));
 		},
 	});
 

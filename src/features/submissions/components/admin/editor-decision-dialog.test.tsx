@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
 	fireEvent,
@@ -14,15 +15,18 @@ vi.mock("@/features/workflow/api/workflow", () => ({
 	submitEditorDecisionFn: vi.fn(),
 }));
 
+const queryClient = new QueryClient();
 const onOpenChange = vi.fn();
 const dialog = (open: boolean) => (
-	<EditorDecisionDialog
-		canDecide
-		onOpenChange={onOpenChange}
-		open={open}
-		submissionId="s1"
-		submissionTitle="Dendrites"
-	/>
+	<QueryClientProvider client={queryClient}>
+		<EditorDecisionDialog
+			canDecide
+			onOpenChange={onOpenChange}
+			open={open}
+			submissionId="s1"
+			submissionTitle="Dendrites"
+		/>
+	</QueryClientProvider>
 );
 const letter = () => screen.getByLabelText<HTMLTextAreaElement>(/^Letter/);
 

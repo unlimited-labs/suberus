@@ -3,6 +3,7 @@ import {
 	type DecisionCopy,
 	ReasonDecisionDialog,
 } from "@/shared/components/reason-decision-dialog";
+import { orThrow } from "@/shared/lib/error-message";
 
 export type DeskDecision = "accept" | "reject";
 
@@ -61,9 +62,7 @@ export function DeskDecisionDialog({
 			destructive={decision === "reject"}
 			onConfirm={async (reason) => {
 				const fn = decision === "accept" ? deskAcceptFn : deskRejectFn;
-				const result = await fn({ data: { submissionId, reason } });
-				// These server fns resolve with the failure instead of rejecting.
-				if (!result.success) throw new Error(result.error || copy.error);
+				await orThrow(fn({ data: { submissionId, reason } }));
 			}}
 			onDecided={onDecided}
 			onOpenChange={onOpenChange}

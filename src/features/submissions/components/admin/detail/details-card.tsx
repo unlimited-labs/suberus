@@ -6,6 +6,7 @@ import {
 	IconRoute,
 	IconUserCircle,
 } from "@tabler/icons-react";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { updateSubmissionTrackFn } from "@/features/submissions/api/admin-submissions";
@@ -45,6 +46,16 @@ export function DetailsCard({
 	onTrackUpdated,
 }: DetailsCardProps) {
 	const { formatDate } = useDateFormat();
+	const setTrack = useMutation({
+		mutationFn: (trackId: string | null) =>
+			updateSubmissionTrackFn({
+				data: { submissionId: submission.id, trackId },
+			}),
+		onSuccess: () => {
+			toast.success("Track updated");
+			onTrackUpdated();
+		},
+	});
 
 	return (
 		<SectionCard contentClassName="space-y-3 text-sm" title="Details">
@@ -111,20 +122,9 @@ export function DetailsCard({
 							{ value: "none", label: "None" },
 							...availableTracks.map((s) => ({ value: s.id, label: s.name })),
 						]}
-						onValueChange={async (value) => {
-							try {
-								await updateSubmissionTrackFn({
-									data: {
-										submissionId: submission.id,
-										trackId: value === "none" ? null : value,
-									},
-								});
-								toast.success("Track updated");
-								onTrackUpdated();
-							} catch {
-								toast.error("Failed to update track");
-							}
-						}}
+						onValueChange={(value) =>
+							setTrack.mutate(value === "none" ? null : value)
+						}
 						value={submission.trackId || "none"}
 					>
 						<SelectTrigger className="w-full">

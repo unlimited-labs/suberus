@@ -1,13 +1,10 @@
 import { IconAlertTriangle, IconLoader2 } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	mySubmissionsQueryOptions,
-	submissionDetailQueryOptions,
-} from "@/features/submissions/api/submissions";
+import { invalidateSubmissionCaches } from "@/features/submissions/api/submissions";
 import { withdrawSubmissionFn } from "@/features/workflow/api/workflow";
+import { orThrow } from "@/shared/lib/error-message";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import {
@@ -34,42 +31,23 @@ export function WithdrawDialog({
 	open,
 	onOpenChange,
 }: WithdrawDialogProps) {
-	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const [reason, setReason] = useState("");
-	const [isSubmitting, setIsSubmitting] = useState(false);
 
-	const handleWithdraw = async () => {
-		setIsSubmitting(true);
-		try {
-			const result = await withdrawSubmissionFn({
-				data: {
-					submissionId,
-					reason: reason.trim() || undefined,
-				},
-			});
-
-			if (result.success) {
-				toast.success("Submission withdrawn");
-				onOpenChange(false);
-				setReason("");
-				await Promise.all([
-					queryClient.invalidateQueries({
-						queryKey: submissionDetailQueryOptions(submissionId).queryKey,
-					}),
-					queryClient.invalidateQueries({
-						queryKey: mySubmissionsQueryOptions().queryKey,
-					}),
-				]);
-				navigate({ to: "/submissions/$id", params: { id: submissionId } });
-			} else {
-				toast.error(result.error ?? "Withdraw failed");
-			}
-		} catch {
-			toast.error("Withdraw failed");
-		}
-		setIsSubmitting(false);
-	};
+	const withdraw = useMutation({
+		mutationFn: () =>
+			orThrow(
+				withdrawSubmissionFn({
+					data: { submissionId, reason: reason.trim() || undefined },
+				}),
+			),
+		onSuccess: async () => {
+			toast.success("Submission withdrawn");
+			onOpenChange(false);
+			setReason("");
+			await invalidateSubmissionCaches(queryClient, submissionId);
+		},
+	});
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
@@ -109,18 +87,18 @@ export function WithdrawDialog({
 
 				<DialogFooter>
 					<Button
-						disabled={isSubmitting}
+						disabled={withdraw.isPending}
 						onClick={() => onOpenChange(false)}
 						variant="outline"
 					>
 						Cancel
 					</Button>
 					<Button
-						disabled={isSubmitting}
-						onClick={handleWithdraw}
+						disabled={withdraw.isPending}
+						onClick={() => withdraw.mutate()}
 						variant="destructive"
 					>
-						{isSubmitting && (
+						{withdraw.isPending && (
 							<IconLoader2 className="mr-2 size-4 animate-spin" />
 						)}
 						Withdraw Submission

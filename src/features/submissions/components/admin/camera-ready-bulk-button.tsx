@@ -52,7 +52,6 @@ export function CameraReadyBulkUploadButton() {
 			setOpen(false);
 			setFile(null);
 		},
-		onError: () => toast.error("Bulk upload failed"),
 	});
 
 	return (

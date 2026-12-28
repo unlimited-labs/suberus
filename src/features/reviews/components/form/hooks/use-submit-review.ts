@@ -7,14 +7,13 @@ import {
 } from "@/features/reviews/api";
 import { myAssignmentsQueryOptions } from "@/features/reviews/api/assignments";
 import type { ReviewFormData } from "@/features/reviews/validations";
-import { getErrorMessage } from "@/shared/lib/error-message";
+import { getErrorMessage, orThrow } from "@/shared/lib/error-message";
 
 async function uploadAttachment(reviewId: string, file: File) {
 	const data = new FormData();
 	data.append("file", file);
 	data.append("reviewId", reviewId);
-	const result = await uploadReviewAttachmentFn({ data });
-	if (!result.success) throw new Error(result.error ?? "Upload failed");
+	await orThrow(uploadReviewAttachmentFn({ data }));
 }
 
 export function useSubmitReview({
@@ -91,11 +90,6 @@ export function useSubmitReview({
 		onSuccess: async () => {
 			await invalidateAssignment();
 			toast.success("Attachment added");
-		},
-		onError: (error) => {
-			toast.error("Failed to upload the file", {
-				description: getErrorMessage(error),
-			});
 		},
 	});
 
