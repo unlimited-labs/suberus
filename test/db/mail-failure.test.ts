@@ -3,13 +3,16 @@ import type * as Nodemailer from "nodemailer";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
 /** Lets each test decide how the server treats the command it names. */
-let misbehave: Record<string, (socket: Socket) => void> = {};
+let misbehave = new Map<string, (socket: Socket) => void>();
 let delivered = 0;
 
 const server = createServer((socket) => {
 	socket.on("error", () => {});
-	const say = (step: string, reply: string) =>
-		misbehave[step] ? misbehave[step](socket) : socket.write(`${reply}\r\n`);
+	const say = (step: string, reply: string) => {
+		const fault = misbehave.get(step);
+		if (fault) fault(socket);
+		else socket.write(`${reply}\r\n`);
+	};
 	let inBody = false;
 	say("CONNECT", "220 ready");
 	socket.on("data", (chunk) => {
@@ -61,7 +64,7 @@ const silent = () => {};
 const hangUp = (socket: Socket) => socket.destroy();
 
 beforeEach(() => {
-	misbehave = {};
+	misbehave = new Map();
 	delivered = 0;
 });
 
@@ -85,12 +88,12 @@ it.each([
 	],
 	["takes the mail", {}, "sent"],
 ])("a server that %s", async (_, behaviour, outcome) => {
-	misbehave = behaviour;
+	misbehave = new Map(Object.entries(behaviour));
 	expect(await send()).toBe(outcome);
 });
 
 it("does not send a test mail twice when the first was not confirmed", async () => {
-	misbehave = { BODY: silent };
+	misbehave = new Map([["BODY", silent]]);
 
 	await expect(
 		sendTestEmail("pat@x.org", "Hi", "Hi", false, {}),
