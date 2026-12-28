@@ -87,10 +87,9 @@ export function useSubmitReview({
 	const addAttachment = useMutation({
 		mutationFn: ({ reviewId, file }: { reviewId: string; file: File }) =>
 			uploadAttachment(reviewId, file),
-		onSuccess: async () => {
-			await invalidateAssignment();
-			toast.success("Attachment added");
-		},
+		onSuccess: () => toast.success("Attachment added"),
+		// A refusal means the page shows an outdated state.
+		onSettled: invalidateAssignment,
 	});
 
 	return { submit, addAttachment };

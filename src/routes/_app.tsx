@@ -24,6 +24,7 @@ import { VersionSkewBanner } from "@/shared/components/version-skew-banner";
 import { DateFormatProvider } from "@/shared/hooks/use-date-format";
 import { useSession } from "@/shared/hooks/use-session";
 import { pageTitle } from "@/shared/lib/page-title";
+import { isStaff } from "@/shared/lib/roles";
 
 // Admin-only and rarely opened: keep it out of every user's layout chunk.
 const McpConnectDialog = lazy(() =>
@@ -100,7 +101,7 @@ function AppUserMenu() {
 	// chunk, which e2e/bundle/admin-code-splitting.spec.ts forbids in this layout.
 	const { data: mcp } = useQuery({
 		...mcpConnectionQueryOptions(),
-		enabled: user?.role === "ADMIN" || user?.role === "EDITOR",
+		enabled: isStaff(user?.role),
 		staleTime: 5 * 60 * 1000,
 	});
 
