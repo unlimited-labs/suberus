@@ -1,7 +1,6 @@
 import type { EventFormProps } from "@ilamy/calendar";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { addMinutes } from "date-fns";
-import { toast } from "sonner";
 import { createBreakFn } from "@/features/planner/api/breaks";
 import { allRoomsQueryOptions } from "@/features/planner/api/rooms";
 import { createSessionFn } from "@/features/planner/api/sessions";
@@ -18,6 +17,7 @@ import {
 	selectedLengthMin,
 	sessionLengthMin,
 } from "./create-event-form-helpers";
+import { useMutationRun } from "./use-mutation-run";
 
 interface UseCreateEventFormArgs {
 	selectedEvent: EventFormProps["selectedEvent"];
@@ -31,6 +31,7 @@ export function useCreateEventForm({
 	onClose,
 }: UseCreateEventFormArgs) {
 	const { defaultStartAt, onCreated } = usePlannerTools();
+	const run = useMutationRun(onCreated);
 	const { data: rooms } = useSuspenseQuery(allRoomsQueryOptions());
 	const { data: settings } = useSuspenseQuery(conferenceSettingsQueryOptions());
 
@@ -58,6 +59,45 @@ export function useCreateEventForm({
 		};
 	};
 
+	const create = async (value: EventFormValues) => {
+		const startDate = wallClockToUtc(value.startInput, timezone);
+		const startAt = startDate.toISOString();
+		const title = value.title.trim();
+		if (value.type === "session") {
+			return createSessionFn({
+				data: {
+					title: title || undefined,
+					roomId: value.roomId,
+					trackId: value.trackId,
+					startAt,
+					...sessionSlots(value, startDate),
+				},
+			});
+		}
+		if (value.type === "event") {
+			return createBreakFn({
+				data: {
+					kind: "EVENT",
+					title,
+					description: value.description.trim() || null,
+					location: value.location.trim() || null,
+					locationUrl: value.locationUrl.trim() || null,
+					roomId: null,
+					startAt,
+					endAt: wallClockToUtc(value.endInput, timezone).toISOString(),
+				},
+			});
+		}
+		return createBreakFn({
+			data: {
+				title,
+				roomId: value.roomId,
+				startAt,
+				endAt: addMinutes(startDate, value.breakDurationMin).toISOString(),
+			},
+		});
+	};
+
 	const form = useAppForm({
 		defaultValues,
 		validators: {
@@ -65,49 +105,8 @@ export function useCreateEventForm({
 			onSubmit: eventFormSchema,
 		},
 		onSubmit: async ({ value }) => {
-			const startDate = wallClockToUtc(value.startInput, timezone);
-			const trimmed = value.title.trim();
-			try {
-				if (value.type === "session") {
-					await createSessionFn({
-						data: {
-							title: trimmed || undefined,
-							roomId: value.roomId,
-							trackId: value.trackId,
-							startAt: startDate.toISOString(),
-							...sessionSlots(value, startDate),
-						},
-					});
-				} else if (value.type === "event") {
-					const endDate = wallClockToUtc(value.endInput, timezone);
-					await createBreakFn({
-						data: {
-							kind: "EVENT",
-							title: trimmed,
-							description: value.description.trim() || null,
-							location: value.location.trim() || null,
-							locationUrl: value.locationUrl.trim() || null,
-							roomId: null,
-							startAt: startDate.toISOString(),
-							endAt: endDate.toISOString(),
-						},
-					});
-				} else {
-					const endDate = addMinutes(startDate, value.breakDurationMin);
-					await createBreakFn({
-						data: {
-							title: trimmed,
-							roomId: value.roomId,
-							startAt: startDate.toISOString(),
-							endAt: endDate.toISOString(),
-						},
-					});
-				}
-				onCreated();
-				handleClose();
-			} catch (e) {
-				toast.error(e instanceof Error ? e.message : "Failed to create");
-			}
+			const created = await run(() => create(value), "Failed to create");
+			if (created !== null) handleClose();
 		},
 	});
 

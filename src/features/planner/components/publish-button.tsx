@@ -22,7 +22,6 @@ export function PublishButton() {
 		issuesFailed,
 		retryIssues,
 		publish,
-		unpublish,
 	} = usePublishState();
 
 	if (isPublished) {
@@ -31,7 +30,7 @@ export function PublishButton() {
 				className="gap-1.5 border-green-300 text-green-700 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-950"
 				data-testid="unpublish-button"
 				disabled={busy !== null}
-				onClick={unpublish}
+				onClick={() => publish("unpublish")}
 				size="sm"
 				variant="outline"
 			>
@@ -82,7 +81,6 @@ export function PublishButton() {
 					selectSession(sessionId);
 					setDialogOpen(false);
 				}}
-				onUnpublish={unpublish}
 				open={dialogOpen}
 			/>
 		</>

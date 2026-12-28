@@ -1,12 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
-import { toast } from "sonner";
 import { saveProgramQrSettingsFn } from "@/features/planner/api/qr-codes";
 import { programQrSettingsSchema } from "@/features/planner/validations";
 import { adminSettingQueryOptions } from "@/features/settings/api/settings";
 import type { ProgramQrSettings } from "@/features/settings/types";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
+import { useMutationRun } from "../../hooks/use-mutation-run";
 
 type QrTarget = "zip" | "program";
 
@@ -17,6 +16,11 @@ const DOWNLOAD_URL = {
 
 export function useQrSettingsForm(initial: ProgramQrSettings) {
 	const queryClient = useQueryClient();
+	const run = useMutationRun(() =>
+		queryClient.invalidateQueries({
+			queryKey: adminSettingQueryOptions("PROGRAM_QR").queryKey,
+		}),
+	);
 	const target = useRef<QrTarget>("zip");
 
 	const form = useAppForm({
@@ -26,15 +30,11 @@ export function useQrSettingsForm(initial: ProgramQrSettings) {
 			onSubmit: programQrSettingsSchema,
 		},
 		onSubmit: async ({ value }) => {
-			try {
-				await saveProgramQrSettingsFn({ data: value });
-				await queryClient.invalidateQueries({
-					queryKey: adminSettingQueryOptions("PROGRAM_QR").queryKey,
-				});
-				window.location.assign(DOWNLOAD_URL[target.current]);
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to generate QR codes"));
-			}
+			const saved = await run(
+				() => saveProgramQrSettingsFn({ data: value }),
+				"Failed to generate QR codes",
+			);
+			if (saved !== null) window.location.assign(DOWNLOAD_URL[target.current]);
 		},
 	});
 

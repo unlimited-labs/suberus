@@ -1,4 +1,3 @@
-import { toast } from "sonner";
 import {
 	createProgramTrackFn,
 	updateProgramTrackFn,
@@ -6,7 +5,7 @@ import {
 import type { ProgramTrackWithStats } from "@/features/planner/server/tracks";
 import { trackSchema } from "@/features/planner/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
+import { useMutationRun } from "../../hooks/use-mutation-run";
 
 interface UseTrackFormArgs {
 	track?: ProgramTrackWithStats;
@@ -15,7 +14,7 @@ interface UseTrackFormArgs {
 }
 
 export function useTrackForm({ track, onSuccess, onClose }: UseTrackFormArgs) {
-	const isEdit = !!track;
+	const run = useMutationRun(onSuccess);
 	const form = useAppForm({
 		defaultValues: {
 			name: track?.name ?? "",
@@ -25,21 +24,17 @@ export function useTrackForm({ track, onSuccess, onClose }: UseTrackFormArgs) {
 		onSubmit: async ({ value }) => {
 			const name = value.name.trim();
 			const color = value.color || null;
-			try {
-				if (isEdit && track) {
-					await updateProgramTrackFn({ data: { id: track.id, name, color } });
-					toast.success("Program track updated");
-				} else {
-					await createProgramTrackFn({ data: { name, color } });
-					toast.success("Program track created");
-				}
-				onSuccess();
-				onClose();
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save track"));
-			}
+			const saved = await run(
+				async () =>
+					track
+						? updateProgramTrackFn({ data: { id: track.id, name, color } })
+						: createProgramTrackFn({ data: { name, color } }),
+				"Failed to save track",
+				track ? "Program track updated" : "Program track created",
+			);
+			if (saved !== null) onClose();
 		},
 	});
 
-	return { form, isEdit };
+	return { form, isEdit: !!track };
 }

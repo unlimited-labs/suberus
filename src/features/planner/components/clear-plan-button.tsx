@@ -6,7 +6,6 @@ import {
 	clearPlanFn,
 	scheduleStateQueryOptions,
 } from "@/features/planner/api/schedule";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import {
 	Dialog,
@@ -42,9 +41,6 @@ export function ClearPlanButton() {
 			invalidate();
 			setOpen(false);
 			toast.success("Plan cleared");
-		},
-		onError: (error) => {
-			toast.error(getErrorMessage(error, "Failed to clear the plan"));
 		},
 	});
 

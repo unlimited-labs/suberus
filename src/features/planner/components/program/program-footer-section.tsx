@@ -2,7 +2,6 @@ import { IconPhoto } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import parse from "html-react-parser";
-import { toast } from "sonner";
 import { updateProgramFooterHtmlFn } from "@/features/planner/api/footer";
 import { adminSettingQueryOptions } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
@@ -10,14 +9,19 @@ import { programFooterHtmlSchema } from "@/features/settings/validations";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { CodeArea } from "@/shared/ui/code-area";
 import { FieldError } from "@/shared/ui/field";
 import { Label } from "@/shared/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { useMutationRun } from "../hooks/use-mutation-run";
 
 export function ProgramFooterSection() {
 	const queryClient = useQueryClient();
+	const run = useMutationRun(() =>
+		queryClient.invalidateQueries({
+			queryKey: adminSettingQueryOptions("PROGRAM_FOOTER_HTML").queryKey,
+		}),
+	);
 	const { data: savedHtml } = useQuery(
 		adminSettingQueryOptions("PROGRAM_FOOTER_HTML"),
 	);
@@ -29,15 +33,11 @@ export function ProgramFooterSection() {
 			onSubmit: programFooterHtmlSchema,
 		},
 		onSubmit: async ({ value }) => {
-			try {
-				await updateProgramFooterHtmlFn({ data: value });
-				await queryClient.invalidateQueries({
-					queryKey: adminSettingQueryOptions("PROGRAM_FOOTER_HTML").queryKey,
-				});
-				toast.success("Footer content saved");
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save footer content"));
-			}
+			await run(
+				() => updateProgramFooterHtmlFn({ data: value }),
+				"Failed to save footer content",
+				"Footer content saved",
+			);
 		},
 	});
 

@@ -1,4 +1,3 @@
-import { toast } from "sonner";
 import {
 	deletePresentationFn,
 	movePresentationFn,
@@ -42,13 +41,12 @@ export function useSessionEditorMutations(sessionId: string) {
 			),
 		removePresentation: (id: string) =>
 			run(() => deletePresentationFn({ data: { id } }), "Failed to remove"),
-		movePresentation: async (id: string, target: PlannerSession) => {
-			const r = await run(
+		movePresentation: (id: string, target: PlannerSession) =>
+			run(
 				() => movePresentationFn({ data: { id, sessionId: target.id } }),
 				"Failed to move",
-			);
-			if (r !== null) toast.success(`Moved to "${target.title}"`);
-		},
+				`Moved to "${target.title}"`,
+			),
 		updatePresentationDuration: (id: string, durationMin: number) =>
 			run(
 				() => updatePresentationDurationFn({ data: { id, durationMin } }),
@@ -69,20 +67,17 @@ export function useSessionEditorMutations(sessionId: string) {
 				() => reorderPresentationsFn({ data: { sessionId, orderedIds } }),
 				"Failed to reorder",
 			),
-		continueSeries: async () => {
-			const r = await run(
+		continueSeries: () =>
+			run(
 				() => continueSeriesFn({ data: { sessionId } }),
 				"Failed to continue series",
-			);
-			if (r !== null) toast.success("Created next session in series");
-		},
-		split: async (afterSlotOrder: number) => {
-			const r = await run(
+				"Created next session in series",
+			),
+		split: (afterSlotOrder: number) =>
+			run(
 				() => splitSessionFn({ data: { sessionId, afterSlotOrder } }),
 				"Failed to split",
-			);
-			if (r !== null) toast.success("Session split");
-			return r;
-		},
+				"Session split",
+			),
 	};
 }

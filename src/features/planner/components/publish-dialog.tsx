@@ -23,20 +23,19 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/shared/ui/tooltip";
-import type { PublishMode } from "./hooks/use-publish-state";
+import type { PublishAction } from "./hooks/use-publish-state";
 import { PublishIssuesPanel } from "./publish-issues-panel";
 
 interface PublishDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	isDraftPublished: boolean;
-	busy: PublishMode | "unpublish" | null;
+	busy: PublishAction | null;
 	issues: ScheduleIssue[] | undefined;
 	issuesLoading: boolean;
 	issuesFailed: boolean;
 	onRetryIssues: () => void;
-	onPublish: (mode: PublishMode) => void;
-	onUnpublish: () => void;
+	onPublish: (action: PublishAction) => void;
 	onSelectIssue: (sessionId: string) => void;
 }
 
@@ -50,7 +49,6 @@ export function PublishDialog({
 	issuesFailed,
 	onRetryIssues,
 	onPublish,
-	onUnpublish,
 	onSelectIssue,
 }: PublishDialogProps) {
 	return (
@@ -99,7 +97,7 @@ export function PublishDialog({
 											className="gap-1.5"
 											data-testid="publish-unpublish"
 											disabled={busy !== null}
-											onClick={onUnpublish}
+											onClick={() => onPublish("unpublish")}
 											size="sm"
 											variant="outline"
 										>
@@ -149,10 +147,10 @@ export function PublishDialog({
 }
 
 interface PublicPublishGateProps {
-	busy: PublishMode | "unpublish" | null;
+	busy: PublishAction | null;
 	disabled: boolean;
 	hasIssues: boolean;
-	onPublish: (mode: PublishMode) => void;
+	onPublish: (action: PublishAction) => void;
 }
 
 function PublicPublishGate({

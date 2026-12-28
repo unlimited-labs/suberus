@@ -1,4 +1,4 @@
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -8,16 +8,23 @@ import {
 	scheduleStateQueryOptions,
 	unpublishScheduleFn,
 } from "@/features/planner/api/schedule";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { useInvalidatePlannerQueries } from "./use-invalidate-planner-queries";
 
-export type PublishMode = "draft" | "public";
+export type PublishAction = "draft" | "public" | "unpublish";
+
+const ACTIONS = {
+	draft: {
+		run: publishScheduleDraftFn,
+		done: "Draft shared with admins and editors",
+	},
+	public: { run: publishScheduleFn, done: "Program published" },
+	unpublish: { run: unpublishScheduleFn, done: "Program unpublished" },
+} satisfies Record<PublishAction, { run: () => Promise<void>; done: string }>;
 
 export function usePublishState() {
 	const invalidate = useInvalidatePlannerQueries();
 	const { data: state } = useSuspenseQuery(scheduleStateQueryOptions());
 	const [dialogOpen, setDialogOpen] = useState(false);
-	const [busy, setBusy] = useState<PublishMode | "unpublish" | null>(null);
 
 	const {
 		data: issues,
@@ -31,47 +38,25 @@ export function usePublishState() {
 
 	const status = state.status;
 
-	const publish = async (mode: PublishMode) => {
-		setBusy(mode);
-		try {
-			if (mode === "public") {
-				await publishScheduleFn();
-				toast.success("Program published");
-			} else {
-				await publishScheduleDraftFn();
-				toast.success("Draft shared with admins and editors");
-			}
+	const change = useMutation({
+		mutationFn: (action: PublishAction) => ACTIONS[action].run(),
+		onSuccess: (_result, action) => {
 			invalidate();
-			setDialogOpen(false);
-		} catch (e) {
-			toast.error(getErrorMessage(e, "Failed to publish"));
-		}
-		setBusy(null);
-	};
-
-	const unpublish = async () => {
-		setBusy("unpublish");
-		try {
-			await unpublishScheduleFn();
-			invalidate();
-			toast.success("Program unpublished");
-		} catch (e) {
-			toast.error(getErrorMessage(e, "Failed to unpublish"));
-		}
-		setBusy(null);
-	};
+			toast.success(ACTIONS[action].done);
+			if (action !== "unpublish") setDialogOpen(false);
+		},
+	});
 
 	return {
 		isPublished: status === "PUBLISHED",
 		isDraftPublished: status === "DRAFT_PUBLISHED",
 		dialogOpen,
 		setDialogOpen,
-		busy,
+		busy: change.isPending ? change.variables : null,
 		issues,
 		issuesLoading,
 		issuesFailed,
 		retryIssues,
-		publish,
-		unpublish,
+		publish: change.mutate,
 	};
 }

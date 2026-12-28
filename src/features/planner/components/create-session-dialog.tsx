@@ -27,7 +27,7 @@ interface CreateSessionDialogProps {
 	defaultStartAt: Date;
 	timezone?: string;
 	onClose: () => void;
-	onCreated: (sessionId: string) => void;
+	onCreated: () => void;
 }
 
 export function CreateSessionDialog({

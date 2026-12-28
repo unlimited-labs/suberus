@@ -1,16 +1,20 @@
 import { toast } from "sonner";
+import { getErrorMessage } from "@/shared/lib/error-message";
 
-export function useMutationRun(invalidate: () => void) {
+/** Resolves to null when the action failed; the reason is already on screen. */
+export function useMutationRun(onSuccess: () => void | Promise<void>) {
 	return async <T>(
 		fn: () => Promise<T>,
 		errorMsg: string,
+		successMsg?: string,
 	): Promise<T | null> => {
 		try {
 			const result = await fn();
-			invalidate();
+			await onSuccess();
+			if (successMsg) toast.success(successMsg);
 			return result;
-		} catch (e) {
-			toast.error(e instanceof Error ? e.message : errorMsg);
+		} catch (error) {
+			toast.error(getErrorMessage(error, errorMsg));
 			return null;
 		}
 	};
