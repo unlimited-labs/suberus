@@ -24,7 +24,7 @@ console.log(`\n=== Building & pushing (TAG=${TAG}) ===`);
 
 docker("buildx", "bake", "--push");
 
-console.log(`\n=== Done ===`);
+console.log(`\n=== Done (the latest tags move only in the Release workflow) ===`);
 console.log(`  Runtime : ${REGISTRY}/${IMAGE_NAME}:${TAG}`);
 console.log(`  Migrate : ${REGISTRY}/${IMAGE_NAME}:migrate-${TAG}`);
 console.log(`  PDF API : ${REGISTRY}/suberus/pdf-api:${TAG}`);

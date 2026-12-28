@@ -5,7 +5,12 @@ variable "IMAGE_NAME" {
 }
 
 variable "TAG" {
-  default = "latest"
+  default = "dev"
+}
+
+# Instances pull `latest`. Only the release workflow sets this, and only for master.
+variable "LATEST" {
+  default = "false"
 }
 
 variable "CALVER" {
@@ -24,6 +29,15 @@ variable "BUILD_DATE" {
 # opens blob PUTs before taking a connection slot, so they idle past proxy timeouts.
 variable "CI" {
   default = ""
+}
+
+function "tags" {
+  params = [image]
+  result = [for t in concat(
+    [TAG],
+    equal(LATEST, "true") ? ["latest"] : [],
+    notequal("", CALVER) ? [CALVER] : [],
+  ) : "${REGISTRY}/${image}${t}"]
 }
 
 function "cache_from" {
@@ -51,10 +65,7 @@ target "app" {
   inherits   = ["_labels"]
   context    = "."
   dockerfile = "Dockerfile"
-  tags = concat([
-    "${REGISTRY}/${IMAGE_NAME}:${TAG}",
-    "${REGISTRY}/${IMAGE_NAME}:latest",
-  ], notequal("", CALVER) ? ["${REGISTRY}/${IMAGE_NAME}:${CALVER}"] : [])
+  tags       = tags("${IMAGE_NAME}:")
   args = {
     GIT_COMMIT = "${GIT_COMMIT}"
     BUILD_DATE = "${BUILD_DATE}"
@@ -68,10 +79,7 @@ target "migrate" {
   context    = "."
   dockerfile = "Dockerfile"
   target     = "migrate"
-  tags = concat([
-    "${REGISTRY}/${IMAGE_NAME}:migrate-${TAG}",
-    "${REGISTRY}/${IMAGE_NAME}:migrate-latest",
-  ], notequal("", CALVER) ? ["${REGISTRY}/${IMAGE_NAME}:migrate-${CALVER}"] : [])
+  tags       = tags("${IMAGE_NAME}:migrate-")
   cache-from = cache_from(["migrate"])
   cache-to   = cache_to("migrate")
 }
@@ -81,10 +89,7 @@ target "pdf-api" {
   context    = "./services/pdf-api"
   contexts   = { admission = "./services/common/admission" }
   dockerfile = "Dockerfile"
-  tags = concat([
-    "${REGISTRY}/suberus/pdf-api:${TAG}",
-    "${REGISTRY}/suberus/pdf-api:latest",
-  ], notequal("", CALVER) ? ["${REGISTRY}/suberus/pdf-api:${CALVER}"] : [])
+  tags       = tags("suberus/pdf-api:")
   cache-from = cache_from(["pdf-api"])
   cache-to   = cache_to("pdf-api")
 }
@@ -95,10 +100,7 @@ target "docx-api" {
   contexts   = { admission = "./services/common/admission" }
   dockerfile = "Dockerfile"
   target     = "runtime"
-  tags = concat([
-    "${REGISTRY}/suberus/docx-api:${TAG}",
-    "${REGISTRY}/suberus/docx-api:latest",
-  ], notequal("", CALVER) ? ["${REGISTRY}/suberus/docx-api:${CALVER}"] : [])
+  tags       = tags("suberus/docx-api:")
   cache-from = cache_from(["docx-api"])
   cache-to   = cache_to("docx-api")
 }
@@ -108,10 +110,7 @@ target "planner" {
   context    = "./services/planner-api"
   contexts   = { admission = "./services/common/admission" }
   dockerfile = "Dockerfile"
-  tags = concat([
-    "${REGISTRY}/suberus/planner:${TAG}",
-    "${REGISTRY}/suberus/planner:latest",
-  ], notequal("", CALVER) ? ["${REGISTRY}/suberus/planner:${CALVER}"] : [])
+  tags       = tags("suberus/planner:")
   cache-from = cache_from(["planner"])
   cache-to   = cache_to("planner")
 }

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Commit SHA or branch to build
+        description: Commit SHA or branch to build (only master moves the latest tags)
         default: master
       targets:
         description: Bake targets to build (comma-separated; empty = all)
@@ -20,7 +20,8 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # `push`: a pull request from a fork's own master also counts as branch master.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-latest
     steps:
       - name: Free runner disk space
@@ -61,5 +62,6 @@ jobs:
           REGISTRY: ${{ vars.REGISTRY }}
           TAG: ${{ steps.meta.outputs.tag }}
           CALVER: ${{ steps.meta.outputs.calver }}
+          LATEST: ${{ github.event_name == 'workflow_run' || inputs.ref == 'master' }}
           GIT_COMMIT: ${{ steps.ref.outputs.sha }}
           BUILD_DATE: ${{ steps.meta.outputs.date }}
