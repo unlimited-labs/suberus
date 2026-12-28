@@ -10,19 +10,51 @@ import { calendarDaysBetween, zonedDayForPattern } from "@/shared/lib/zoned";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 
-interface ReminderClaim {
+interface ReminderKey {
 	userId: string;
 	reminderType: EmailEventType;
 	entityId: string;
-	reminderIndex: number;
+}
+
+type SentBefore = Array<{ sentAt: Date; reminderIndex: number }>;
+
+/** Newest first. */
+function remindersSentBefore(key: ReminderKey): Promise<SentBefore> {
+	return prisma.sentReminder.findMany({
+		where: key,
+		orderBy: { sentAt: "desc" },
+		select: { sentAt: true, reminderIndex: true },
+	});
+}
+
+// Counted back from the deadline as it stands now, so a moved deadline gets reminders of its own.
+function isReminderDue(
+	daysBefore: number[],
+	deadline: Date | string,
+	now: Date,
+	lastSentAt: Date | undefined,
+	zone: string,
+): boolean {
+	const daysLeft = calendarDaysBetween(now, deadline, zone);
+	const reached = daysBefore.filter((days) => daysLeft <= days);
+	if (reached.length === 0) return false;
+	return (
+		!lastSentAt ||
+		calendarDaysBetween(lastSentAt, deadline, zone) > Math.min(...reached)
+	);
 }
 
 // Claim before sending so overlapping runs can't double-send; release on failure to retry next run.
 async function sendReminderOnce(
-	claim: ReminderClaim,
+	key: ReminderKey,
+	sentBefore: SentBefore,
 	to: string,
 	variables: Record<string, string>,
 ): Promise<boolean> {
+	const claim = {
+		...key,
+		reminderIndex: Math.max(-1, ...sentBefore.map((r) => r.reminderIndex)) + 1,
+	};
 	const { count } = await prisma.sentReminder.createMany({
 		data: [claim],
 		skipDuplicates: true,
@@ -60,53 +92,45 @@ export async function sendReviewerReminders(): Promise<number> {
 	const now = new Date();
 	let sentCount = 0;
 
-	for (let i = 0; i < settings.daysBefore.length; i++) {
-		const days = settings.daysBefore[i];
-		const threshold = addDays(now, days);
-
-		const assignments = await prisma.reviewAssignment.findMany({
-			where: {
-				status: "PENDING",
-				deadline: { lte: threshold, gt: now },
+	const assignments = await prisma.reviewAssignment.findMany({
+		where: {
+			status: "PENDING",
+			deadline: {
+				lte: addDays(now, Math.max(...settings.daysBefore) + 1),
+				gt: now,
 			},
-			include: {
-				reviewer: {
-					select: { id: true, email: true, firstName: true, lastName: true },
-				},
-				submission: { select: { title: true } },
+		},
+		include: {
+			reviewer: {
+				select: { id: true, email: true, firstName: true, lastName: true },
 			},
-		});
+			submission: { select: { title: true } },
+		},
+	});
 
-		for (const assignment of assignments) {
-			const { deadline } = assignment;
-			if (!deadline) continue;
+	for (const { id, deadline, reviewer, submission } of assignments) {
+		if (!deadline) continue;
+		const key = {
+			userId: reviewer.id,
+			reminderType: "REVIEWER_REMINDER" as const,
+			entityId: id,
+		};
+		const sent = await remindersSentBefore(key);
+		if (
+			!isReminderDue(settings.daysBefore, deadline, now, sent[0]?.sentAt, zone)
+		)
+			continue;
 
-			const reviewerName = recipientName(assignment.reviewer);
-			const daysRemaining = calendarDaysBetween(now, deadline, zone);
-
-			if (
-				await sendReminderOnce(
-					{
-						userId: assignment.reviewer.id,
-						reminderType: "REVIEWER_REMINDER",
-						entityId: assignment.id,
-						reminderIndex: i,
-					},
-					assignment.reviewer.email,
-					{
-						reviewerName,
-						submissionTitle: assignment.submission.title,
-						deadline: formatDate(
-							zonedDayForPattern(deadline, zone),
-							dateFormat,
-						),
-						daysRemaining: String(daysRemaining),
-						reviewUrl: `${env.APP_BASE_URL}/reviews/${assignment.id}`,
-					},
-				)
-			)
-				sentCount++;
-		}
+		if (
+			await sendReminderOnce(key, sent, reviewer.email, {
+				reviewerName: recipientName(reviewer),
+				submissionTitle: submission.title,
+				deadline: formatDate(zonedDayForPattern(deadline, zone), dateFormat),
+				daysRemaining: String(calendarDaysBetween(now, deadline, zone)),
+				reviewUrl: `${env.APP_BASE_URL}/reviews/${id}`,
+			})
+		)
+			sentCount++;
 	}
 
 	logger.info(`[reminders] sent ${sentCount} reviewer reminders`);
@@ -142,47 +166,29 @@ export async function sendRevisionReminders(): Promise<number> {
 	let sentCount = 0;
 
 	for (const submission of submissions) {
-		const userId = submission.user.id;
-		const reminderKey = {
-			userId,
+		const requestedAt = submission.activityLog[0]?.createdAt;
+		if (!requestedAt) continue;
+		const key = {
+			userId: submission.user.id,
 			reminderType: "REVISION_REMINDER" as const,
 			entityId: submission.id,
 		};
-		const alreadySentCount = await prisma.sentReminder.count({
-			where: reminderKey,
-		});
+		const sent = await remindersSentBefore(key);
+		const sentThisRound = sent.filter((r) => r.sentAt >= requestedAt);
+		if (sentThisRound.length >= settings.maxCount) continue;
 
-		if (alreadySentCount >= settings.maxCount) continue;
-
-		const lastReminder = await prisma.sentReminder.findFirst({
-			where: reminderKey,
-			orderBy: { sentAt: "desc" },
-		});
-
-		const statusChangeDate = submission.activityLog[0]?.createdAt;
-		const referenceDate = lastReminder?.sentAt ?? statusChangeDate;
-		if (!referenceDate) continue;
-
-		const daysSinceReference = differenceInCalendarDays(now, referenceDate);
+		const daysSinceReference = differenceInCalendarDays(
+			now,
+			sentThisRound[0]?.sentAt ?? requestedAt,
+		);
 		if (daysSinceReference < settings.intervalDays) continue;
 
-		const authorName = recipientName(submission.user);
-
 		if (
-			await sendReminderOnce(
-				{
-					userId,
-					reminderType: "REVISION_REMINDER",
-					entityId: submission.id,
-					reminderIndex: alreadySentCount,
-				},
-				submission.user.email,
-				{
-					authorName,
-					submissionTitle: submission.title,
-					submissionUrl: `${env.APP_BASE_URL}/submissions/${submission.id}`,
-				},
-			)
+			await sendReminderOnce(key, sent, submission.user.email, {
+				authorName: recipientName(submission.user),
+				submissionTitle: submission.title,
+				submissionUrl: `${env.APP_BASE_URL}/submissions/${submission.id}`,
+			})
 		)
 			sentCount++;
 	}
@@ -208,44 +214,40 @@ export async function sendDeadlineReminders(): Promise<number> {
 	const now = new Date();
 	if (isDeadlinePassed(deadlineStr, timezone, now)) return 0;
 
+	const isDue = (lastSentAt?: Date) =>
+		isReminderDue(settings.daysBefore, deadlineStr, now, lastSentAt, timezone);
+	if (!isDue()) return 0;
+
+	const submissions = await prisma.submission.findMany({
+		where: { status: { in: ["DRAFT", "REVISE_REQUIRED"] } },
+		include: {
+			user: {
+				select: { id: true, email: true, firstName: true, lastName: true },
+			},
+		},
+	});
+
 	let sentCount = 0;
 
-	for (let i = 0; i < settings.daysBefore.length; i++) {
-		const days = settings.daysBefore[i];
-		const daysUntilDeadline = calendarDaysBetween(now, deadlineStr, timezone);
+	for (const submission of submissions) {
+		const key = {
+			userId: submission.user.id,
+			reminderType: "DEADLINE_APPROACHING" as const,
+			entityId: submission.id,
+		};
+		const sent = await remindersSentBefore(key);
+		if (!isDue(sent[0]?.sentAt)) continue;
 
-		if (daysUntilDeadline > days) continue;
-
-		const submissions = await prisma.submission.findMany({
-			where: { status: { in: ["DRAFT", "REVISE_REQUIRED"] } },
-			include: {
-				user: {
-					select: { id: true, email: true, firstName: true, lastName: true },
-				},
-			},
-		});
-
-		for (const submission of submissions) {
-			if (
-				await sendReminderOnce(
-					{
-						userId: submission.user.id,
-						reminderType: "DEADLINE_APPROACHING",
-						entityId: submission.id,
-						reminderIndex: i,
-					},
-					submission.user.email,
-					{
-						recipientName: recipientName(submission.user),
-						submissionTitle: submission.title,
-						deadline: formatDate(dateForPattern(deadlineStr), dateFormat),
-						daysRemaining: String(daysUntilDeadline),
-						submissionUrl: `${env.APP_BASE_URL}/submissions/${submission.id}`,
-					},
-				)
-			)
-				sentCount++;
-		}
+		if (
+			await sendReminderOnce(key, sent, submission.user.email, {
+				recipientName: recipientName(submission.user),
+				submissionTitle: submission.title,
+				deadline: formatDate(dateForPattern(deadlineStr), dateFormat),
+				daysRemaining: String(calendarDaysBetween(now, deadlineStr, timezone)),
+				submissionUrl: `${env.APP_BASE_URL}/submissions/${submission.id}`,
+			})
+		)
+			sentCount++;
 	}
 
 	logger.info(`[reminders] sent ${sentCount} deadline reminders`);

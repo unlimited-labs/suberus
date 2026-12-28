@@ -5,8 +5,7 @@ const prismaMock = {
 	sentReminder: {
 		createMany: vi.fn(),
 		delete: vi.fn(),
-		count: vi.fn(),
-		findFirst: vi.fn(),
+		findMany: vi.fn(),
 	},
 };
 const settings: Record<string, unknown> = {};
@@ -46,6 +45,7 @@ beforeEach(() => {
 		CONFERENCE_TIMEZONE: "Europe/Warsaw",
 	});
 	prismaMock.sentReminder.createMany.mockResolvedValue({ count: 1 });
+	prismaMock.sentReminder.findMany.mockResolvedValue([]);
 	sendEmailMock.mockResolvedValue(true);
 });
 
@@ -113,11 +113,18 @@ describe("sendRevisionReminders", () => {
 				activityLog: [{ createdAt: new Date("2026-03-30T10:00:00Z") }],
 			},
 		]);
-		prismaMock.sentReminder.findFirst.mockResolvedValue(null);
 	});
 
+	const sentOn = (...days: string[]) =>
+		prismaMock.sentReminder.findMany.mockResolvedValue(
+			days.map((day, i) => ({
+				sentAt: new Date(`${day}T10:00:00Z`),
+				reminderIndex: days.length - 1 - i,
+			})),
+		);
+
 	it("sends the next reminder once the interval has passed", async () => {
-		prismaMock.sentReminder.count.mockResolvedValue(1);
+		sentOn("2026-03-31");
 		expect(await sendRevisionReminders()).toBe(1);
 		expect(prismaMock.sentReminder.createMany).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -127,16 +134,13 @@ describe("sendRevisionReminders", () => {
 	});
 
 	it("stops at the configured maximum", async () => {
-		prismaMock.sentReminder.count.mockResolvedValue(3);
+		sentOn("2026-03-31", "2026-03-31", "2026-03-30");
 		expect(await sendRevisionReminders()).toBe(0);
 		expect(sendEmailMock).not.toHaveBeenCalled();
 	});
 
 	it("waits for the interval after the last reminder", async () => {
-		prismaMock.sentReminder.count.mockResolvedValue(1);
-		prismaMock.sentReminder.findFirst.mockResolvedValue({
-			sentAt: new Date("2026-04-05T10:00:00Z"),
-		});
+		sentOn("2026-04-05");
 		expect(await sendRevisionReminders()).toBe(0);
 	});
 });

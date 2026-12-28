@@ -32,13 +32,17 @@ edited on the **[Email Templates](/settings/email-templates/)** tab.
 1. Turn on **Reviewer reminders**.
 
 2. In **Days before deadline**, enter a comma-separated list such as `7, 3, 1` —
-   a separate reminder is sent at each value.
+   a separate reminder is sent at each value. Someone who joins late, for example with a
+   draft started the day before the deadline, gets one reminder, not one for each value
+   already passed.
 
 3. Optionally configure the *Revision* and *Deadline* groups the same way.
 
 4. Click **Save**.
 
 </Steps>
+
+When you move a deadline, the reminders count down to the new date and are sent again.
 
 ## Reviewer reminders
 
@@ -57,7 +61,7 @@ Reminds authors who have been asked to revise and resubmit.
 |---|---|---|
 | **Revision reminders** | Master switch for this reminder type. | On/Off. |
 | **Interval (days)** | How many days between successive reminders. | A whole number from 1 to 365. |
-| **Max reminders** | How many reminders to send at most. | A whole number from 1 to 50 — stops nagging after this count. |
+| **Max reminders** | How many reminders to send at most for one request for revision. | A whole number from 1 to 50 — stops nagging after this count. A second request starts the count again. |
 
 ## Deadline reminders
 
