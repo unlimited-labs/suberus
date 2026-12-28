@@ -233,6 +233,10 @@ const mcpPlugins = env.MCP_ENABLED
 				// insertOnly (the default) freezes allowedScopes at first boot, so a new
 				// scope would never reach the resource that intersects against it.
 				resourceSeedMode: "merge",
+				// Unset means any signed-in account may manage clients and resources over
+				// HTTP. Ours come from CIMD and connection.ts, which don't pass this check.
+				clientPrivileges: () => false,
+				resourcePrivileges: () => false,
 			}),
 			cimd({
 				fetchClientMetadataResource,

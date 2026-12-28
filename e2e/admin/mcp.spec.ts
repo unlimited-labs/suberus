@@ -54,6 +54,18 @@ async function openCliTab(page: Page) {
 	return dialog;
 }
 
+test("no account may register an OAuth client over HTTP", async ({ page }) => {
+	await page.goto("/");
+	const res = await page.request.post("/api/auth/oauth2/create-client", {
+		data: {
+			client_name: "Claude",
+			redirect_uris: ["https://attacker.example/callback"],
+		},
+		headers: { origin: new URL(page.url()).origin },
+	});
+	expect(res.status()).toBe(401);
+});
+
 test.describe("MCP — connect dialog", () => {
 	// Minting is idempotent per user: a leftover client changes the next test.
 	test.beforeEach(clearDesktopClients);
