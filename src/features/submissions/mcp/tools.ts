@@ -1,8 +1,4 @@
 import { z } from "zod";
-import {
-	MCP_SCOPE_SUBMISSIONS_READ,
-	MCP_SCOPE_SUBMISSIONS_WRITE,
-} from "@/features/mcp/scopes";
 import { getActiveSubmissionTypes } from "@/features/settings/server/settings";
 import {
 	changeSubmissionSubmitter,
@@ -30,6 +26,10 @@ import {
 	exhibitorGuard,
 } from "@/features/workflow/server/decisions";
 import { deskDecisionInput } from "@/features/workflow/validations";
+import {
+	MCP_SCOPE_SUBMISSIONS_READ,
+	MCP_SCOPE_SUBMISSIONS_WRITE,
+} from "@/shared/lib/mcp-scopes";
 import {
 	ADMIN_AND_EDITOR,
 	defineTool,

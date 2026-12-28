@@ -17,7 +17,7 @@ import {
 	announcementPublishInput,
 	sheetAnnouncementCreateInput,
 } from "@/features/announcements/validations";
-import { MCP_SCOPE_ANNOUNCEMENTS } from "@/features/mcp/scopes";
+import { MCP_SCOPE_ANNOUNCEMENTS } from "@/shared/lib/mcp-scopes";
 import { sheetMatchInput } from "@/shared/lib/sheet-mapping";
 import {
 	ADMIN_AND_EDITOR,

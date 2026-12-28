@@ -29,12 +29,12 @@ import {
 	isLeakedPassword,
 } from "@/features/auth/server/password-policy";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
-import { MCP_SCOPES } from "@/features/mcp/scopes";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
 import { checkVatIdInBackground } from "@/features/settings/server/vat-id-check";
 import { UserRole } from "@/generated/prisma/client";
 import { logger } from "@/logger.ts";
+import { MCP_SCOPES } from "@/shared/lib/mcp-scopes";
 import {
 	BILLING_COLUMNS_IN_FORM,
 	contactInfoSchema,

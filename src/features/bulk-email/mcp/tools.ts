@@ -18,7 +18,7 @@ import {
 	campaignSendInput,
 	sheetCampaignCreateInput,
 } from "@/features/bulk-email/validations";
-import { MCP_SCOPE_EMAIL_SEND } from "@/features/mcp/scopes";
+import { MCP_SCOPE_EMAIL_SEND } from "@/shared/lib/mcp-scopes";
 import { sheetMatchInput } from "@/shared/lib/sheet-mapping";
 import {
 	ADMIN_AND_EDITOR,

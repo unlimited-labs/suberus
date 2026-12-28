@@ -8,11 +8,11 @@ import { auth, MCP_RESOURCE } from "@/features/auth/server/auth.server";
 import { hasAdminRole } from "@/features/auth/server/middleware";
 import { bulkEmailMcpTools } from "@/features/bulk-email/mcp/tools";
 import { documentsMcpTools } from "@/features/documents/mcp/tools";
-import { MCP_CAPABILITY_SCOPES } from "@/features/mcp/scopes";
 import { plannerMcpTools } from "@/features/planner/mcp/tools";
 import { settingsMcpTools } from "@/features/settings/mcp/tools";
 import { submissionsMcpTools } from "@/features/submissions/mcp/tools";
 import { usersMcpTools } from "@/features/users/mcp/tools";
+import { MCP_CAPABILITY_SCOPES } from "@/shared/lib/mcp-scopes";
 import { prisma } from "@/shared/server/db.server";
 import { createSuberusMcpHandler } from "@/shared/server/mcp/server";
 

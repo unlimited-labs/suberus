@@ -4,13 +4,13 @@ import {
 	MCP_RESOURCE,
 	MCP_RESOURCE_NAME,
 } from "@/features/auth/server/auth.server";
-import { MCP_SCOPES } from "@/features/mcp/scopes";
 import {
 	callbackPortFromRedirectUri,
 	DESKTOP_CLIENT_ID_PREFIX,
 	desktopRedirectUri,
 } from "@/features/mcp/server/desktop-client-rules";
 import { DEFAULT_CALLBACK_PORT } from "@/features/mcp/validations";
+import { MCP_SCOPES } from "@/shared/lib/mcp-scopes";
 import { prisma } from "@/shared/server/db.server";
 
 export interface McpAuthorizedClient {

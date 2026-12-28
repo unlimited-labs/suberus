@@ -1,6 +1,6 @@
 import { listActivity } from "@/features/activity-log/server/query";
 import { activityLogListInput } from "@/features/activity-log/validations";
-import { MCP_SCOPE_ACTIVITY_READ } from "@/features/mcp/scopes";
+import { MCP_SCOPE_ACTIVITY_READ } from "@/shared/lib/mcp-scopes";
 import {
 	ADMIN_AND_EDITOR,
 	defineTool,

@@ -1,7 +1,3 @@
-import {
-	MCP_SCOPE_USERS_READ,
-	MCP_SCOPE_USERS_WRITE,
-} from "@/features/mcp/scopes";
 import { createUserByAdmin } from "@/features/users/server/create-user";
 import {
 	adminUpdateProfile,
@@ -18,6 +14,10 @@ import {
 	userProfilePatchInput,
 	usersListInput,
 } from "@/features/users/validations";
+import {
+	MCP_SCOPE_USERS_READ,
+	MCP_SCOPE_USERS_WRITE,
+} from "@/shared/lib/mcp-scopes";
 import {
 	ADMIN_AND_EDITOR,
 	defineTool,

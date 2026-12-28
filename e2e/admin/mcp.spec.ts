@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { MCP_SCOPES } from "@/features/mcp/scopes";
+import { MCP_SCOPES } from "@/shared/lib/mcp-scopes";
 import { expect, test } from "../helpers/base-fixtures";
 import { getPrisma } from "../helpers/test-db";
 import { ADMIN_USER } from "../helpers/test-users";

@@ -1,8 +1,4 @@
 import { z } from "zod";
-import {
-	MCP_SCOPE_SCHEDULE_READ,
-	MCP_SCOPE_SCHEDULE_WRITE,
-} from "@/features/mcp/scopes";
 import { applyAutoPlan } from "@/features/planner/server/autoplan";
 import {
 	getAutoPlanJob,
@@ -84,6 +80,10 @@ import {
 	trackUpdateInput,
 } from "@/features/planner/validations";
 import { getSetting } from "@/features/settings/server/settings";
+import {
+	MCP_SCOPE_SCHEDULE_READ,
+	MCP_SCOPE_SCHEDULE_WRITE,
+} from "@/shared/lib/mcp-scopes";
 import { wallClockToUtc } from "@/shared/lib/zoned";
 import {
 	ADMIN_AND_EDITOR,
