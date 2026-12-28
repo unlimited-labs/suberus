@@ -12,6 +12,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({ Link: "a" }));
 
+vi.mock("@/shared/hooks/use-unsaved-guard", () => ({
+	useUnsavedGuard: vi.fn(),
+}));
+
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import { ReviewForm } from "./review-form";
 
 afterEach(cleanup);
@@ -30,6 +35,8 @@ function renderForm(props: Partial<ComponentProps<typeof ReviewForm>> = {}) {
 		/>,
 	);
 }
+
+const asksBeforeLeaving = () => vi.mocked(useUnsavedGuard).mock.lastCall?.[0]();
 
 const submitButton = () =>
 	screen.getByRole<HTMLButtonElement>("button", { name: "Submit Review" });
@@ -65,6 +72,20 @@ describe("ReviewForm", () => {
 				privateNotes: "",
 			}),
 		);
+	});
+
+	it("guards typed text until the review is submitted", () => {
+		renderForm();
+		expect(asksBeforeLeaving()).toBe(false);
+
+		fireEvent.change(screen.getByLabelText("Review Comments"), {
+			target: { value: "An hour of work" },
+		});
+		expect(asksBeforeLeaving()).toBe(true);
+
+		cleanup();
+		renderForm({ readOnly: true });
+		expect(asksBeforeLeaving()).toBe(false);
 	});
 
 	it("lets a submitted review without an attachment still get one", () => {

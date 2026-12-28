@@ -45,7 +45,9 @@ function ReviewFormPage() {
 			await queryClient.invalidateQueries({
 				queryKey: userDashboardQueryOptions().queryKey,
 			});
-			if (!fileMissing) await router.navigate({ to: "/reviews" });
+			if (!fileMissing) {
+				await router.navigate({ to: "/reviews", ignoreBlocker: true });
+			}
 		},
 	});
 

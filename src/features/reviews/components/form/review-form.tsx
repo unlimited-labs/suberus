@@ -6,6 +6,7 @@ import type {
 import type { ContentFormat } from "@/features/settings/types";
 import type { SubmissionType } from "@/generated/prisma/enums";
 import { Form } from "@/shared/components/composable/form";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import { typeLabels } from "@/shared/lib/labels/submission";
 import { lookup } from "@/shared/lib/lookup";
 import { Badge } from "@/shared/ui/badge";
@@ -99,6 +100,7 @@ export function ReviewForm({
 		scoringCriteria,
 		enableConfidenceLevel,
 	});
+	useUnsavedGuard(() => !readOnly && form.state.isDirty);
 
 	return (
 		<div className="mx-auto w-full max-w-6xl space-y-6">

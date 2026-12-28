@@ -9,7 +9,7 @@ import {
 	IconX,
 } from "@tabler/icons-react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useBlocker } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { type ComponentType, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -41,6 +41,7 @@ import { FeeProjection } from "@/features/finances/components/admin/fee-projecti
 import { MoneyCells } from "@/features/finances/components/admin/money-cells";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { formatCurrency } from "@/shared/lib/format-currency";
 import { cn } from "@/shared/lib/utils";
@@ -207,13 +208,7 @@ export function FinancesBoard() {
 		},
 	});
 
-	useBlocker({
-		shouldBlockFn: () => {
-			if (!form.state.isDirty) return false;
-			return !window.confirm("You have unsaved changes. Leave without saving?");
-		},
-		enableBeforeUnload: () => form.state.isDirty,
-	});
+	useUnsavedGuard(() => form.state.isDirty);
 
 	const [mode, setMode] = useState<Mode>("actual");
 	const [expenseBasis, setExpenseBasis] = useState<"gross" | "net">("gross");

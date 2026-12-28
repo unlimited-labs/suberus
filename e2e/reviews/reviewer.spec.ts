@@ -171,6 +171,25 @@ test.describe("Reviewer - Review Form", () => {
 
 		await page.waitForURL("/reviews");
 	});
+
+	test("asks before leaving with unsent text", async ({ page, reviewerAssignmentsPage, reviewFormPage, testRun, cleanup }) => {
+		const { submissionId, title } = await createSubmissionWithAssignment({
+			testRunId: testRun.testRunId,
+			title: "Unsent Text Test",
+		});
+		cleanup.track(submissionId);
+
+		await reviewerAssignmentsPage.openReviewForm(title);
+		await reviewFormPage.fillComments("An hour of work");
+
+		page.once("dialog", (dialog) => dialog.dismiss());
+		await reviewFormPage.backButton.click();
+		await expect(reviewFormPage.commentsInput).toHaveValue("An hour of work");
+
+		page.once("dialog", (dialog) => dialog.accept());
+		await reviewFormPage.backButton.click();
+		await page.waitForURL("/reviews");
+	});
 });
 
 test.describe("Reviewer - Scoring", () => {
