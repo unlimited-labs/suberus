@@ -49,6 +49,9 @@ function getS3Client(): S3Client {
 				secretAccessKey: S3_SECRET_ACCESS_KEY as string,
 			},
 			forcePathStyle: true, // Required for path-style S3 backends (Garage/MinIO)
+			// socketTimeout limits silence, but one buffer being sent can count as silence
+			// until it is all out, so it has to cover the largest upload (100 MB).
+			requestHandler: { connectionTimeout: 10_000, socketTimeout: 180_000 },
 		});
 	}
 	return _s3Client;
