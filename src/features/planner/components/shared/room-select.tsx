@@ -15,6 +15,7 @@ interface Props {
 	value: string | null;
 	onValueChange: (v: string | null) => void;
 	rooms: Room[];
+	id?: string;
 	testId?: string;
 	triggerClassName?: string;
 	placeholder?: string;
@@ -26,6 +27,7 @@ export function RoomSelect({
 	value,
 	onValueChange,
 	rooms,
+	id,
 	testId,
 	triggerClassName,
 	placeholder = "No room",
@@ -39,7 +41,7 @@ export function RoomSelect({
 			onValueChange={(v) => onValueChange(v === NONE ? null : v)}
 			value={value ?? NONE}
 		>
-			<SelectTrigger className={triggerClassName} data-testid={testId}>
+			<SelectTrigger className={triggerClassName} data-testid={testId} id={id}>
 				<SelectValue placeholder={placeholder} />
 			</SelectTrigger>
 			<SelectContent>
