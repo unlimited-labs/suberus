@@ -1,6 +1,5 @@
 import {
 	IconBraces,
-	IconCalendarClock,
 	IconDeviceFloppy,
 	IconSend,
 	IconSpeakerphone,
@@ -9,23 +8,14 @@ import {
 	IconX,
 } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { announcementQueryOptions } from "@/features/announcements/api/announcements";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { SendAction } from "@/shared/components/message-compose/send-action";
 import { PlaceholderHelp } from "@/shared/components/placeholder-help";
-import { ScheduleField } from "@/shared/components/schedule-field";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { CodeArea } from "@/shared/ui/code-area";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/shared/ui/dialog";
 import { Markdown, MarkdownHint } from "@/shared/ui/markdown";
 import { SectionCard } from "@/shared/ui/section-card";
 import { Separator } from "@/shared/ui/separator";
@@ -43,7 +33,18 @@ export function AnnouncementComposePage({ announcementId }: ComposePageProps) {
 	);
 	const compose = useComposeAnnouncement(announcement);
 	const { formatDateTimeWithZone } = useDateFormat();
-	const [confirmOpen, setConfirmOpen] = useState(false);
+	const audience = `${announcement.totalRecipients} ${announcement.totalRecipients === 1 ? "person" : "people"} will see it on their dashboard`;
+	const publishTexts = compose.scheduledIso
+		? {
+				label: "Schedule publish",
+				title: "Schedule announcement?",
+				description: `${audience} on ${formatDateTimeWithZone(compose.scheduledIso)}. You can cancel the schedule until then; once published it cannot be undone.`,
+			}
+		: {
+				label: "Publish",
+				title: "Publish announcement?",
+				description: `${audience} straight away. Publishing cannot be undone.`,
+			};
 
 	return (
 		<div className="flex h-full flex-col">
@@ -150,24 +151,18 @@ export function AnnouncementComposePage({ announcementId }: ComposePageProps) {
 							<SectionCard icon={IconSend} title="Actions" variant="outlined">
 								{compose.isDraft ? (
 									<div className="space-y-3 text-sm">
-										<ScheduleField
-											control={compose.schedule}
-											label="Schedule for later"
-											testId="announcement-schedule"
+										<SendAction
+											{...publishTexts}
+											canSend={compose.canPublish}
+											isPending={compose.isPublishPending}
+											onConfirm={compose.publish}
+											schedule={compose.schedule}
+											testIds={{
+												schedule: "announcement-schedule",
+												button: "publish-announcement-btn",
+												confirm: "confirm-publish",
+											}}
 										/>
-										<Button
-											className="w-full"
-											data-testid="publish-announcement-btn"
-											disabled={compose.isPublishPending || !compose.canPublish}
-											onClick={() => setConfirmOpen(true)}
-										>
-											{compose.scheduledIso ? (
-												<IconCalendarClock className="mr-2 size-4" />
-											) : (
-												<IconSend className="mr-2 size-4" />
-											)}
-											{compose.scheduledIso ? "Schedule publish" : "Publish"}
-										</Button>
 										<Button
 											className="w-full"
 											data-testid="save-announcement-btn"
@@ -222,47 +217,6 @@ export function AnnouncementComposePage({ announcementId }: ComposePageProps) {
 					</div>
 				</div>
 			</div>
-
-			<Dialog onOpenChange={setConfirmOpen} open={confirmOpen}>
-				<DialogContent data-testid="confirm-publish-dialog">
-					<DialogHeader>
-						<DialogTitle>
-							{compose.scheduledIso
-								? "Schedule announcement?"
-								: "Publish announcement?"}
-						</DialogTitle>
-						<DialogDescription>
-							{announcement.totalRecipients}{" "}
-							{announcement.totalRecipients === 1 ? "person" : "people"} will
-							see it on their dashboard{" "}
-							{compose.scheduledIso
-								? `on ${formatDateTimeWithZone(compose.scheduledIso)}. You can cancel the schedule until then; once published it cannot be undone.`
-								: "straight away. Publishing cannot be undone."}
-						</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button
-							onClick={() => setConfirmOpen(false)}
-							type="button"
-							variant="outline"
-						>
-							Cancel
-						</Button>
-						<Button
-							data-testid="confirm-publish-btn"
-							disabled={compose.isPublishPending}
-							onClick={() => {
-								setConfirmOpen(false);
-								compose.publish();
-							}}
-							type="button"
-						>
-							<IconSend className="mr-2 size-4" />
-							{compose.scheduledIso ? "Schedule publish" : "Publish"}
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
 		</div>
 	);
 }

@@ -1,6 +1,5 @@
 import {
 	IconBraces,
-	IconCalendarClock,
 	IconCopy,
 	IconDeviceFloppy,
 	IconFlask,
@@ -14,28 +13,19 @@ import {
 	IconUsers,
 } from "@tabler/icons-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { bulkEmailCampaignQueryOptions } from "@/features/bulk-email/api/bulk-email";
 import type {
 	EmailCampaignFormat,
 	EmailCampaignStatus,
 } from "@/generated/prisma/enums";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { SendAction } from "@/shared/components/message-compose/send-action";
 import { PlaceholderHelp } from "@/shared/components/placeholder-help";
-import { ScheduleField } from "@/shared/components/schedule-field";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import type { CodeLang } from "@/shared/lib/code-highlighter";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { CodeArea } from "@/shared/ui/code-area";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/shared/ui/dialog";
 import { SectionCard } from "@/shared/ui/section-card";
 import { Separator } from "@/shared/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
@@ -70,7 +60,20 @@ export function ComposePage({ campaignId }: ComposePageProps) {
 	);
 	const compose = useComposeCampaign(campaign);
 	const { formatDateTimeWithZone } = useDateFormat();
-	const [confirmOpen, setConfirmOpen] = useState(false);
+	const audience = `This will send the message to ${campaign.totalRecipients} ${campaign.totalRecipients === 1 ? "recipient" : "recipients"}`;
+	const closing =
+		"You can close this browser — delivery continues on the server.";
+	const sendTexts = compose.scheduledIso
+		? {
+				label: "Schedule send",
+				title: "Schedule campaign?",
+				description: `${audience} on ${formatDateTimeWithZone(compose.scheduledIso)}. You can cancel the schedule until then; once the send starts it cannot be stopped. ${closing}`,
+			}
+		: {
+				label: "Send campaign",
+				title: "Send campaign?",
+				description: `${audience}. Once started, the send cannot be stopped. ${closing}`,
+			};
 
 	return (
 		<div className="flex h-full flex-col">
@@ -243,26 +246,18 @@ export function ComposePage({ campaignId }: ComposePageProps) {
 								<div className="space-y-3 text-sm">
 									{compose.isDraft ? (
 										<>
-											<ScheduleField
-												control={compose.schedule}
-												label="Schedule for later"
-												testId="campaign-schedule"
+											<SendAction
+												{...sendTexts}
+												canSend={compose.canSend}
+												isPending={compose.isSending}
+												onConfirm={compose.send}
+												schedule={compose.schedule}
+												testIds={{
+													schedule: "campaign-schedule",
+													button: "send-campaign-btn",
+													confirm: "confirm-send-campaign",
+												}}
 											/>
-											<Button
-												className="w-full"
-												data-testid="send-campaign-btn"
-												disabled={compose.isSending || !compose.canSend}
-												onClick={() => setConfirmOpen(true)}
-											>
-												{compose.scheduledIso ? (
-													<IconCalendarClock className="mr-2 size-4" />
-												) : (
-													<IconSend className="mr-2 size-4" />
-												)}
-												{compose.scheduledIso
-													? "Schedule send"
-													: "Send campaign"}
-											</Button>
 											<div className="grid grid-cols-2 gap-2">
 												<Button
 													data-testid="save-draft-btn"
@@ -366,45 +361,6 @@ export function ComposePage({ campaignId }: ComposePageProps) {
 					</div>
 				</div>
 			</div>
-
-			<Dialog onOpenChange={setConfirmOpen} open={confirmOpen}>
-				<DialogContent data-testid="confirm-send-campaign-dialog">
-					<DialogHeader>
-						<DialogTitle>
-							{compose.scheduledIso ? "Schedule campaign?" : "Send campaign?"}
-						</DialogTitle>
-						<DialogDescription>
-							This will send the message to {campaign.totalRecipients}{" "}
-							{campaign.totalRecipients === 1 ? "recipient" : "recipients"}
-							{compose.scheduledIso
-								? ` on ${formatDateTimeWithZone(compose.scheduledIso)}. You can cancel the schedule until then; once the send starts it cannot be stopped.`
-								: ". Once started, the send cannot be stopped."}{" "}
-							You can close this browser — delivery continues on the server.
-						</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button
-							onClick={() => setConfirmOpen(false)}
-							type="button"
-							variant="outline"
-						>
-							Cancel
-						</Button>
-						<Button
-							data-testid="confirm-send-campaign-btn"
-							disabled={compose.isSending}
-							onClick={() => {
-								setConfirmOpen(false);
-								compose.send();
-							}}
-							type="button"
-						>
-							<IconSend className="mr-2 size-4" />
-							{compose.scheduledIso ? "Schedule send" : "Send campaign"}
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
 		</div>
 	);
 }
