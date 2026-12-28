@@ -45,6 +45,7 @@ import {
 import { SurveyAnswersForm } from "@/features/survey/components/survey-answers-form";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useSession } from "@/shared/hooks/use-session";
+import { getErrorMessage } from "@/shared/lib/error-message";
 import { createAffiliation } from "@/shared/server/affiliations-fn";
 
 export const Route = createFileRoute("/_app/profile")({
@@ -88,7 +89,7 @@ const handlePasswordChange = async (data: PasswordChangeFormData) => {
 		});
 		toast.success("Password changed successfully");
 	} catch (error) {
-		toast.error("Failed to change password");
+		toast.error(getErrorMessage(error, "Failed to change password"));
 		throw error;
 	}
 };

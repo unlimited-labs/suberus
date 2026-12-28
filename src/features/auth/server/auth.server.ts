@@ -23,6 +23,10 @@ import {
 	mcpClientRegisteredDetail,
 	mcpClientUpdatedDetail,
 } from "@/features/auth/server/cimd-audit-rules";
+import {
+	containsAccountData,
+	isLeakedPassword,
+} from "@/features/auth/server/password-policy";
 import { MCP_SCOPES } from "@/features/mcp/scopes";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
@@ -72,9 +76,11 @@ function authUserExtras<T extends { email: string }>(
 
 const verificationQuerySchema = z.object({ token: z.string() });
 
+type AuthHookContext = Parameters<typeof getSessionFromCtx>[0];
+
 /** The mailed link proves who reads the mailbox, not who registered the account,
  * so it only counts when opened in a session of that account. */
-const requireAccountSession = createAuthMiddleware(async (ctx) => {
+async function requireAccountSession(ctx: AuthHookContext): Promise<void> {
 	if (ctx.path !== "/verify-email") return;
 	const query = verificationQuerySchema.safeParse(ctx.query);
 	if (!query.success) return;
@@ -101,7 +107,74 @@ const requireAccountSession = createAuthMiddleware(async (ctx) => {
 			})}`,
 		);
 	}
+}
+
+const signUpBodySchema = z.object({
+	password: z.string(),
+	email: z.string(),
+	name: z.string().optional(),
 });
+const newPasswordBodySchema = z.object({
+	newPassword: z.string(),
+	token: z.string().optional(),
+});
+
+type PasswordOwner = { email: string; name?: string };
+
+async function resetTokenOwner(
+	ctx: AuthHookContext,
+	token: string | undefined,
+): Promise<PasswordOwner | null> {
+	if (!token) return null;
+	const { internalAdapter } = ctx.context;
+	const verification = await internalAdapter.findVerificationValue(
+		`reset-password:${token}`,
+	);
+	return verification ? internalAdapter.findUserById(verification.value) : null;
+}
+
+/** Null for other endpoints and for malformed bodies, which the endpoint reports. */
+async function passwordBeingSet(
+	ctx: AuthHookContext,
+): Promise<{ password: string; owner: PasswordOwner | null } | null> {
+	if (ctx.path === "/sign-up/email") {
+		const { data } = signUpBodySchema.safeParse(ctx.body);
+		return data ? { password: data.password, owner: data } : null;
+	}
+	if (ctx.path !== "/change-password" && ctx.path !== "/reset-password") {
+		return null;
+	}
+	const { data } = newPasswordBodySchema.safeParse(ctx.body);
+	if (!data) return null;
+	const owner =
+		ctx.path === "/change-password"
+			? ((await getSessionFromCtx(ctx))?.user ?? null)
+			: await resetTokenOwner(ctx, data.token || ctx.query?.token);
+	return { password: data.newPassword, owner };
+}
+
+async function requireStrongPassword(ctx: AuthHookContext): Promise<void> {
+	const change = await passwordBeingSet(ctx);
+	if (!change) return;
+	const { password, owner } = change;
+	if (
+		owner &&
+		containsAccountData(password, { email: owner.email, lastName: owner.name })
+	) {
+		throw new APIError("BAD_REQUEST", {
+			code: "PASSWORD_CONTAINS_ACCOUNT_DATA",
+			message: "Password must not contain your e-mail address or last name",
+		});
+	}
+	// E2E must not depend on an external service.
+	if (!env.E2E && (await isLeakedPassword(password))) {
+		throw new APIError("BAD_REQUEST", {
+			code: "PASSWORD_COMPROMISED",
+			message:
+				"This password is commonly used or has appeared in a data breach. Please choose a different one.",
+		});
+	}
+}
 
 /** Whoever registered an unverified account may not own its address: drop the
  * sign-in methods they planted that a password reset leaves in place. */
@@ -240,7 +313,12 @@ export const auth = betterAuth({
 		window: 60,
 		max: 20,
 	},
-	hooks: { before: requireAccountSession },
+	hooks: {
+		before: createAuthMiddleware(async (ctx) => {
+			await requireAccountSession(ctx);
+			await requireStrongPassword(ctx);
+		}),
+	},
 	emailAndPassword: {
 		enabled: true,
 		requireEmailVerification: false, // Soft-block: users can login, but app restricts actions

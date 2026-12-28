@@ -1,3 +1,4 @@
+import { DEFAULT_PASSWORD } from "../helpers/test-users"
 import { test, expect, TEST_USER, VALID_ORCID } from "./fixtures"
 
 const TEST_EMAIL = TEST_USER.email
@@ -129,6 +130,19 @@ test.describe("User Settings", () => {
 		await settingsPage.submitPasswordChange()
 
 		await expect(settingsPage.page.getByText(/passwords do not match/i)).toBeVisible()
+	})
+
+	test("rejects a new password containing the account e-mail", async ({ settingsPage }) => {
+		await settingsPage.goto()
+
+		await settingsPage.fillPasswordChange({
+			currentPassword: DEFAULT_PASSWORD,
+			newPassword: TEST_EMAIL,
+			confirmPassword: TEST_EMAIL,
+		})
+		await settingsPage.submitPasswordChange()
+
+		await settingsPage.expectToastError(/must not contain your e-mail/i)
 	})
 
 	test("shows email verified status for verified user", async ({ settingsPage }) => {

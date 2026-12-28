@@ -190,6 +190,25 @@ describe("useRegisterForm", () => {
 		expect(navigate).not.toHaveBeenCalled();
 	});
 
+	it("returns to the password step when the server rejects the password", async () => {
+		mockSignUpEmail.mockResolvedValue({
+			error: { code: "PASSWORD_COMPROMISED", message: "Leaked" },
+		} as Awaited<ReturnType<typeof signUp.email>>);
+		const { result } = render();
+
+		act(() => fillValid(result.current.form));
+		await act(async () => {
+			await result.current.next();
+		});
+		expect(result.current.currentStep).toBe(2);
+		await act(async () => {
+			await result.current.handleSubmit();
+		});
+
+		expect(mockSignUpEmail).toHaveBeenCalledOnce();
+		expect(result.current.currentStep).toBe(1);
+	});
+
 	it("becomes an exhibitor and redirects to the exhibitor panel", async () => {
 		const assign = vi.fn();
 		Object.defineProperty(window, "location", {

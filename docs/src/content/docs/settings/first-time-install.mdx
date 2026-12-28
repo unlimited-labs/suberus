@@ -45,11 +45,29 @@ record the admin email and password you choose.
 |---|---|---|
 | **Conference Name** | The initial name of your conference. | You can refine it later on the **[Conference](/settings/conference/)** tab. |
 | **E-mail** | The login and contact address for the first admin. | Use a real, monitored mailbox. |
-| **Password** | The admin password. | Choose a strong password — this account has full control. |
+| **Password** | The admin password. | Choose a strong password — this account has full control. See **[Password rules](#password-rules)**. |
 | **Confirm Password** | Re-type to avoid typos. | Must match **Password**. |
 | **First Name** | Admin's given name. | Shown across the app. |
 | **Last Name** | Admin's surname. | Shown across the app. |
 | **Affiliation** | Admin's institution/organisation. | e.g. university or company. |
+
+## Password rules
+
+These apply to every account whenever a password is set: at installation, on
+registration, when changing it in the profile, and through a reset or
+set-password link.
+
+- 10 to 128 characters.
+- Must not contain the account's e-mail address, the part before the `@`, or the
+  last name (parts shorter than 4 characters are ignored).
+- Must not be a commonly used password or one known from a data breach.
+
+The last rule uses the public
+[Have I Been Pwned](https://haveibeenpwned.com/Passwords) database. The password
+never leaves your server: only the first five characters of its SHA-1 hash are
+sent to `api.pwnedpasswords.com`. The server needs outbound HTTPS access to that
+address; if it cannot be reached, the check is skipped, a warning is logged, and
+the password is accepted. Passwords set before these rules existed keep working.
 
 ## Related
 

@@ -181,6 +181,7 @@ export function useRegisterForm({
 		return name && COUNTRIES.includes(name) ? name : "";
 	});
 	const [tosOpen, setTosOpen] = useState(false);
+	const passwordRejected = useRef(false);
 
 	const visibleQuestions = surveyQuestions.filter(
 		(q) =>
@@ -232,6 +233,8 @@ export function useRegisterForm({
 			} as Parameters<typeof signUp.email>[0]);
 
 			if (result.error) {
+				passwordRejected.current =
+					result.error.code?.startsWith("PASSWORD_") ?? false;
 				toast.error(result.error.message ?? "Registration failed");
 				return;
 			}
@@ -287,7 +290,7 @@ export function useRegisterForm({
 		return ok;
 	};
 
-	const { currentStep, next, prev, isFirst, isLast } = useMultiStep({
+	const { currentStep, next, prev, goTo, isFirst, isLast } = useMultiStep({
 		totalSteps: 3,
 		validateStep,
 	});
@@ -295,7 +298,9 @@ export function useRegisterForm({
 	const handleSubmit = async () => {
 		const isValid = await validateStep(3);
 		if (isValid) {
+			passwordRejected.current = false;
 			await form.handleSubmit();
+			if (passwordRejected.current) goTo(1);
 		}
 	};
 

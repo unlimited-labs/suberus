@@ -102,6 +102,10 @@ test.describe("Full Password Reset Flow", () => {
 		await page.goto(resetUrlMatch![0])
 		await expect(resetPasswordPage.submitButton).toBeVisible()
 
+		await resetPasswordPage.fillPasswords(RESET_PASSWORD_USER.email, RESET_PASSWORD_USER.email)
+		await resetPasswordPage.submit()
+		await expect(page.getByText(/must not contain your e-mail/i)).toBeVisible()
+
 		await resetPasswordPage.fillPasswords(newPassword, newPassword)
 		await resetPasswordPage.submit()
 
