@@ -38,42 +38,72 @@ async function resolveEmailFooter(): Promise<string> {
 	return footer.replace(/\{\{conferenceName\}\}/g, conferenceName);
 }
 
-const transporter = nodemailer.createTransport({
+const SMTP_OPTIONS = {
 	host: env.SMTP_HOST,
 	port: env.SMTP_PORT,
 	secure: env.SMTP_SECURE,
 	// Gate on auth presence so plaintext-only relays (dev/Mailpit) still work.
 	requireTLS: !env.SMTP_SECURE && Boolean(env.SMTP_USER && env.SMTP_PASSWORD),
-	pool: true,
-	maxConnections: 5,
 	connectionTimeout: 10_000,
 	greetingTimeout: 10_000,
-	socketTimeout: 15_000,
+	// A server scanning 25 MB of attachments stays silent for minutes before it confirms.
+	socketTimeout: 5 * 60_000,
 	auth:
 		env.SMTP_USER && env.SMTP_PASSWORD
 			? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD }
 			: undefined,
+};
+
+const transporter = nodemailer.createTransport({
+	...SMTP_OPTIONS,
+	pool: true,
+	maxConnections: 5,
 });
 
 function textAlternative(html: string): string {
 	return convert(html, { wordwrap: false });
 }
 
-/** `refused`: this mail will never be taken. `deferred`: this one may be taken later. `unavailable`: no mail goes out now. */
-export function classifyMailFailure(
-	cause: unknown,
-): "refused" | "deferred" | "unavailable" {
+/** The open connection went silent or dropped, so the server may have taken the mail. */
+function lostAfterConnecting(error: Partial<NodemailerError>): boolean {
+	if (error.responseCode) return false;
+	return (
+		error.timeoutType === "SOCKET_TIMEOUT" ||
+		(error.code === "ECONNECTION" && error.command === "CONN") ||
+		error.syscall === "read" ||
+		error.syscall === "write"
+	);
+}
+
+/** `refused`: this mail will never be taken. `deferred`: this one may be taken later. `uncertain`: it may be out, never repeat it unasked. `unavailable`: it did not go out, the server cannot be used now. */
+export type MailFailure = "refused" | "deferred" | "uncertain" | "unavailable";
+
+export function classifyMailFailure(cause: unknown): MailFailure {
 	// SAFETY: probing for nodemailer's markers, all of which may be absent.
-	const { code, permanent } = cause as Partial<NodemailerError>;
-	if (code !== "EENVELOPE" && code !== "EMESSAGE") return "unavailable";
-	return permanent === false ? "deferred" : "refused";
+	const error = cause as Partial<NodemailerError>;
+	if (error.code === "EENVELOPE" || error.code === "EMESSAGE") {
+		return error.permanent === false ? "deferred" : "refused";
+	}
+	return lostAfterConnecting(error) ? "uncertain" : "unavailable";
+}
+
+export function describeMailFailure(cause: unknown): string {
+	if (classifyMailFailure(cause) === "uncertain") {
+		return "The mail server did not confirm this e-mail, it may have arrived";
+	}
+	// A refused connection is an AggregateError with an empty message.
+	return (
+		(cause instanceof Error && cause.message) ||
+		"The mail server did not answer"
+	);
 }
 
 async function sendWithRetry<T>(send: () => Promise<T>): Promise<void> {
 	try {
 		await send();
 	} catch (err) {
-		if (classifyMailFailure(err) === "refused") throw err;
+		const failure = classifyMailFailure(err);
+		if (failure === "refused" || failure === "uncertain") throw err;
 		logger.warn("[smtp] transient send error, retrying:", err);
 		await new Promise((r) => setTimeout(r, 2_000));
 		await send();
@@ -291,18 +321,7 @@ export async function sendTestEmail(
 	// Use a direct transport with retry for one-off test emails
 	// to avoid contention with the pooled connection
 	const send = async () => {
-		const direct = nodemailer.createTransport({
-			host: env.SMTP_HOST,
-			port: env.SMTP_PORT,
-			secure: env.SMTP_SECURE,
-			connectionTimeout: 10_000,
-			greetingTimeout: 10_000,
-			socketTimeout: 15_000,
-			auth:
-				env.SMTP_USER && env.SMTP_PASSWORD
-					? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD }
-					: undefined,
-		});
+		const direct = nodemailer.createTransport(SMTP_OPTIONS);
 		try {
 			await direct.sendMail(mailOptions);
 		} finally {

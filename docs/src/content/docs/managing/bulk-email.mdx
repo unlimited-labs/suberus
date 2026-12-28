@@ -193,11 +193,15 @@ than starting over.
 If the mail server is down or asks to try later, the campaign pauses and tries again with
 growing pauses for about three hours; nobody is marked as failed because of an outage. If
 it still cannot be sent by then, the campaign ends as **FAILED** and **Sending progress**
-says why. An address the mail server refuses for good is marked **FAILED** right away and
-the rest of the campaign goes on.
+says why.
 
-**Retry failed** then sends the same message only to the people who have not received it,
-so nobody gets it twice.
+An address the mail server refuses for good is marked **FAILED** right away and the rest
+of the campaign goes on. So is one for which the server went silent or hung up before it
+confirmed the email. That email may have arrived, so Suberus never repeats it by itself:
+the **FAILED** badge says so when you hover it.
+
+**Retry failed** sends the same message to everyone who is not marked **SENT**. People
+whose email was not confirmed can get it a second time this way.
 
 <Aside type="caution">
 There is no "unsend" once delivery starts. A **scheduled** campaign is the one exception
@@ -222,7 +226,7 @@ delivery time, and the body in a preview frame.
 
 The archive starts with campaigns sent after this feature was added; older campaigns
 show a plain **SENT** badge with nothing to open. Failed recipients have no archived
-copy either — the message never left.
+copy either.
 
 ## Preparing a campaign with an AI assistant
 

@@ -1,24 +1,23 @@
-import { env } from "@/env.ts";
 import { prisma } from "@/shared/server/db.server";
 import { MAIL_OUTAGE_RETRY } from "@/shared/server/email";
 import { createJobProgress, failJob } from "@/shared/server/job-progress";
 import { ensureQueueAndSend } from "@/shared/server/queue";
-import { campaignExpireSeconds } from "./bulk-email-status";
+
+const QUEUE = "bulk-email";
+
+// Longer than any campaign: the heartbeat, not this limit, frees a job whose process died.
+const EXPIRE_IN_SECONDS = 14 * 24 * 60 * 60;
 
 export async function enqueueCampaign(
 	id: string,
-	totalRecipients: number,
 	scheduledAt?: string,
 ): Promise<void> {
 	await ensureQueueAndSend(
-		"bulk-email",
+		QUEUE,
 		{ campaignId: id, scheduledAt: scheduledAt ?? null },
 		{
 			...MAIL_OUTAGE_RETRY,
-			expireInSeconds: campaignExpireSeconds(
-				totalRecipients,
-				env.BULK_EMAIL_DELAY_SECONDS,
-			),
+			expireInSeconds: EXPIRE_IN_SECONDS,
 			startAfter: scheduledAt ? new Date(scheduledAt) : undefined,
 		},
 	);
@@ -49,7 +48,7 @@ export async function retryFailedRecipients(
 ): Promise<{ jobProgressId: string }> {
 	const campaign = await prisma.emailCampaign.findUnique({
 		where: { id },
-		select: { totalRecipients: true },
+		select: { id: true },
 	});
 	if (!campaign) throw new Response("Campaign not found", { status: 404 });
 
@@ -81,7 +80,7 @@ export async function retryFailedRecipients(
 	});
 
 	try {
-		await enqueueCampaign(id, campaign.totalRecipients);
+		await enqueueCampaign(id);
 	} catch (error) {
 		await stopCampaign(id);
 		throw error;

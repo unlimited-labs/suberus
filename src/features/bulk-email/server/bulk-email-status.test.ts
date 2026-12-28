@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	campaignExpireSeconds,
 	finalCampaignStatus,
 	hasLiveJob,
 	RESUMABLE_CAMPAIGN_STATUSES,
@@ -46,17 +45,5 @@ describe("finalCampaignStatus", () => {
 
 	it("is SENT for an empty campaign (nothing failed)", () => {
 		expect(finalCampaignStatus(0, 0)).toBe("SENT");
-	});
-});
-
-describe("campaignExpireSeconds", () => {
-	it("applies a floor for tiny campaigns", () => {
-		expect(campaignExpireSeconds(1, 5)).toBe(900);
-	});
-
-	it("always exceeds the worst-case run time (total × delay)", () => {
-		const total = 500;
-		const delay = 5;
-		expect(campaignExpireSeconds(total, delay)).toBeGreaterThan(total * delay);
 	});
 });

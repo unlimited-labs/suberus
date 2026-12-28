@@ -118,6 +118,24 @@ describe("the e-mail worker", () => {
 		]);
 	});
 
+	it("does not repeat a mail the server may have taken", async () => {
+		smtp.sendMail.mockRejectedValueOnce(
+			Object.assign(new Error("Timeout"), {
+				code: "ETIMEDOUT",
+				timeoutType: "SOCKET_TIMEOUT",
+			}),
+		);
+
+		await handleEmail([job(0)]);
+		expect(await failures()).toEqual([
+			{
+				detail: expect.objectContaining({
+					reason: expect.stringContaining("may have arrived"),
+				}),
+			},
+		]);
+	});
+
 	it("does not repeat a mail the server refused for good", async () => {
 		smtp.sendMail.mockRejectedValueOnce(
 			Object.assign(new Error("550 no such user"), {

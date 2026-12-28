@@ -7,7 +7,12 @@ import {
 import { logger } from "@/logger.ts";
 import { parseRecipientData, recipientValues } from "@/shared/lib/placeholders";
 import { prisma } from "@/shared/server/db.server";
-import { classifyMailFailure, sendRawEmail } from "@/shared/server/email";
+import {
+	classifyMailFailure,
+	describeMailFailure,
+	type MailFailure,
+	sendRawEmail,
+} from "@/shared/server/email";
 import {
 	completeJob,
 	failJob,
@@ -28,6 +33,9 @@ export interface BulkEmailJobData {
 	scheduledAt?: string | null;
 }
 
+/** One slow mailbox is skipped, this many lost connections in a row is an outage. */
+const OUTAGE_STREAK = 3;
+
 const sleep = (ms: number): Promise<void> =>
 	new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -42,7 +50,12 @@ export async function handleBulkEmail(
 		const { campaignId, scheduledAt } = job.data;
 		const lastAttempt = isLastAttempt(job);
 		try {
-			await processCampaign(campaignId, scheduledAt ?? null, lastAttempt);
+			await processCampaign(
+				campaignId,
+				scheduledAt ?? null,
+				lastAttempt,
+				job.signal,
+			);
 		} catch (error) {
 			if (lastAttempt) await stopCampaign(campaignId);
 			throw error;
@@ -112,7 +125,7 @@ async function deliverCopy(
 	}
 }
 
-/** False when the mail server only put this mail off, so the recipient stays PENDING. */
+/** Null once the mail is out. A mail that is certain to be still here leaves its recipient PENDING. */
 async function sendToRecipient(
 	campaignId: string,
 	content: CampaignContent,
@@ -122,24 +135,23 @@ async function sendToRecipient(
 	},
 	announcement: AnnouncementCopy | null,
 	lastAttempt: boolean,
-): Promise<boolean> {
+): Promise<MailFailure | null> {
 	const mail = buildRecipientMail(content, recipient);
 	try {
 		await sendRawEmail(mail);
 	} catch (error) {
 		const failure = classifyMailFailure(error);
-		if (failure === "unavailable") throw error;
-		const message =
-			error instanceof Error ? error.message : "Unknown send error";
+		const message = describeMailFailure(error);
 		logger.error(
 			`[bulk-email] ${campaignId} -> ${recipient.email}: ${message}`,
 		);
-		if (failure === "deferred" && !lastAttempt) return false;
-		await recordResult(campaignId, recipient.id, {
-			status: "FAILED",
-			error: message,
-		});
-		return true;
+		if (failure !== "unavailable" && (failure !== "deferred" || lastAttempt)) {
+			await recordResult(campaignId, recipient.id, {
+				status: "FAILED",
+				error: message,
+			});
+		}
+		return failure;
 	}
 	await recordResult(campaignId, recipient.id, {
 		status: "SENT",
@@ -147,7 +159,7 @@ async function sendToRecipient(
 		body: mail.html ?? mail.text ?? "",
 	});
 	await deliverCopy(announcement, recipient, mail.subject);
-	return true;
+	return null;
 }
 
 async function reportProgress(
@@ -262,13 +274,14 @@ async function loadContent(
  * between each. Idempotent and resume-safe: only `PENDING` recipients are
  * processed and each is marked the instant it succeeds, so a restart or a
  * pg-boss retry (mail server down, mail put off) continues where it left off
- * instead of re-sending. At-least-once: a crash in the tiny window between SMTP accept and
- * the status write may resend that one recipient.
+ * instead of re-sending. At-least-once: a crash between SMTP accept and the
+ * status write may resend that one recipient.
  */
 async function processCampaign(
 	campaignId: string,
 	scheduledAt: string | null,
 	lastAttempt: boolean,
+	signal: AbortSignal,
 ): Promise<void> {
 	const campaign = await prisma.emailCampaign.findUnique({
 		where: { id: campaignId },
@@ -295,22 +308,28 @@ async function processCampaign(
 	});
 	const delayMs = env.BULK_EMAIL_DELAY_SECONDS * 1000;
 
-	let putOff = 0;
+	let lostInARow = 0;
 	for (const recipient of pending) {
-		const settled = await sendToRecipient(
+		signal.throwIfAborted();
+		const failure = await sendToRecipient(
 			campaignId,
 			content,
 			{ ...recipient, data: parseRecipientData(recipient.data) },
 			announcement,
 			lastAttempt,
 		);
-		if (!settled) putOff++;
 		await reportProgress(campaign.jobProgressId, campaignId);
+		const lost = failure === "unavailable" || failure === "uncertain";
+		lostInARow = lost ? lostInARow + 1 : 0;
+		if (lostInARow === OUTAGE_STREAK) break;
 		await sleep(delayMs);
 	}
 
-	if (putOff > 0) {
-		throw new Error(`the mail server put off ${putOff} recipients`);
+	const left = await prisma.emailCampaignRecipient.count({
+		where: { campaignId, status: "PENDING" },
+	});
+	if (left > 0) {
+		throw new Error(`the mail server left ${left} recipients unserved`);
 	}
 	await finishCampaign(campaignId, campaign.jobProgressId);
 }

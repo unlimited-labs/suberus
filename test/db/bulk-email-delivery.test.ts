@@ -16,6 +16,9 @@ const smtpError = (code: string, permanent?: boolean) =>
 const DOWN = smtpError("ESOCKET");
 const REFUSED = smtpError("EENVELOPE", true);
 const PUT_OFF = smtpError("EENVELOPE", false);
+const UNCONFIRMED = Object.assign(smtpError("ETIMEDOUT"), {
+	timeoutType: "SOCKET_TIMEOUT",
+});
 
 /** The mail server fails for these addresses only. */
 function failFor(errors: Record<string, Error>) {
@@ -24,7 +27,9 @@ function failFor(errors: Record<string, Error>) {
 	});
 }
 
-async function queuedCampaign() {
+const THREE = ["a@x.org", "b@x.org", "c@x.org"];
+
+async function queuedCampaign(emails = THREE) {
 	const jobProgress = await prisma.jobProgress.create({
 		data: { queue: "bulk-email" },
 	});
@@ -35,24 +40,32 @@ async function queuedCampaign() {
 			bodySource: "Hi",
 			renderedHtml: "Hi",
 			status: "QUEUED",
-			totalRecipients: 3,
+			totalRecipients: emails.length,
 			jobProgressId: jobProgress.id,
 			recipients: {
-				create: ["a@x.org", "b@x.org", "c@x.org"].map((email) => ({ email })),
+				create: emails.map((email) => ({ email })),
 			},
 		},
 	});
 }
 
-const attempt = (campaignId: string, retryCount = 0) =>
+const attempt = (
+	campaignId: string,
+	retryCount = 0,
+	signal = new AbortController().signal,
+) =>
 	handleBulkEmail([
 		// SAFETY: the handler reads only these fields.
 		{
 			data: { campaignId },
 			retryCount,
 			retryLimit: 10,
+			signal,
 		} as JobWithMetadata<BulkEmailJobData>,
 	]);
+
+const sentTo = () =>
+	vi.mocked(sendRawEmail).mock.calls.map(([mail]) => mail.to);
 
 async function stateOf(id: string) {
 	const campaign = await prisma.emailCampaign.findUniqueOrThrow({
@@ -67,14 +80,14 @@ async function stateOf(id: string) {
 }
 
 it("keeps the rest pending through a mail server outage and resumes", async () => {
-	const { id } = await queuedCampaign();
-	failFor({ "b@x.org": DOWN });
+	const { id } = await queuedCampaign([...THREE, "d@x.org", "e@x.org"]);
+	failFor({ "b@x.org": DOWN, "c@x.org": DOWN, "d@x.org": DOWN });
 
-	await expect(attempt(id)).rejects.toThrow("ESOCKET");
+	await expect(attempt(id)).rejects.toThrow("left 4");
 	expect(await stateOf(id)).toEqual({
 		status: "SENDING",
 		failed: 0,
-		recipients: ["SENT", "PENDING", "PENDING"],
+		recipients: ["SENT", "PENDING", "PENDING", "PENDING", "PENDING"],
 	});
 
 	failFor({});
@@ -82,19 +95,42 @@ it("keeps the rest pending through a mail server outage and resumes", async () =
 	await attempt(id, 1);
 	expect(await stateOf(id)).toMatchObject({
 		status: "SENT",
-		recipients: ["SENT", "SENT", "SENT"],
+		recipients: ["SENT", "SENT", "SENT", "SENT", "SENT"],
 	});
-	expect(vi.mocked(sendRawEmail).mock.calls.map(([mail]) => mail.to)).toEqual([
-		"b@x.org",
-		"c@x.org",
-	]);
+	expect(sentTo()).toEqual(["b@x.org", "c@x.org", "d@x.org", "e@x.org"]);
+});
+
+it("never repeats a mail the server took but did not confirm", async () => {
+	const { id } = await queuedCampaign();
+	failFor({ "a@x.org": UNCONFIRMED });
+
+	await attempt(id);
+
+	expect(await stateOf(id)).toEqual({
+		status: "SENT",
+		failed: 1,
+		recipients: ["FAILED", "SENT", "SENT"],
+	});
+	expect(sentTo()).toEqual(THREE);
+	expect((await getCampaign(id)).recipients[0]?.delivery).toEqual({
+		kind: "FAILED",
+		error: expect.stringContaining("may have arrived"),
+	});
+});
+
+it("stops when its job is taken away from it", async () => {
+	const { id } = await queuedCampaign();
+
+	await expect(attempt(id, 0, AbortSignal.abort())).rejects.toThrow();
+
+	expect(sendRawEmail).not.toHaveBeenCalled();
 });
 
 it("does not let one mailbox put off for later hold up the others", async () => {
 	const { id } = await queuedCampaign();
 	failFor({ "a@x.org": PUT_OFF });
 
-	await expect(attempt(id)).rejects.toThrow("put off 1");
+	await expect(attempt(id)).rejects.toThrow("left 1");
 	expect((await stateOf(id)).recipients).toEqual(["PENDING", "SENT", "SENT"]);
 
 	await attempt(id, 10);
@@ -109,11 +145,11 @@ it("ends as FAILED with a message when the attempts run out", async () => {
 	const { id, jobProgressId } = await queuedCampaign();
 	failFor({ "b@x.org": DOWN });
 
-	await expect(attempt(id, 10)).rejects.toThrow("ESOCKET");
+	await expect(attempt(id, 10)).rejects.toThrow("left 1");
 
 	expect(await stateOf(id)).toMatchObject({
 		status: "FAILED",
-		recipients: ["SENT", "PENDING", "PENDING"],
+		recipients: ["SENT", "PENDING", "SENT"],
 	});
 	expect(
 		await prisma.jobProgress.findUnique({ where: { id: jobProgressId ?? "" } }),
@@ -147,9 +183,7 @@ it("retries only the recipients who did not get the mail", async () => {
 	failFor({});
 	vi.mocked(sendRawEmail).mockClear();
 	await attempt(id);
-	expect(vi.mocked(sendRawEmail).mock.calls.map(([mail]) => mail.to)).toEqual([
-		"b@x.org",
-	]);
+	expect(sentTo()).toEqual(["b@x.org"]);
 	expect(await stateOf(id)).toEqual({
 		status: "SENT",
 		failed: 0,

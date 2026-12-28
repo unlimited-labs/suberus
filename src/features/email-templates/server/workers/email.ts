@@ -4,6 +4,7 @@ import { activityDetail } from "@/features/activity-log/types";
 import { logger } from "@/logger.ts";
 import {
 	classifyMailFailure,
+	describeMailFailure,
 	EMAIL_QUEUE,
 	type EmailJobData,
 	sendRawEmail,
@@ -19,14 +20,11 @@ export async function handleEmail(
 			await sendRawEmail(mail);
 			logger.info(`[email] sent ${eventType} to ${mail.to}`);
 		} catch (error) {
-			// A refused connection is an AggregateError with an empty message.
-			const message =
-				(error instanceof Error && error.message) ||
-				"The mail server did not answer";
+			const message = describeMailFailure(error);
 			logger.error(`[email] ${eventType} to ${mail.to}: ${message}`);
-			if (classifyMailFailure(error) !== "refused" && !isLastAttempt(job)) {
-				throw error;
-			}
+			const failure = classifyMailFailure(error);
+			const repeatable = failure === "deferred" || failure === "unavailable";
+			if (repeatable && !isLastAttempt(job)) throw error;
 			await logActivity({
 				type: "EMAIL_FAILED",
 				detail: activityDetail("EMAIL_FAILED", {

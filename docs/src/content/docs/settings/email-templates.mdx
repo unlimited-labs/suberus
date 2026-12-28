@@ -106,7 +106,8 @@ email.
 Automatic emails wait in a queue. If the mail server does not answer, Suberus tries
 again with growing pauses for about three hours, so a short outage only delays them. An
 email that still cannot be sent, or that the server refuses, shows up as **E-mail not
-delivered** in the [activity log](/managing/activity-log/).
+delivered** in the [activity log](/managing/activity-log/). So does one that the server
+took without confirming it: it may have arrived, so it is not sent again.
 
 Reminders are tried again on the next run. Account emails (welcome, password reset,
 address verification, invitations) are sent once, right away: ask for a new link or

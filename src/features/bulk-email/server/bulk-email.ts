@@ -532,7 +532,7 @@ export async function finalizeAndEnqueue(
 	});
 
 	try {
-		await enqueueCampaign(id, campaign.totalRecipients, scheduledAt);
+		await enqueueCampaign(id, scheduledAt);
 	} catch (error) {
 		await releaseToDraft(id, ["SCHEDULED", "QUEUED"]);
 		await failJob(jobProgressId, "Could not queue the campaign");
