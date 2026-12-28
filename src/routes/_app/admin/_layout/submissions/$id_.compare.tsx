@@ -9,6 +9,7 @@ import {
 import { VersionCompare } from "@/features/submissions/components/diff/version-compare";
 import { typeLabels } from "@/features/submissions/labels";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 
@@ -18,10 +19,10 @@ export const Route = createFileRoute(
 	staticData: { title: "Compare versions" },
 	validateSearch: compareSearchSchema,
 	loader: async ({ params, context }) => {
-		await context.queryClient.query({
-			...editorSubmissionQueryOptions(params.id),
-			staleTime: "static",
-		});
+		await ensureLoaded(
+			context.queryClient,
+			editorSubmissionQueryOptions(params.id),
+		);
 	},
 	component: CompareVersionsPage,
 });

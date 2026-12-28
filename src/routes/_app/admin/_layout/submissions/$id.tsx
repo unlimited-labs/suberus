@@ -25,6 +25,7 @@ import { typeLabels } from "@/features/submissions/labels";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 import { adminUsersQueryOptions } from "@/features/users/api/users";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
@@ -32,10 +33,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 export const Route = createFileRoute("/_app/admin/_layout/submissions/$id")({
 	staticData: { title: "Submission" },
 	loader: async ({ params, context }) => {
-		await context.queryClient.query({
-			...editorSubmissionQueryOptions(params.id),
-			staleTime: "static",
-		});
+		await ensureLoaded(
+			context.queryClient,
+			editorSubmissionQueryOptions(params.id),
+		);
 	},
 	component: SubmissionDetailPage,
 });

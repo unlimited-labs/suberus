@@ -19,6 +19,7 @@ import { GeneratedDocumentsTab } from "@/features/documents/components/generated
 import { TemplatesTab } from "@/features/documents/components/templates-tab";
 import { documentSigningQueryOptions } from "@/features/settings/api/document-signing";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 
 const searchSchema = z.object({ tab: z.string().optional() });
@@ -31,14 +32,8 @@ export const Route = createFileRoute("/_app/admin/_layout/documents/")({
 	validateSearch: searchSchema,
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...documentTemplatesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...documentSigningQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, documentTemplatesQueryOptions()),
+			ensureLoaded(context.queryClient, documentSigningQueryOptions()),
 		]);
 	},
 	component: AdminDocumentsPage,

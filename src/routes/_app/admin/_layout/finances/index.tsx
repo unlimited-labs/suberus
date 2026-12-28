@@ -4,6 +4,7 @@ import { adminOnlyRouteMiddleware } from "@/features/auth/server/middleware";
 import { financesQueryOptions } from "@/features/finances/api/finances";
 import { FinancesBoard } from "@/features/finances/components/admin/finances-board";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute("/_app/admin/_layout/finances/")({
 	staticData: { title: "Finances" },
@@ -11,10 +12,7 @@ export const Route = createFileRoute("/_app/admin/_layout/finances/")({
 		middleware: [adminOnlyRouteMiddleware],
 	},
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...financesQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, financesQueryOptions());
 	},
 	component: AdminFinancesPage,
 });

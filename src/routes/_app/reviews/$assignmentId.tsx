@@ -8,20 +8,18 @@ import { useSubmitReview } from "@/features/reviews/components/form/hooks/use-su
 import { ReviewForm } from "@/features/reviews/components/form/review-form";
 import { reviewGuidelinesQueryOptions } from "@/features/settings/api/settings";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 
 export const Route = createFileRoute("/_app/reviews/$assignmentId")({
 	staticData: { title: "Review" },
 	loader: async ({ params, context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...assignmentForReviewQueryOptions(params.assignmentId),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...reviewGuidelinesQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(
+				context.queryClient,
+				assignmentForReviewQueryOptions(params.assignmentId),
+			),
+			ensureLoaded(context.queryClient, reviewGuidelinesQueryOptions()),
 		]);
 	},
 	component: ReviewFormPage,

@@ -4,14 +4,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { listExhibitorsQueryOptions } from "@/features/exhibitors/api/exhibitors";
 import { ExhibitorsTable } from "@/features/exhibitors/components/admin/exhibitors-table";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute("/_app/admin/_layout/exhibitors/")({
 	staticData: { title: "Exhibitors" },
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...listExhibitorsQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, listExhibitorsQueryOptions());
 	},
 	component: AdminExhibitorsPage,
 });

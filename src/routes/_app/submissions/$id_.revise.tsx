@@ -30,6 +30,7 @@ import { PageHeader } from "@/shared/components/layout/page-header";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
 import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import type { FileSummary } from "@/shared/lib/file-summary";
 import type { Author } from "@/shared/types/author";
 import { Button } from "@/shared/ui/button";
@@ -40,18 +41,12 @@ export const Route = createFileRoute("/_app/submissions/$id_/revise")({
 	staticData: { title: "Revise submission" },
 	loader: async ({ params, context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...submissionDetailQueryOptions(params.id),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...submissionValidationQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...extractionSettingsQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(
+				context.queryClient,
+				submissionDetailQueryOptions(params.id),
+			),
+			ensureLoaded(context.queryClient, submissionValidationQueryOptions()),
+			ensureLoaded(context.queryClient, extractionSettingsQueryOptions()),
 		]);
 	},
 	component: ReviseSubmissionPage,

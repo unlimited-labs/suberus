@@ -8,6 +8,7 @@ import {
 } from "@/features/submissions/components/diff/compare-route";
 import { VersionCompare } from "@/features/submissions/components/diff/version-compare";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { typeLabels } from "@/shared/lib/labels/submission";
 import { lookup } from "@/shared/lib/lookup";
 import { Badge } from "@/shared/ui/badge";
@@ -17,10 +18,10 @@ export const Route = createFileRoute("/_app/reviews/$assignmentId_/compare")({
 	staticData: { title: "Compare versions" },
 	validateSearch: compareSearchSchema,
 	loader: async ({ params, context }) => {
-		await context.queryClient.query({
-			...assignmentForReviewQueryOptions(params.assignmentId),
-			staleTime: "static",
-		});
+		await ensureLoaded(
+			context.queryClient,
+			assignmentForReviewQueryOptions(params.assignmentId),
+		);
 	},
 	component: ReviewerComparePage,
 });

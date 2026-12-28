@@ -12,14 +12,12 @@ import { SystemHealthCard } from "@/features/dashboard/components/admin/system-h
 import { UsersByCountryCard } from "@/features/dashboard/components/admin/users-by-country-card";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useAdminAuth } from "@/shared/hooks/use-admin-auth";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute("/_app/admin/_layout/dashboard/")({
 	staticData: { title: "Admin dashboard" },
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...adminDashboardQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, adminDashboardQueryOptions());
 	},
 	component: AdminDashboard,
 });

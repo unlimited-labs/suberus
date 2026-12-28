@@ -9,6 +9,7 @@ import { IncompleteBillingBanner } from "@/features/settings/components/billing-
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
 import { Markdown } from "@/shared/ui/markdown";
@@ -17,14 +18,8 @@ export const Route = createFileRoute("/_app/fee/")({
 	staticData: { title: "Fee" },
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...userFeeQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...paymentInstructionsQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, userFeeQueryOptions()),
+			ensureLoaded(context.queryClient, paymentInstructionsQueryOptions()),
 		]);
 	},
 	component: FeePage,

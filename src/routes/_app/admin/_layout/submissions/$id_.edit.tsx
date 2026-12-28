@@ -10,6 +10,7 @@ import { toFormAuthors } from "@/features/submissions/components/revise/revise-h
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 import { isNonSubmittable } from "@/features/workflow/submittable";
 import { useAdminAuth } from "@/shared/hooks/use-admin-auth";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute(
 	"/_app/admin/_layout/submissions/$id_/edit",
@@ -18,10 +19,10 @@ export const Route = createFileRoute(
 	loader: async ({ params, context }) => {
 		await Promise.all([
 			ensureSubmissionFormData(context.queryClient),
-			context.queryClient.query({
-				...editorSubmissionQueryOptions(params.id),
-				staleTime: "static",
-			}),
+			ensureLoaded(
+				context.queryClient,
+				editorSubmissionQueryOptions(params.id),
+			),
 		]);
 	},
 	component: AdminEditSubmissionPage,

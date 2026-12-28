@@ -49,6 +49,7 @@ import {
 import { SurveyAnswersForm } from "@/features/survey/components/survey-answers-form";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useSession } from "@/shared/hooks/use-session";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { createAffiliation } from "@/shared/server/affiliations-fn";
 
@@ -56,27 +57,12 @@ export const Route = createFileRoute("/_app/profile")({
 	staticData: { title: "Profile" },
 	loader: async ({ context }) => {
 		const [, , , , registrationStatus] = await Promise.all([
-			context.queryClient.query({
-				...personalInfoQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...contactInfoQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...activeSurveyQuestionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...userSurveyAnswersQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, personalInfoQueryOptions()),
+			ensureLoaded(context.queryClient, contactInfoQueryOptions()),
+			ensureLoaded(context.queryClient, activeSurveyQuestionsQueryOptions()),
+			ensureLoaded(context.queryClient, userSurveyAnswersQueryOptions()),
 			getRegistrationStatusFn(),
-			context.queryClient.query({
-				...billingDetailsConfigQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, billingDetailsConfigQueryOptions()),
 		]);
 		return { contactConsentEnabled: registrationStatus.contactConsentEnabled };
 	},

@@ -10,6 +10,7 @@ import { SubmissionCreateView } from "@/features/submissions/components/form/sub
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 import { adminUserDetailQueryOptions } from "@/features/users/api/users";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 
 export const Route = createFileRoute(
@@ -19,10 +20,7 @@ export const Route = createFileRoute(
 	loader: async ({ params, context }) => {
 		await Promise.all([
 			ensureSubmissionFormData(context.queryClient),
-			context.queryClient.query({
-				...adminUserDetailQueryOptions(params.id),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, adminUserDetailQueryOptions(params.id)),
 		]);
 	},
 	component: AdminCreateSubmissionPage,

@@ -9,16 +9,17 @@ import {
 import { toFormAuthors } from "@/features/submissions/components/revise/revise-helpers";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 import { isNonSubmittable } from "@/features/workflow/submittable";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute("/_app/submissions/$id_/edit")({
 	staticData: { title: "Edit submission" },
 	loader: async ({ params, context }) => {
 		await Promise.all([
 			ensureSubmissionFormData(context.queryClient),
-			context.queryClient.query({
-				...submissionDetailQueryOptions(params.id),
-				staleTime: "static",
-			}),
+			ensureLoaded(
+				context.queryClient,
+				submissionDetailQueryOptions(params.id),
+			),
 		]);
 	},
 	component: EditSubmissionPage,

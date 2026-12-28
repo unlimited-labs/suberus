@@ -13,6 +13,7 @@ import { ExhibitorApplicationForm } from "@/features/exhibitors/components/exhib
 import { ExhibitorStatusCard } from "@/features/exhibitors/components/exhibitor-status-card";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useSession } from "@/shared/hooks/use-session";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 
 export const Route = createFileRoute("/_app/exhibitor/")({
@@ -22,18 +23,9 @@ export const Route = createFileRoute("/_app/exhibitor/")({
 	},
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...myExhibitorQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...exhibitorPanelConfigQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...myAnnouncementsQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, myExhibitorQueryOptions()),
+			ensureLoaded(context.queryClient, exhibitorPanelConfigQueryOptions()),
+			ensureLoaded(context.queryClient, myAnnouncementsQueryOptions()),
 		]);
 	},
 	component: ExhibitorPage,

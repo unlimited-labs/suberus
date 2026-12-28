@@ -17,6 +17,7 @@ import { SubmissionsTable } from "@/features/submissions/components/submissions-
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { useSession } from "@/shared/hooks/use-session";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { dateForPattern } from "@/shared/lib/format-date";
 
 export const Route = createFileRoute("/_app/submissions/")({
@@ -26,18 +27,9 @@ export const Route = createFileRoute("/_app/submissions/")({
 	},
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...mySubmissionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...submissionDeadlineQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...activeSubmissionTypesQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, mySubmissionsQueryOptions()),
+			ensureLoaded(context.queryClient, submissionDeadlineQueryOptions()),
+			ensureLoaded(context.queryClient, activeSubmissionTypesQueryOptions()),
 		]);
 	},
 	component: SubmissionsPage,

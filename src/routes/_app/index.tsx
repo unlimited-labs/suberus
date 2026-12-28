@@ -15,6 +15,7 @@ import { userDashboardQueryOptions } from "@/features/dashboard/api/user-dashboa
 import { IncompleteBillingBanner } from "@/features/settings/components/billing-details/incomplete-billing-banner";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useSession } from "@/shared/hooks/use-session";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 const searchSchema = z.object({
 	verified: z.literal(true).optional(),
@@ -29,14 +30,8 @@ export const Route = createFileRoute("/_app/")({
 	},
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...userDashboardQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...myAnnouncementsQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, userDashboardQueryOptions()),
+			ensureLoaded(context.queryClient, myAnnouncementsQueryOptions()),
 		]);
 	},
 	component: DashboardPage,

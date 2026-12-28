@@ -17,6 +17,7 @@ import { createInvitationColumns } from "@/features/invitations/components/colum
 import { InvitationMobileCard } from "@/features/invitations/components/invitation-mobile-card";
 import { InviteUserDialog } from "@/features/invitations/components/invite-user-dialog";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 import { DataTable, DataTableToolbar } from "@/shared/ui/data-table";
 
@@ -26,10 +27,7 @@ export const Route = createFileRoute("/_app/admin/_layout/invitations/")({
 		middleware: [adminOnlyRouteMiddleware],
 	},
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...adminInvitationsQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, adminInvitationsQueryOptions());
 	},
 	component: InvitationsPage,
 });

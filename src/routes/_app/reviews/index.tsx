@@ -8,15 +8,13 @@ import {
 import { reviewColumns } from "@/features/reviews/components/review-columns";
 import { ReviewMobileCard } from "@/features/reviews/components/review-mobile-card";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { DataTable, DataTableToolbar } from "@/shared/ui/data-table";
 
 export const Route = createFileRoute("/_app/reviews/")({
 	staticData: { title: "Reviews" },
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...myAssignmentsQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, myAssignmentsQueryOptions());
 	},
 	component: ReviewsPage,
 });
