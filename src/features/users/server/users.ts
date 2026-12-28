@@ -33,6 +33,7 @@ import type {
 } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
 import type { BillingChanges } from "@/shared/lib/billing-changes";
+import { notInvited } from "@/shared/lib/submitted-work";
 import { normalizeVatIdOrThrow } from "@/shared/lib/vat-id";
 import { upsertAffiliation } from "@/shared/server/affiliations";
 import { prisma } from "@/shared/server/db.server";
@@ -128,7 +129,6 @@ export interface GetUsersResponse {
 
 // INVITED rows are programme placeholders owned by whichever admin created them;
 // they must never surface as that admin's submissions.
-const notInvited = { type: { not: "INVITED" } } as const;
 
 const submissionRolesInclude = {
 	submissions: { where: notInvited, select: { type: true, status: true } },

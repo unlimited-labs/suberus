@@ -5,6 +5,7 @@ import {
 import { getSetting } from "@/features/settings/server/settings";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/shared/lib/format-date";
+import { notInvited } from "@/shared/lib/submitted-work";
 import { prisma } from "@/shared/server/db.server";
 
 export type { ResolvedPlaceholders };
@@ -24,7 +25,7 @@ const placeholderUserSelect = {
 	email: true,
 	affiliation: { select: { name: true } },
 	submissions: {
-		where: { status: "ACCEPTED" },
+		where: { status: "ACCEPTED", ...notInvited },
 		select: { title: true },
 		orderBy: { createdAt: "asc" },
 	},

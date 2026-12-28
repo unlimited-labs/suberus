@@ -8,6 +8,7 @@ import type {
 	UserRole,
 } from "@/generated/prisma/enums";
 import type { BillingChanges } from "@/shared/lib/billing-changes";
+import { notInvited } from "@/shared/lib/submitted-work";
 import { prisma } from "@/shared/server/db.server";
 import { checkSmtpHealth, type SmtpHealthResult } from "@/shared/server/email";
 import { checkS3Health, type S3HealthResult } from "@/shared/server/storage";
@@ -100,7 +101,6 @@ export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics>
 	]);
 
 	// INVITED placeholders back programme slots; they are not submitted work.
-	const realSubmissions = { type: { not: "INVITED" } } as const;
 
 	const dbMetrics = Promise.all([
 		prisma.user.groupBy({
@@ -114,17 +114,17 @@ export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics>
 		}),
 		prisma.submission.groupBy({
 			by: ["status"],
-			where: realSubmissions,
+			where: notInvited,
 			_count: true,
 		}),
 		prisma.submission.groupBy({
 			by: ["type"],
-			where: realSubmissions,
+			where: notInvited,
 			_count: true,
 		}),
-		prisma.submission.count({ where: realSubmissions }),
+		prisma.submission.count({ where: notInvited }),
 		prisma.submission.count({
-			where: { ...realSubmissions, createdAt: { gte: sevenDaysAgo } },
+			where: { ...notInvited, createdAt: { gte: sevenDaysAgo } },
 		}),
 		prisma.reviewAssignment.groupBy({
 			by: ["status"],
@@ -138,7 +138,7 @@ export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics>
 		}),
 		prisma.user.count({
 			where: {
-				submissions: { some: realSubmissions },
+				submissions: { some: notInvited },
 				OR: [{ fee: null }, { fee: { paid: false } }],
 			},
 		}),
@@ -164,7 +164,7 @@ export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics>
 			select: { createdAt: true },
 		}),
 		prisma.submission.findMany({
-			where: { createdAt: { gte: trendWindowStart } },
+			where: { ...notInvited, createdAt: { gte: trendWindowStart } },
 			select: { createdAt: true },
 		}),
 		prisma.reviewAssignment.findMany({
