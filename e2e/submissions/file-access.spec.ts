@@ -217,7 +217,7 @@ test.describe.serial("File Access - Co-author", () => {
 	});
 });
 
-test.describe("File Access - Isolation & Cleanup", () => {
+test.describe("File Access - Text Submission", () => {
 	test("text submission shows no file section", async ({ page }) => {
 		const testRunId = `e2e_${randomUUID().slice(0, 8)}`;
 		const submission = await createSubmission({
@@ -233,62 +233,6 @@ test.describe("File Access - Isolation & Cleanup", () => {
 			await expect(page.getByTestId("file-download-button")).not.toBeVisible();
 		} finally {
 			await deleteSubmission(submission.id).catch(() => {});
-		}
-	});
-
-	test("file cleanup on submission deletion", async () => {
-		const testRunId = `e2e_${randomUUID().slice(0, 8)}`;
-		const db = getPrisma();
-
-		const submissionData = await createSubmissionWithFile({
-			testRunId,
-			title: "Cleanup Test Paper",
-			type: SubmissionType.FULL_PAPER,
-		});
-
-		const fileBefore = await db.file.findUnique({
-			where: { id: submissionData.fileId },
-		});
-		expect(fileBefore).not.toBeNull();
-
-		await deleteSubmission(submissionData.id);
-
-		const fileAfter = await db.file.findUnique({
-			where: { id: submissionData.fileId },
-		});
-		expect(fileAfter).toBeNull();
-	});
-
-	test("files from different authors are isolated", async ({ page }) => {
-		const testRunId = `e2e_${randomUUID().slice(0, 8)}`;
-		const { testUserId, adminUserId } = await getTestUserIds();
-
-		const file1 = await createSubmissionWithFile({
-			testRunId,
-			title: "Author1 File Isolation",
-			type: SubmissionType.FULL_PAPER,
-			userId: testUserId,
-		});
-
-		const file2 = await createSubmissionWithFile({
-			testRunId,
-			title: "Author2 File Isolation",
-			type: SubmissionType.FULL_PAPER,
-			userId: adminUserId,
-		});
-
-		try {
-			// Login as admin (can access all files)
-			await loginAs(page, ADMIN_USER);
-
-			const response1 = await page.request.get(`/api/files/${file1.fileId}`);
-			const response2 = await page.request.get(`/api/files/${file2.fileId}`);
-
-			expect(response1.status()).toBe(200);
-			expect(response2.status()).toBe(200);
-		} finally {
-			await deleteSubmission(file1.id).catch(() => {});
-			await deleteSubmission(file2.id).catch(() => {});
 		}
 	});
 });

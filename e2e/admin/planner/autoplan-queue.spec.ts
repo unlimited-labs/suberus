@@ -164,6 +164,10 @@ test.describe.serial("Autoplan — queue happy path", () => {
 
 		await expect(page).toHaveURL(/\/admin\/program-planner$/, { timeout: 30000 });
 
-		await page.getByText("Auto-plan applied").waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+		expect(
+			await getPrisma().presentationSlot.count({
+				where: { submissionId: { in: sharedSubmissionIds } },
+			}),
+		).toBeGreaterThan(0);
 	});
 });

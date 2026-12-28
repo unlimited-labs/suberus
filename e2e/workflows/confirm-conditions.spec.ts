@@ -32,7 +32,7 @@ test.describe("Confirm Conditions Met", () => {
 
 		await waitForDialogToClose(page);
 		await page.reload();
-		await expect(page.locator('[data-testid="submission-status"]')).toHaveText(/Accepted/i, { timeout: 10000 });
+		await expect(page.locator('[data-testid="submission-status"]')).toHaveText("Accepted", { timeout: 10000 });
 
 		await loginAs(page, TEST_USER, { clearCookies: true });
 		const html = await (await page.request.get(`/submissions/${submissionId}`)).text();
@@ -142,7 +142,7 @@ test.describe("Confirm Conditions Met", () => {
 		await page.reload();
 		await expect(
 			page.locator('[data-testid="submission-status"]'),
-		).toHaveText(/Accepted/i, { timeout: 10000 });
+		).toHaveText("Accepted", { timeout: 10000 });
 	});
 
 	test("confirm conditions button not shown for ACCEPTED", async ({
