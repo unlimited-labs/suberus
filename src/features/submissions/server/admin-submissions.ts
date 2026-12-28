@@ -762,18 +762,39 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 	};
 }
 
+export interface BulkFailure {
+	submissionId: string;
+	message: string;
+}
+
+async function describeFailure(
+	submissionId: string,
+	reason = "It could not be changed",
+): Promise<BulkFailure> {
+	const submission = await prisma.submission.findUnique({
+		where: { id: submissionId },
+		select: { title: true },
+	});
+	return {
+		submissionId,
+		message: `"${submission?.title ?? submissionId}": ${reason}`,
+	};
+}
+
 export async function bulkChangeStatus(
 	submissionIds: string[],
 	targetStatus: SubmissionStatus,
 	triggeredBy: string,
-): Promise<{ updated: number; errors: string[] }> {
+): Promise<{ updated: number; failures: BulkFailure[] }> {
 	const option = statusChangeOptions.find((o) => o.value === targetStatus);
 	if (!option) {
-		return { updated: 0, errors: [`Invalid target status: ${targetStatus}`] };
+		throw new Response(`Invalid target status: ${targetStatus}`, {
+			status: 400,
+		});
 	}
 
 	let updated = 0;
-	const errors: string[] = [];
+	const failures: BulkFailure[] = [];
 
 	for (const id of submissionIds) {
 		const result =
@@ -785,47 +806,28 @@ export async function bulkChangeStatus(
 				`Bulk status change to ${targetStatus}`,
 			));
 
-		if (!result.success) {
-			const submission = await prisma.submission.findUnique({
-				where: { id },
-				select: { title: true },
-			});
-			errors.push(
-				`"${submission?.title ?? id}": ${result.error ?? `Failed to transition to ${targetStatus}`}`,
-			);
-			continue;
-		}
-
-		updated++;
+		if (result.success) updated++;
+		else failures.push(await describeFailure(id, result.error));
 	}
 
-	return { updated, errors };
+	return { updated, failures };
 }
 
 export async function bulkAssignReviewer(
 	submissionIds: string[],
 	reviewerId: string,
 	assignedBy: string,
-): Promise<{ assigned: number; errors: string[] }> {
+): Promise<{ assigned: number; failures: BulkFailure[] }> {
 	let assigned = 0;
-	const errors: string[] = [];
+	const failures: BulkFailure[] = [];
 
 	for (const id of submissionIds) {
 		const result = await assignReviewer(id, reviewerId, assignedBy);
-		if (result.success) {
-			assigned++;
-		} else {
-			const submission = await prisma.submission.findUnique({
-				where: { id },
-				select: { title: true },
-			});
-			errors.push(
-				`"${submission?.title ?? id}": ${result.error ?? "Failed to assign reviewer"}`,
-			);
-		}
+		if (result.success) assigned++;
+		else failures.push(await describeFailure(id, result.error));
 	}
 
-	return { assigned, errors };
+	return { assigned, failures };
 }
 
 function displayName(user: {

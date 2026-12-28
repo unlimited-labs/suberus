@@ -19,7 +19,12 @@ it("a bulk change names the submissions it could not change", async () => {
 	);
 
 	expect(result.updated).toBe(1);
-	expect(result.errors).toEqual([expect.stringMatching(/^"Too early": ./)]);
+	expect(result.failures).toEqual([
+		{
+			submissionId: early.id,
+			message: expect.stringMatching(/^"Too early": ./),
+		},
+	]);
 	expect(await statusOf(ready.id)).toBe("ACCEPTED");
 });
 
@@ -32,7 +37,9 @@ it("a bulk assignment names the submissions that got no reviewer", async () => {
 	const again = await bulkAssignReviewer([id], reviewer.id, admin.id);
 
 	expect(again.assigned).toBe(0);
-	expect(again.errors).toEqual([expect.stringMatching(/^"Dendrites": ./)]);
+	expect(again.failures).toEqual([
+		{ submissionId: id, message: expect.stringMatching(/^"Dendrites": ./) },
+	]);
 });
 
 it("a bulk change leaves out entries that are decided elsewhere", async () => {
@@ -43,8 +50,8 @@ it("a bulk change leaves out entries that are decided elsewhere", async () => {
 		title: "ACME",
 	});
 
-	const { errors } = await bulkChangeStatus([id], "ACCEPTED", admin.id);
+	const { failures } = await bulkChangeStatus([id], "ACCEPTED", admin.id);
 
-	expect(errors).toEqual([expect.stringMatching(/^"ACME": Exhibitor entries/)]);
+	expect(failures[0].message).toMatch(/^"ACME": Exhibitor entries/);
 	expect(await statusOf(id)).toBe("AWAITING_DECISION");
 });

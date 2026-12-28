@@ -40,14 +40,23 @@ vi.mock("@/features/submissions/api/admin-submissions", () => ({
 
 const onSuccess = vi.fn();
 const resetRowSelection = vi.fn();
+const setRowSelection = vi.fn();
+const failedC = { submissionId: "C", message: '"C": Invalid transition' };
 
-async function acceptThree(result: { updated: number; errors: string[] }) {
+async function acceptThree(result: {
+	updated: number;
+	failures: { submissionId: string; message: string }[];
+}) {
 	vi.mocked(bulkChangeStatusFn).mockResolvedValueOnce(result);
-	const rows = ["A", "B", "C"].map((id) => ({ original: { id, title: id } }));
-	// SAFETY: the component reads only these two members of the table.
+	const rows = ["A", "B", "C"].map((id) => ({
+		id: `row-${id}`,
+		original: { id, title: id },
+	}));
+	// SAFETY: the component reads only these members of the table.
 	const table = {
 		getFilteredSelectedRowModel: () => ({ rows }),
 		resetRowSelection,
+		setRowSelection,
 	} as unknown as AppTable<AdminSubmission>;
 	render(
 		<SubmissionBulkActions
@@ -67,7 +76,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 it("a partly failed change says what went through, what did not, and refreshes", async () => {
-	await acceptThree({ updated: 2, errors: ['"C": Invalid transition'] });
+	await acceptThree({ updated: 2, failures: [failedC] });
 
 	expect(await screen.findByText('"C": Invalid transition')).toBeTruthy();
 	expect(toast.warning).toHaveBeenCalledWith(
@@ -75,10 +84,11 @@ it("a partly failed change says what went through, what did not, and refreshes",
 	);
 	expect(onSuccess).toHaveBeenCalledOnce();
 	expect(resetRowSelection).not.toHaveBeenCalled();
+	expect(setRowSelection).toHaveBeenCalledWith({ "row-C": true });
 });
 
 it("a change that failed for all neither claims success nor refreshes", async () => {
-	await acceptThree({ updated: 0, errors: ['"C": Invalid transition'] });
+	await acceptThree({ updated: 0, failures: [failedC] });
 
 	expect(await screen.findByText('"C": Invalid transition')).toBeTruthy();
 	expect(toast.warning).not.toHaveBeenCalled();
@@ -87,7 +97,7 @@ it("a change that failed for all neither claims success nor refreshes", async ()
 });
 
 it("a full success clears the selection", async () => {
-	await acceptThree({ updated: 3, errors: [] });
+	await acceptThree({ updated: 3, failures: [] });
 
 	await waitFor(() =>
 		expect(toast.success).toHaveBeenCalledWith("Updated 3 submission(s)"),
