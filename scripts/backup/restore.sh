@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Restore: pull a restic snapshot, restore Garage S3, then PostgreSQL.
-# Order: S3 first, then DB, so storageKey references resolve.
-# Usage: restore.sh [snapshot-id] [--target-bucket N] [--target-db N] [--yes] [--force-prod]
-# Point --target-* at throwaway names for a non-destructive drill.
+# Restore a snapshot into a NEW, empty database, check it, then add the missing
+# files to the bucket. The current database is never written to; the operator
+# switches the instance over at the end.
+# Usage: restore.sh [snapshot-id] [--target-db N] [--target-bucket N] [--yes]
 
 LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
@@ -12,30 +12,38 @@ umask 077
 
 SNAPSHOT="latest"
 TARGET_BUCKET="$GARAGE_BUCKET"
-TARGET_DB="$PG_DB"
+TARGET_DB="${PG_DB}_restore_$(date -u '+%Y%m%d_%H%M%S')"
 ASSUME_YES=0
-FORCE_PROD=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --target-bucket) TARGET_BUCKET="$2"; shift 2;;
     --target-db)     TARGET_DB="$2"; shift 2;;
     --yes|-y)        ASSUME_YES=1; shift;;
-    --force-prod)    FORCE_PROD=1; shift;;
     -*)              die "unknown flag: $1";;
     *)               SNAPSHOT="$1"; shift;;
   esac
 done
 
-# An unattended restore into the live db/bucket would wipe production.
-if [[ "$ASSUME_YES" == "1" && "$FORCE_PROD" != "1" \
-      && "$TARGET_DB" == "$PG_DB" && "$TARGET_BUCKET" == "$GARAGE_BUCKET" ]]; then
-  die "refusing unattended restore into PRODUCTION ($TARGET_DB / $TARGET_BUCKET) — pass --force-prod"
-fi
+target_psql() {
+  docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "$TARGET_DB" -v ON_ERROR_STOP=1 "$@"
+}
+
+target_exists() { target_psql -Atc 'SELECT 1' >/dev/null 2>&1; }
+
+require_empty_target() {
+  local tables
+  tables=$(target_psql -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema')") \
+    || die "cannot inspect database '$TARGET_DB'"
+  [[ "$tables" == "0" ]] \
+    || die "database '$TARGET_DB' already has $tables table(s) — restore only into an empty one"
+}
 
 require_cmd docker; require_cmd rclone; require_cmd restic
 docker inspect -f '{{.State.Running}}' "$PG_CONTAINER" 2>/dev/null | grep -q true \
   || die "postgres container '$PG_CONTAINER' is not running"
+if target_exists; then require_empty_target; fi
 
 restore_root="$STAGING_DIR/restore.$$"
 mkdir -p "$restore_root"
@@ -59,25 +67,54 @@ echo "----- manifest.json -----" >&2; cat "$data_dir/manifest.json" >&2; echo >&
 
 log "TARGET bucket=$TARGET_BUCKET  db=$TARGET_DB  (container=$PG_CONTAINER)"
 if [[ "$ASSUME_YES" != "1" ]]; then
-  read -r -p "This OVERWRITES the target bucket and database. Type 'restore' to proceed: " ans
+  read -r -p "The app must be stopped. Type 'restore' to fill the new database and the bucket: " ans
   [[ "$ans" == "restore" ]] || die "aborted by user"
 fi
 
-log "restoring storage → $RCLONE_REMOTE:$TARGET_BUCKET"
-rclone_cmd sync "$data_dir/storage" "$RCLONE_REMOTE:$TARGET_BUCKET"
-
+# 2. Database
+if ! target_exists; then
+  docker exec "$PG_CONTAINER" createdb -U "$PG_USER" "$TARGET_DB" \
+    || die "cannot create '$TARGET_DB'. As a Postgres admin run
+  CREATE DATABASE \"$TARGET_DB\" OWNER \"$PG_USER\";
+  \\c \"$TARGET_DB\"
+  CREATE EXTENSION vector;
+then repeat with --target-db '$TARGET_DB'"
+fi
+# One transaction: a failure leaves the target empty, so the same command can be repeated.
+# Comments are skipped because only a superuser may set the one on the vector extension.
 log "restoring database → $TARGET_DB"
 docker exec -i "$PG_CONTAINER" pg_restore -U "$PG_USER" -d "$TARGET_DB" \
-  --clean --if-exists --no-owner < "$data_dir/db.dump"
+  --single-transaction --no-owner --no-privileges --no-comments < "$data_dir/db.dump" \
+  || die "pg_restore failed; '$TARGET_DB' is empty and no file was touched. If it may not create
+the vector extension, run CREATE EXTENSION vector in '$TARGET_DB' as a Postgres admin and
+repeat with --target-db '$TARGET_DB'"
 
-log "verifying restored state"
-VERIFY_PG_DB="$TARGET_DB" VERIFY_BUCKET="$TARGET_BUCKET" \
-  bash "$LIB_DIR/verify-consistency.sh" --live || warn "post-restore consistency check reported issues"
-
+log "checking $TARGET_DB before touching any file"
 for t in submissions files users; do
-  c=$(docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "$TARGET_DB" -At \
-        -c "SELECT count(*) FROM $t" 2>/dev/null || echo '?')
-  log "rows in $t: $c"
+  rows=$(target_psql -Atc "SELECT count(*) FROM $t") || die "table $t is not readable in '$TARGET_DB'"
+  log "rows in $t: $rows"
 done
+[[ "$rows" != "0" ]] || die "'$TARGET_DB' has no users — not a usable backup; no file was touched"
+VERIFY_PG_DB="$TARGET_DB" bash "$LIB_DIR/verify-consistency.sh" "$data_dir" \
+  || die "'$TARGET_DB' does not match the files in the snapshot; no file was touched, drop that database"
 
-log "RESTORE DONE"
+log "releasing work that was waiting in the job queue"
+target_psql < "$LIB_DIR/release-queued-work.sql"
+
+# 3. Files. copy, not sync: files newer than the backup still belong to the current database.
+log "restoring storage → $RCLONE_REMOTE:$TARGET_BUCKET"
+rclone_cmd copy --checksum "$data_dir/storage" "$RCLONE_REMOTE:$TARGET_BUCKET"
+VERIFY_PG_DB="$TARGET_DB" VERIFY_BUCKET="$TARGET_BUCKET" \
+  bash "$LIB_DIR/verify-consistency.sh" --live \
+  || die "files are missing from $TARGET_BUCKET — do not switch the app to '$TARGET_DB' yet"
+
+cat >&2 <<TXT
+
+RESTORE DONE. The app still uses its old database. To switch:
+  1. In the instance .env set the database name in DATABASE_URL to: $TARGET_DB
+     (and S3_BUCKET to $TARGET_BUCKET if it differs).
+     If that .env was lost: restic restore $SNAPSHOT --include instance.env --target <dir>
+  2. docker compose up -d --force-recreate   (migrate brings the schema up to date first)
+  3. Tell the organizers that scheduled mail and announcements are drafts again.
+  4. Drop the old database once the restored instance has been checked.
+TXT

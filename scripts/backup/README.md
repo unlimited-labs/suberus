@@ -14,8 +14,11 @@ instance `.env` is included when `INSTANCE_ENV` points at it.
 | Repository | `restic` over SFTP | Encryption at-rest (GDPR — manuscripts are personal data), dedup, retention, `restic check`. |
 | Consistency | snapshot `files.storageKey` at dump time → mirror S3 → verify keys ↔ objects (`LC_ALL=C`) | Catches a dump/mirror that don't agree, before the snapshot is committed. |
 
-`pgboss` (transient job queue) and Electric SQL's shape cache are **not** backed
-up — both are derived/transient state.
+The `pgboss` job queue is **not** backed up. Its jobs would run again after a
+restore and mail people a second time, so `restore.sh` returns scheduled,
+queued and half-sent campaigns and announcements to **draft** instead, and marks
+documents that were still being generated as failed. An organizer has to
+schedule them again.
 
 **Consistency is best-effort, not point-in-time.** DB and bucket are two
 systems captured a few seconds apart, so a file deleted in that window can show
@@ -98,24 +101,62 @@ restic forget --dry-run --group-by host --tag suberus --host "$BACKUP_HOST_TAG" 
 
 ## Restore
 
+A restore always goes into a **new, empty database**. The database the app uses is
+never written to, so a failed or wrong restore costs nothing.
+
 ```bash
-# Latest snapshot, into production (destructive — asks for confirmation):
+# 1. Stop the app, so that nothing changes while you restore.
+docker compose stop app
+
+# 2. Restore the latest snapshot into <PG_DB>_restore_<date>:
 bash scripts/backup/restore.sh
-
-# A specific snapshot:
-bash scripts/backup/restore.sh <short-id>
-
-# Non-destructive restore DRILL into throwaway targets:
-bash scripts/backup/restore.sh latest \
-  --target-bucket suberus-files-restoretest \
-  --target-db suberus_restore --yes
+#    or a specific snapshot, into a database you name:
+bash scripts/backup/restore.sh <short-id> --target-db suberus_restored
 ```
 
-Order: restic restore → restore S3 → `pg_restore --clean --if-exists` →
-post-restore consistency check + row-count sanity.
+`restore.sh` goes through these steps and stops at the first problem:
 
-> Restoring into a **new** database requires it to exist first:
-> `docker exec suberus-postgres createdb -U suberus suberus_restore`.
+1. refuses a target database that already has tables,
+2. fetches the snapshot and restores the database in one transaction,
+3. checks it: the main tables are readable and every file it refers to is in the
+   snapshot,
+4. returns scheduled mail and announcements to draft,
+5. only now copies the files the bucket is missing. It never deletes files, so
+   those newer than the backup stay (nothing in the restored database uses them),
+6. checks the database against the bucket and prints how to switch: put the new
+   database name in `DATABASE_URL` in the instance `.env`, then
+   `docker compose up -d --force-recreate`. The migrate container brings an older
+   schema up to date.
+
+Drop the old database once the restored instance has been checked. To go back, put
+the old name in `DATABASE_URL` again.
+
+**When `PG_USER` is not a Postgres superuser** it may create neither a database nor
+the `vector` extension. Prepare the target as an admin, then pass it with
+`--target-db`:
+
+```sql
+CREATE DATABASE "suberus_restored" OWNER "<PG_USER>";
+\c "suberus_restored"
+CREATE EXTENSION vector;
+```
+
+**On a new server**, first get the `.env` back, then set up Postgres and the bucket,
+then restore. The still empty database from `DATABASE_URL` can be the `--target-db`:
+
+```bash
+restic restore latest --include instance.env --target ./recovered
+```
+
+**Drill** (do one now and then), with a throwaway bucket:
+
+```bash
+bash scripts/backup/restore.sh latest --yes \
+  --target-db suberus_drill --target-bucket suberus-files-restoretest
+```
+
+`scripts/backup/test.sh` runs a full backup and restore on throwaway databases and
+local folders. Run it after changing any script here.
 
 ## Automation (cron)
 

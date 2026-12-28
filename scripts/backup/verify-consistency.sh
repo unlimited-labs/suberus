@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Compare files.storageKey against the stored objects.
 #   verify-consistency.sh <staging_dir>   # backup: DB keys vs staging/storage
+#   VERIFY_PG_DB=N verify-consistency.sh <staging_dir>  # restore: database N vs staging/storage
 #   verify-consistency.sh --live           # post-restore: DB keys vs live bucket
 # Exit non-zero on any dangling ref (DB key without object); orphans only warn.
 
@@ -17,8 +18,8 @@ GARAGE_BUCKET="${VERIFY_BUCKET:-$GARAGE_BUCKET}"
 [[ "$MODE" == "--live" ]] && ensure_rclone_conf
 
 db_keys() {
-  # Backup mode: use the keys captured at dump time. --live: query the DB.
-  if [[ "$MODE" != "--live" && -f "$MODE/db-storage-keys.txt" ]]; then
+  # Backup mode: use the keys captured at dump time. Otherwise query the DB.
+  if [[ "$MODE" != "--live" && -z "${VERIFY_PG_DB:-}" && -f "$MODE/db-storage-keys.txt" ]]; then
     cat "$MODE/db-storage-keys.txt"
   else
     pg_psql -At -c \
@@ -75,7 +76,7 @@ orphan=$(wc -l < "$tmp/orphan.txt" | tr -d ' ')
     echo "--- orphan keys (first 50) ---"
     head -50 "$tmp/orphan.txt"
   fi
-} | tee "${CONSISTENCY_REPORT:-/dev/stderr}"
+} | tee "${CONSISTENCY_REPORT:-/dev/null}"
 
 if (( dangling > 0 )); then
   die "$dangling dangling reference(s) — backup is INCONSISTENT"
