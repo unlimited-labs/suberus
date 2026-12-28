@@ -26,7 +26,43 @@ function parallelConflicts(
 	return n;
 }
 
+/** Four rooms per hour; every author appears in several clusters. */
+function crowdedProgram(count: number, authors: number) {
+	const hour = (h: number) => new Date(Date.UTC(2026, 0, 1, h));
+	return {
+		sessions: Array.from({ length: count }, (_, i) => ({
+			startAt: hour(Math.floor(i / 4)),
+			endAt: hour(Math.floor(i / 4) + 1),
+		})),
+		keys: Array.from(
+			{ length: count },
+			(_, i) =>
+				new Set([1, 2, 3].map((k) => `a${(i * i * k + 7 * k) % authors}`)),
+		),
+	};
+}
+
 describe("assignClustersToSessions", () => {
+	// Expected values come from the original full-recount search.
+	it("settles where a full recount after every swap would", () => {
+		const small = crowdedProgram(12, 13);
+		expect(assignClustersToSessions(small.keys, small.sessions)).toEqual([
+			5, 3, 10, 6, 0, 1, 11, 9, 2, 4, 7, 8,
+		]);
+		const larger = crowdedProgram(20, 13);
+		expect(assignClustersToSessions(larger.keys, larger.sessions)).toEqual([
+			0, 10, 7, 3, 11, 16, 4, 13, 8, 19, 12, 15, 18, 2, 9, 6, 1, 17, 5, 14,
+		]);
+	});
+
+	it("handles 100 sessions without holding up the server", () => {
+		const { keys, sessions } = crowdedProgram(100, 13);
+		const startedAt = performance.now();
+		const assign = assignClustersToSessions(keys, sessions);
+		expect(performance.now() - startedAt).toBeLessThan(5000);
+		expect(new Set(assign).size).toBe(100);
+	});
+
 	it("keeps identity when nothing conflicts", () => {
 		const sessions = [
 			sess("2026-01-01T09:00Z", "2026-01-01T10:00Z"),
