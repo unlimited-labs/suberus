@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { beforeEach, expect, it, vi } from "vitest";
 import { getContext } from "./root-provider";
 
-vi.mock("./offline", () => ({ setupOfflineProgram: vi.fn() }));
+vi.mock("@/features/planner/offline", () => ({ setupOfflineProgram: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 beforeEach(() => vi.clearAllMocks());

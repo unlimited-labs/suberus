@@ -1,7 +1,7 @@
 import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { setupOfflineProgram } from "@/features/planner/offline";
 import { getErrorMessage } from "@/shared/lib/error-message";
-import { setupOfflineProgram } from "./offline";
 
 export function getContext() {
 	const queryClient = new QueryClient({

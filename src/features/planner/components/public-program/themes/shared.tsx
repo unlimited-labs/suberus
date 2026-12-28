@@ -15,7 +15,7 @@ import {
 } from "@tabler/icons-react";
 import { Link, useLocation } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
-import { clearOfflineProgramCache } from "@/integrations/tanstack-query/offline";
+import { clearOfflineProgramCache } from "@/features/planner/offline";
 import { useTheme } from "@/shared/components/theme-provider";
 import { useSession } from "@/shared/hooks/use-session";
 import { authClient } from "@/shared/lib/auth-client";

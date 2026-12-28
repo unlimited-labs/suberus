@@ -1,6 +1,6 @@
 import { IconMenu2 } from "@tabler/icons-react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { NavLink } from "@/shared/components/layout/nav-link";
 import {
 	getNavigationForRole,
@@ -19,20 +19,19 @@ import {
 	SheetTrigger,
 } from "@/shared/ui/sheet";
 import { BrandLogo } from "./brand-logo";
-import { UserMenu } from "./user-menu";
 
-interface SidebarProps {
+export interface SidebarProps {
 	conferenceName: string;
 	logoUrl: string;
 	logoDarkInvert: boolean;
-	/** Planner schedule status + exhibitor-signup flag are supplied by the route
-	 * (which may import those slices), keeping this shared layout decoupled from
-	 * the planner/exhibitors features. */
+	/** From here on the route supplies what features know, so that this shared
+	 * layout does not import them. */
 	scheduleStatus?: string;
 	exhibitorsEnabled: boolean;
 	feeEnabled: boolean;
 	financesEnabled: boolean;
 	hasDocuments: boolean;
+	userMenu: ReactNode;
 }
 
 function SidebarContent({
@@ -44,6 +43,7 @@ function SidebarContent({
 	feeEnabled,
 	financesEnabled,
 	hasDocuments,
+	userMenu,
 	onNavigate,
 }: SidebarProps & { onNavigate?: () => void }) {
 	const location = useLocation();
@@ -106,9 +106,7 @@ function SidebarContent({
 				))}
 			</nav>
 
-			<div className="p-3">
-				<UserMenu />
-			</div>
+			<div className="p-3">{userMenu}</div>
 		</div>
 	);
 }

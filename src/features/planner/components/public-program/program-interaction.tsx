@@ -9,8 +9,8 @@ import {
 	favoriteSlotsQueryOptions,
 	presentationDetailQueryOptions,
 } from "@/features/planner/api/favorites";
+import { favoriteMutationKey } from "@/features/planner/offline";
 import type { ProgramBadge } from "@/features/settings/types";
-import { favoriteMutationKey } from "@/integrations/tanstack-query/offline";
 import { useSession } from "@/shared/hooks/use-session";
 import { PresentationPreviewDialog } from "./presentation-preview-dialog";
 import {
