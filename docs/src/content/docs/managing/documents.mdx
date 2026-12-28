@@ -111,7 +111,8 @@ a live **progress** view shows ready / pending / failed counts as the batch runs
 
 <Aside type="note">
 Each document renders independently in the background, so a single failure doesn't stop
-the rest of the batch. Failed rows show the reason; you can regenerate them later.
+the rest of the batch. Failed rows show the reason; you can regenerate them later. When the
+document service is busy, documents stay **pending** and are tried again on their own.
 </Aside>
 
 ## Uploading a ready-made PDF
