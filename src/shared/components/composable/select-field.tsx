@@ -1,5 +1,6 @@
 import { FormField } from "@/shared/components/composable/form-field";
 import { fieldAria, useFieldError } from "@/shared/hooks/use-field-error";
+import { cn } from "@/shared/lib/utils";
 import {
 	Select,
 	SelectContent,
@@ -19,6 +20,8 @@ interface FormSelectFieldProps {
 	placeholder?: string;
 	disabled?: boolean;
 	description?: string;
+	className?: string;
+	id?: string;
 }
 
 export function FormSelectField({
@@ -27,15 +30,18 @@ export function FormSelectField({
 	placeholder = "—",
 	disabled,
 	description,
+	className,
+	id,
 }: FormSelectFieldProps) {
 	const { field, errors, hasError } = useFieldError();
+	const selectId = id ?? field.name;
 
 	return (
 		<FormField
 			description={description}
 			errors={errors}
 			hasError={hasError}
-			htmlFor={field.name}
+			htmlFor={selectId}
 			label={label}
 		>
 			<Select
@@ -45,10 +51,10 @@ export function FormSelectField({
 				value={field.state.value || ""}
 			>
 				<SelectTrigger
-					className="h-9"
-					id={field.name}
+					className={cn("h-9", className)}
+					id={selectId}
 					onBlur={field.handleBlur}
-					{...fieldAria(field.name, hasError, !!description)}
+					{...fieldAria(selectId, hasError, !!description)}
 				>
 					<SelectValue placeholder={placeholder} />
 				</SelectTrigger>

@@ -1,33 +1,25 @@
-import { Label } from "@/shared/ui/label";
-import { Switch } from "@/shared/ui/switch";
+import type { SubmissionTypeKey } from "@/features/settings/types";
 import { ScoringCriteriaSection } from "./scoring-criteria-section";
 import type { SubmissionTypeFormApi } from "./use-submission-type-config";
 
 interface TypeScoringSectionProps {
+	typeKey: SubmissionTypeKey;
 	form: SubmissionTypeFormApi;
 }
 
-export function TypeScoringSection({ form }: TypeScoringSectionProps) {
+export function TypeScoringSection({ typeKey, form }: TypeScoringSectionProps) {
 	return (
 		<div className="space-y-4">
-			<div className="flex items-center justify-between">
-				<div className="space-y-0.5">
-					<Label>Enable scoring</Label>
-					<p className="text-muted-foreground/70 text-xs italic">
-						Reviewers score based on criteria
-					</p>
-				</div>
-				<form.Field name="enableScoring">
-					{(field) => (
-						<Switch
-							checked={field.state.value}
-							onCheckedChange={(checked) =>
-								field.handleChange(checked === true)
-							}
-						/>
-					)}
-				</form.Field>
-			</div>
+			<form.AppField name="enableScoring">
+				{(field) => (
+					<field.SwitchField
+						description="Reviewers score based on criteria"
+						id={`${typeKey}-${field.name}`}
+						label="Enable scoring"
+						switchPosition="end"
+					/>
+				)}
+			</form.AppField>
 			<form.Subscribe selector={(s) => s.values.enableScoring}>
 				{(enabled) => (enabled ? <ScoringCriteriaSection form={form} /> : null)}
 			</form.Subscribe>

@@ -2,66 +2,42 @@ import {
 	SUPPORTED_FILE_EXTENSIONS,
 	type SupportedFileExtension,
 } from "@/features/settings/file-types";
-import type { ContentFormat } from "@/features/settings/types";
+import type { SubmissionTypeKey } from "@/features/settings/types";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
 import { FieldError } from "@/shared/ui/field";
-import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/shared/ui/select";
 import type { SubmissionTypeFormApi } from "./use-submission-type-config";
 
 const CONTENT_FORMATS = [
-	"TEXT",
-	"FILE",
-] as const satisfies readonly ContentFormat[];
+	{ value: "TEXT", label: "Text (Abstract)" },
+	{ value: "FILE", label: "File Upload" },
+];
 
 interface TypeFormatSectionProps {
+	typeKey: SubmissionTypeKey;
 	form: SubmissionTypeFormApi;
 	submissionAttempts: number;
 }
 
 export function TypeFormatSection({
+	typeKey,
 	form,
 	submissionAttempts,
 }: TypeFormatSectionProps) {
 	return (
 		<div className="space-y-3">
-			<div className="space-y-0.5">
-				<Label>Content Format</Label>
-				<p className="text-muted-foreground/70 text-xs italic">
-					How authors provide their submission content
-				</p>
-			</div>
-			<form.Field name="contentFormat">
+			<form.AppField name="contentFormat">
 				{(field) => (
-					<Select
-						items={[
-							{ value: "TEXT", label: "Text (Abstract)" },
-							{ value: "FILE", label: "File Upload" },
-						]}
-						onValueChange={(value) => {
-							const found = CONTENT_FORMATS.find((f) => f === value);
-							if (found) field.handleChange(found);
-						}}
-						value={field.state.value}
-					>
-						<SelectTrigger className="max-w-64">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="TEXT">Text (Abstract)</SelectItem>
-							<SelectItem value="FILE">File Upload</SelectItem>
-						</SelectContent>
-					</Select>
+					<field.SelectField
+						className="max-w-64"
+						description="How authors provide their submission content"
+						id={`${typeKey}-${field.name}`}
+						label="Content Format"
+						options={CONTENT_FORMATS}
+					/>
 				)}
-			</form.Field>
+			</form.AppField>
 
 			<form.Subscribe selector={(s) => s.values.contentFormat}>
 				{(contentFormat) =>
@@ -81,10 +57,13 @@ export function TypeFormatSection({
 										>
 											{SUPPORTED_FILE_EXTENSIONS.map((ext) => (
 												<div className="flex items-center gap-2" key={ext}>
-													<RadioGroupItem id={`ext-${ext}`} value={ext} />
+													<RadioGroupItem
+														id={`${typeKey}-ext-${ext}`}
+														value={ext}
+													/>
 													<Label
 														className="cursor-pointer text-sm uppercase"
-														htmlFor={`ext-${ext}`}
+														htmlFor={`${typeKey}-ext-${ext}`}
 													>
 														{ext}
 													</Label>
@@ -110,39 +89,18 @@ export function TypeFormatSection({
 								)}
 							</form.Field>
 
-							<div className="space-y-2 pt-2">
-								<form.Field name="maxFileSizeMb">
-									{(field) => {
-										const hasError = isFieldErrorVisible(
-											field.state.meta,
-											submissionAttempts,
-										);
-										return (
-											<>
-												<Label className="text-sm" htmlFor="max-file-size-FILE">
-													Max file size (MB)
-												</Label>
-												<Input
-													aria-invalid={hasError}
-													className="max-w-32"
-													id="max-file-size-FILE"
-													max={100}
-													min={1}
-													onBlur={field.handleBlur}
-													onChange={(e) => field.handleChange(e.target.value)}
-													type="number"
-													value={field.state.value}
-												/>
-												<FieldError
-													errors={
-														hasError ? field.state.meta.errors : undefined
-													}
-												/>
-											</>
-										);
-									}}
-								</form.Field>
-							</div>
+							<form.AppField name="maxFileSizeMb">
+								{(field) => (
+									<field.InputField
+										className="max-w-32"
+										id={`${typeKey}-${field.name}`}
+										label="Max file size (MB)"
+										max={100}
+										min={1}
+										type="number"
+									/>
+								)}
+							</form.AppField>
 						</div>
 					) : null
 				}

@@ -19,10 +19,7 @@ import {
 	uploadSigningCertFn,
 } from "@/features/settings/api/document-signing";
 import { SettingsSection } from "@/features/settings/components/settings-section";
-import type {
-	DocumentSigningSettings,
-	SafeSigningConfig,
-} from "@/features/settings/types";
+import type { SafeSigningConfig } from "@/features/settings/types";
 import {
 	type SigningCertFormValues,
 	signingAppearanceSchema,
@@ -48,22 +45,12 @@ import {
 import { FieldError } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/shared/ui/select";
 import { Switch } from "@/shared/ui/switch";
 
 const DEFAULT_TSA_URL = "https://freetsa.org/tsr";
-const CORNERS: DocumentSigningSettings["sealCorner"][] = [
-	"bottom-right",
-	"bottom-left",
-	"top-right",
-	"top-left",
-];
+const CORNERS = ["bottom-right", "bottom-left", "top-right", "top-left"].map(
+	(corner) => ({ value: corner, label: corner.replace("-", " ") }),
+);
 
 interface Props {
 	conferenceName: string;
@@ -207,7 +194,6 @@ function CertificateSection({
 	const fileRef = useRef<HTMLInputElement>(null);
 	const [confirm, setConfirm] = useState<null | "generate" | "upload">(null);
 
-	const certAttempts = useSelector(certForm.store, (s) => s.submissionAttempts);
 	const uploadAttempts = useSelector(
 		uploadForm.store,
 		(s) => s.submissionAttempts,
@@ -347,80 +333,28 @@ function CertificateSection({
 								? "Regenerate self-signed certificate"
 								: "Generate certificate"}
 						</h3>
-						<certForm.Field name="commonName">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									certAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="commonName">Common name</Label>
-										<Input
-											aria-invalid={hasError}
-											data-testid="signing-common-name"
-											id="commonName"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</certForm.Field>
-						<certForm.Field name="org">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									certAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="org">Organization</Label>
-										<Input
-											aria-invalid={hasError}
-											id="org"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</certForm.Field>
-						<certForm.Field name="validYears">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									certAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="validYears">Validity (years)</Label>
-										<Input
-											aria-invalid={hasError}
-											className="max-w-[140px]"
-											id="validYears"
-											max={10}
-											min={1}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											type="number"
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</certForm.Field>
+						<certForm.AppField name="commonName">
+							{(field) => (
+								<field.InputField
+									label="Common name"
+									testId="signing-common-name"
+								/>
+							)}
+						</certForm.AppField>
+						<certForm.AppField name="org">
+							{(field) => <field.InputField label="Organization" />}
+						</certForm.AppField>
+						<certForm.AppField name="validYears">
+							{(field) => (
+								<field.InputField
+									className="max-w-[140px]"
+									label="Validity (years)"
+									max={10}
+									min={1}
+									type="number"
+								/>
+							)}
+						</certForm.AppField>
 						<Button
 							data-testid="generate-cert-button"
 							disabled={working}
@@ -467,30 +401,9 @@ function CertificateSection({
 								);
 							}}
 						</uploadForm.Field>
-						<uploadForm.Field name="password">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									uploadAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="p12pw">Password</Label>
-										<Input
-											aria-invalid={hasError}
-											id="p12pw"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											type="password"
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</uploadForm.Field>
+						<uploadForm.AppField name="password">
+							{(field) => <field.InputField label="Password" type="password" />}
+						</uploadForm.AppField>
 						<Button
 							data-testid="upload-cert-button"
 							disabled={working}
@@ -590,10 +503,6 @@ function AppearanceSection({
 			}
 		},
 	});
-	const submissionAttempts = useSelector(
-		form.store,
-		(s) => s.submissionAttempts,
-	);
 
 	return (
 		<SettingsSection
@@ -602,87 +511,33 @@ function AppearanceSection({
 			title="Seal appearance"
 		>
 			<Form className="space-y-4" onSubmit={() => void form.handleSubmit()}>
-				<form.Field name="sealReason">
-					{(field) => {
-						const hasError = isFieldErrorVisible(
-							field.state.meta,
-							submissionAttempts,
-						);
-						return (
-							<div className="space-y-2">
-								<Label htmlFor="reason">Reason / issuer text</Label>
-								<Input
-									aria-invalid={hasError}
-									id="reason"
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									placeholder="e.g. Issued by the conference"
-									value={field.state.value}
-								/>
-								<FieldError
-									errors={hasError ? field.state.meta.errors : undefined}
-								/>
-							</div>
-						);
-					}}
-				</form.Field>
-				<form.Field name="sealCorner">
+				<form.AppField name="sealReason">
 					{(field) => (
-						<div className="space-y-2">
-							<Label htmlFor="corner">Stamp position</Label>
-							<Select
-								items={CORNERS.map((c) => ({
-									value: c,
-									label: c.replace("-", " "),
-								}))}
-								onValueChange={(v) =>
-									// SAFETY: the select renders only the four corner values.
-									field.handleChange(v as DocumentSigningSettings["sealCorner"])
-								}
-								value={field.state.value}
-							>
-								<SelectTrigger className="max-w-[220px]" id="corner">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{CORNERS.map((c) => (
-										<SelectItem key={c} value={c}>
-											{c.replace("-", " ")}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+						<field.InputField
+							label="Reason / issuer text"
+							placeholder="e.g. Issued by the conference"
+						/>
 					)}
-				</form.Field>
-				<div className="flex items-center gap-3 text-sm">
-					<form.Field name="sealQrEnabled">
-						{(field) => (
-							<Switch
-								checked={field.state.value}
-								id="seal-qr"
-								onCheckedChange={(v) => field.handleChange(v === true)}
-							/>
-						)}
-					</form.Field>
-					<Label className="font-normal" htmlFor="seal-qr">
-						Embed a QR code linking to the verification page
-					</Label>
-				</div>
-				<div className="flex items-center gap-3 text-sm">
-					<form.Field name="certifying">
-						{(field) => (
-							<Switch
-								checked={field.state.value}
-								id="seal-certify"
-								onCheckedChange={(v) => field.handleChange(v === true)}
-							/>
-						)}
-					</form.Field>
-					<Label className="font-normal" htmlFor="seal-certify">
-						Certifying signature (locks the PDF against further edits)
-					</Label>
-				</div>
+				</form.AppField>
+				<form.AppField name="sealCorner">
+					{(field) => (
+						<field.SelectField
+							className="max-w-[220px]"
+							label="Stamp position"
+							options={CORNERS}
+						/>
+					)}
+				</form.AppField>
+				<form.AppField name="sealQrEnabled">
+					{(field) => (
+						<field.SwitchField label="Embed a QR code linking to the verification page" />
+					)}
+				</form.AppField>
+				<form.AppField name="certifying">
+					{(field) => (
+						<field.SwitchField label="Certifying signature (locks the PDF against further edits)" />
+					)}
+				</form.AppField>
 				<div className="flex justify-end">
 					<form.Subscribe selector={(st) => st.isSubmitting}>
 						{(isSubmitting) => (
@@ -726,10 +581,6 @@ function TimestampSection({
 			}
 		},
 	});
-	const submissionAttempts = useSelector(
-		form.store,
-		(s) => s.submissionAttempts,
-	);
 
 	return (
 		<SettingsSection
@@ -738,51 +589,25 @@ function TimestampSection({
 			title="Trusted timestamp (RFC 3161)"
 		>
 			<Form className="space-y-4" onSubmit={() => void form.handleSubmit()}>
-				<div className="flex items-center gap-3 text-sm">
-					<form.Field name="enabled">
-						{(field) => (
-							<Switch
-								checked={field.state.value}
-								data-testid="timestamp-switch"
-								id="ts-enabled"
-								onCheckedChange={(v) => field.handleChange(v === true)}
-							/>
-						)}
-					</form.Field>
-					<Label className="font-normal" htmlFor="ts-enabled">
-						Add a timestamp from a public time-stamping authority
-					</Label>
-				</div>
+				<form.AppField name="enabled">
+					{(field) => (
+						<field.SwitchField
+							label="Add a timestamp from a public time-stamping authority"
+							testId="timestamp-switch"
+						/>
+					)}
+				</form.AppField>
 				<form.Subscribe selector={(st) => st.values.enabled}>
 					{(enabled) => (
-						<form.Field name="url">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									submissionAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="tsa">TSA URL</Label>
-										<Input
-											aria-invalid={hasError}
-											disabled={!enabled}
-											id="tsa"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-										<p className="text-muted-foreground text-xs">
-											Free options: {DEFAULT_TSA_URL},
-											http://timestamp.digicert.com
-										</p>
-									</div>
-								);
-							}}
-						</form.Field>
+						<form.AppField name="url">
+							{(field) => (
+								<field.InputField
+									description={`Free options: ${DEFAULT_TSA_URL}, http://timestamp.digicert.com`}
+									disabled={!enabled}
+									label="TSA URL"
+								/>
+							)}
+						</form.AppField>
 					)}
 				</form.Subscribe>
 				<div className="flex justify-end">

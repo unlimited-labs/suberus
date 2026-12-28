@@ -1,78 +1,37 @@
 import { IconFileText } from "@tabler/icons-react";
-import { useSelector } from "@tanstack/react-store";
 import { SettingsSection } from "@/features/settings/components/settings-section";
-import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
-import { FieldError } from "@/shared/ui/field";
-import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Switch } from "@/shared/ui/switch";
 import type { SubmissionSettingsFormApi } from "./use-submission-settings";
 
 interface ValidationFieldsProps {
 	form: SubmissionSettingsFormApi;
-	submissionAttempts: number;
 }
 
-type NumericField =
-	| "minTitleLength"
-	| "maxTitleLength"
-	| "minAbstractLength"
-	| "maxAbstractLength"
-	| "minKeywords"
-	| "maxKeywords";
-
 interface NumberFieldProps extends ValidationFieldsProps {
-	name: NumericField;
+	name:
+		| "minTitleLength"
+		| "maxTitleLength"
+		| "minAbstractLength"
+		| "maxAbstractLength"
+		| "minKeywords"
+		| "maxKeywords";
 	label: string;
 	labelClassName?: string;
 	min: number;
 	max: number;
 }
 
-function NumberField({
-	form,
-	submissionAttempts,
-	name,
-	label,
-	labelClassName,
-	min,
-	max,
-}: NumberFieldProps) {
+function NumberField({ form, name, ...input }: NumberFieldProps) {
 	return (
-		<form.Field name={name}>
-			{(field) => {
-				const hasError = isFieldErrorVisible(
-					field.state.meta,
-					submissionAttempts,
-				);
-				return (
-					<div className="space-y-2">
-						<Label className={labelClassName} htmlFor={name}>
-							{label}
-						</Label>
-						<Input
-							aria-invalid={hasError}
-							id={name}
-							max={max}
-							min={min}
-							onBlur={field.handleBlur}
-							onChange={(e) => field.handleChange(e.target.value)}
-							type="number"
-							value={field.state.value}
-						/>
-						<FieldError
-							errors={hasError ? field.state.meta.errors : undefined}
-						/>
-					</div>
-				);
-			}}
-		</form.Field>
+		<form.AppField name={name}>
+			{(field) => <field.InputField {...input} type="number" />}
+		</form.AppField>
 	);
 }
 
 const subLabel = "text-muted-foreground text-xs";
 
-function TitleFields({ form, submissionAttempts }: ValidationFieldsProps) {
+function TitleFields({ form }: ValidationFieldsProps) {
 	return (
 		<div className="space-y-3">
 			<Label className="text-sm font-medium">Title</Label>
@@ -84,7 +43,6 @@ function TitleFields({ form, submissionAttempts }: ValidationFieldsProps) {
 					max={500}
 					min={1}
 					name="minTitleLength"
-					submissionAttempts={submissionAttempts}
 				/>
 				<NumberField
 					form={form}
@@ -93,7 +51,6 @@ function TitleFields({ form, submissionAttempts }: ValidationFieldsProps) {
 					max={1000}
 					min={10}
 					name="maxTitleLength"
-					submissionAttempts={submissionAttempts}
 				/>
 			</div>
 			<form.Subscribe
@@ -113,7 +70,7 @@ function TitleFields({ form, submissionAttempts }: ValidationFieldsProps) {
 	);
 }
 
-function AbstractFields({ form, submissionAttempts }: ValidationFieldsProps) {
+function AbstractFields({ form }: ValidationFieldsProps) {
 	return (
 		<div className="space-y-3">
 			<Label className="text-sm font-medium">Abstract</Label>
@@ -128,7 +85,6 @@ function AbstractFields({ form, submissionAttempts }: ValidationFieldsProps) {
 					max={10000}
 					min={0}
 					name="minAbstractLength"
-					submissionAttempts={submissionAttempts}
 				/>
 				<NumberField
 					form={form}
@@ -137,7 +93,6 @@ function AbstractFields({ form, submissionAttempts }: ValidationFieldsProps) {
 					max={50000}
 					min={100}
 					name="maxAbstractLength"
-					submissionAttempts={submissionAttempts}
 				/>
 			</div>
 			<form.Subscribe
@@ -158,28 +113,18 @@ function AbstractFields({ form, submissionAttempts }: ValidationFieldsProps) {
 	);
 }
 
-function KeywordsFields({ form, submissionAttempts }: ValidationFieldsProps) {
+function KeywordsFields({ form }: ValidationFieldsProps) {
 	return (
 		<div className="space-y-4">
-			<div className="flex items-center justify-between">
-				<div className="space-y-0.5">
-					<Label htmlFor="enableKeywords">Enable keywords</Label>
-					<p className="text-muted-foreground text-sm">
-						Authors can add keywords to submissions
-					</p>
-				</div>
-				<form.Field name="enableKeywords">
-					{(field) => (
-						<Switch
-							checked={field.state.value}
-							id="enableKeywords"
-							onCheckedChange={(checked) =>
-								field.handleChange(checked === true)
-							}
-						/>
-					)}
-				</form.Field>
-			</div>
+			<form.AppField name="enableKeywords">
+				{(field) => (
+					<field.SwitchField
+						description="Authors can add keywords to submissions"
+						label="Enable keywords"
+						switchPosition="end"
+					/>
+				)}
+			</form.AppField>
 			<form.Subscribe selector={(s) => s.values.enableKeywords}>
 				{(enabled) =>
 					enabled ? (
@@ -190,7 +135,6 @@ function KeywordsFields({ form, submissionAttempts }: ValidationFieldsProps) {
 								max={20}
 								min={0}
 								name="minKeywords"
-								submissionAttempts={submissionAttempts}
 							/>
 							<NumberField
 								form={form}
@@ -198,7 +142,6 @@ function KeywordsFields({ form, submissionAttempts }: ValidationFieldsProps) {
 								max={20}
 								min={1}
 								name="maxKeywords"
-								submissionAttempts={submissionAttempts}
 							/>
 						</div>
 					) : null
@@ -222,18 +165,7 @@ function KeywordsFields({ form, submissionAttempts }: ValidationFieldsProps) {
 	);
 }
 
-interface ContentValidationSectionProps {
-	form: SubmissionSettingsFormApi;
-}
-
-export function ContentValidationSection({
-	form,
-}: ContentValidationSectionProps) {
-	const submissionAttempts = useSelector(
-		form.store,
-		(s) => s.submissionAttempts,
-	);
-
+export function ContentValidationSection({ form }: ValidationFieldsProps) {
 	return (
 		<SettingsSection
 			description="Title, abstract and keyword restrictions"
@@ -241,11 +173,11 @@ export function ContentValidationSection({
 			title="Content Validation"
 		>
 			<div className="space-y-6">
-				<TitleFields form={form} submissionAttempts={submissionAttempts} />
+				<TitleFields form={form} />
 				<hr className="border-border/50" />
-				<AbstractFields form={form} submissionAttempts={submissionAttempts} />
+				<AbstractFields form={form} />
 				<hr className="border-border/50" />
-				<KeywordsFields form={form} submissionAttempts={submissionAttempts} />
+				<KeywordsFields form={form} />
 			</div>
 		</SettingsSection>
 	);

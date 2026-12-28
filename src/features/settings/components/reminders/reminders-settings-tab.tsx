@@ -14,8 +14,6 @@ import {
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { getErrorMessage } from "@/shared/lib/error-message";
-import { Label } from "@/shared/ui/label";
-import { Switch } from "@/shared/ui/switch";
 
 interface RemindersSettingsTabProps {
 	initialData: ReminderSettings;
@@ -86,26 +84,15 @@ export function RemindersSettingsTab({
 			>
 				<div className="space-y-6">
 					<div className="space-y-4">
-						<form.Field name="reviewer-enabled">
+						<form.AppField name="reviewer-enabled">
 							{(field) => (
-								<div className="flex items-center justify-between">
-									<Label className="font-medium" htmlFor={field.name}>
-										Reviewer reminders
-									</Label>
-									<Switch
-										checked={field.state.value}
-										id={field.name}
-										onCheckedChange={(checked) =>
-											field.handleChange(checked === true)
-										}
-									/>
-								</div>
+								<field.SwitchField
+									description="Sent to reviewers who still have a review pending, counting down to their review deadline."
+									label="Reviewer reminders"
+									switchPosition="end"
+								/>
 							)}
-						</form.Field>
-						<p className="text-muted-foreground text-xs">
-							Sent to reviewers who still have a review pending, counting down
-							to their review deadline.
-						</p>
+						</form.AppField>
 						<form.Subscribe selector={(s) => s.values["reviewer-enabled"]}>
 							{(enabled) => (
 								<form.AppField name="reviewer-days">
@@ -125,26 +112,15 @@ export function RemindersSettingsTab({
 					<hr className="border-border/50" />
 
 					<div className="space-y-4">
-						<form.Field name="revision-enabled">
+						<form.AppField name="revision-enabled">
 							{(field) => (
-								<div className="flex items-center justify-between">
-									<Label className="font-medium" htmlFor={field.name}>
-										Revision reminders
-									</Label>
-									<Switch
-										checked={field.state.value}
-										id={field.name}
-										onCheckedChange={(checked) =>
-											field.handleChange(checked === true)
-										}
-									/>
-								</div>
+								<field.SwitchField
+									description="Sent to authors asked to revise & resubmit, repeated every few days until they upload a revision or the limit is reached."
+									label="Revision reminders"
+									switchPosition="end"
+								/>
 							)}
-						</form.Field>
-						<p className="text-muted-foreground text-xs">
-							Sent to authors asked to revise &amp; resubmit, repeated every few
-							days until they upload a revision or the limit is reached.
-						</p>
+						</form.AppField>
 						<form.Subscribe selector={(s) => s.values["revision-enabled"]}>
 							{(enabled) => (
 								<div className="grid gap-4 sm:grid-cols-2">
@@ -174,26 +150,15 @@ export function RemindersSettingsTab({
 					<hr className="border-border/50" />
 
 					<div className="space-y-4">
-						<form.Field name="deadline-enabled">
+						<form.AppField name="deadline-enabled">
 							{(field) => (
-								<div className="flex items-center justify-between">
-									<Label className="font-medium" htmlFor={field.name}>
-										Deadline reminders
-									</Label>
-									<Switch
-										checked={field.state.value}
-										id={field.name}
-										onCheckedChange={(checked) =>
-											field.handleChange(checked === true)
-										}
-									/>
-								</div>
+								<field.SwitchField
+									description="Sent to authors with an unsubmitted draft or an outstanding revision, counting down to the submission deadline."
+									label="Deadline reminders"
+									switchPosition="end"
+								/>
 							)}
-						</form.Field>
-						<p className="text-muted-foreground text-xs">
-							Sent to authors with an unsubmitted draft or an outstanding
-							revision, counting down to the submission deadline.
-						</p>
+						</form.AppField>
 						<form.Subscribe selector={(s) => s.values["deadline-enabled"]}>
 							{(enabled) => (
 								<form.AppField name="deadline-days">

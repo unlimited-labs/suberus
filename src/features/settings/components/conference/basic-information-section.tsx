@@ -4,18 +4,9 @@ import type { ConferenceSettings } from "@/features/settings/api/settings";
 import { SettingsSaveButton } from "@/features/settings/components/settings-save-button";
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import { Form } from "@/shared/components/composable/form";
-import { Label } from "@/shared/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/shared/ui/select";
-import {
-	type ConferenceBasicFormApi,
-	useConferenceBasicForm,
-} from "./use-conference-settings";
+import { useConferenceBasicForm } from "./use-conference-settings";
+
+const CURRENCIES = ["EUR", "USD", "PLN"].map((c) => ({ value: c, label: c }));
 
 interface BasicInformationSectionProps {
 	initialData: ConferenceSettings;
@@ -85,31 +76,11 @@ export function BasicInformationSection({
 							)}
 						</form.AppField>
 					</div>
-					<div className="space-y-2">
-						<Label htmlFor="currency">Currency</Label>
-						<form.Field name="currency">
-							{(field) => (
-								<Select
-									onValueChange={(value) => {
-										// SAFETY: the select renders only the three currency codes.
-										field.handleChange(
-											value as ConferenceBasicFormApi["state"]["values"]["currency"],
-										);
-									}}
-									value={field.state.value}
-								>
-									<SelectTrigger id="currency">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="EUR">EUR</SelectItem>
-										<SelectItem value="USD">USD</SelectItem>
-										<SelectItem value="PLN">PLN</SelectItem>
-									</SelectContent>
-								</Select>
-							)}
-						</form.Field>
-					</div>
+					<form.AppField name="currency">
+						{(field) => (
+							<field.SelectField label="Currency" options={CURRENCIES} />
+						)}
+					</form.AppField>
 				</div>
 				<SettingsSaveButton
 					isSaving={isSubmitting}

@@ -4,42 +4,10 @@ import type { ConferenceSettings } from "@/features/settings/api/settings";
 import { SettingsSaveButton } from "@/features/settings/components/settings-save-button";
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import { Form } from "@/shared/components/composable/form";
-import { Label } from "@/shared/ui/label";
-import { Switch } from "@/shared/ui/switch";
-import {
-	type ConferenceDatesFormApi,
-	useConferenceDatesForm,
-} from "./use-conference-settings";
+import { useConferenceDatesForm } from "./use-conference-settings";
 
 interface ImportantDatesSectionProps {
 	initialData: ConferenceSettings;
-}
-
-interface LockSwitchProps {
-	form: ConferenceDatesFormApi;
-	name: "submissionsLocked" | "registrationLocked";
-	label: string;
-	hint: string;
-}
-
-function LockSwitch({ form, name, label, hint }: LockSwitchProps) {
-	return (
-		<div className="border-border/50 flex items-center justify-between rounded-lg border p-3 sm:col-span-2">
-			<div>
-				<Label htmlFor={name}>{label}</Label>
-				<p className="text-muted-foreground text-xs">{hint}</p>
-			</div>
-			<form.Field name={name}>
-				{(field) => (
-					<Switch
-						checked={field.state.value}
-						id={name}
-						onCheckedChange={(checked) => field.handleChange(checked === true)}
-					/>
-				)}
-			</form.Field>
-		</div>
-	);
 }
 
 export function ImportantDatesSection({
@@ -93,18 +61,26 @@ export function ImportantDatesSection({
 							/>
 						)}
 					</form.AppField>
-					<LockSwitch
-						form={form}
-						hint="Immediately block all new submissions, regardless of the deadline"
-						label="Close submissions"
-						name="submissionsLocked"
-					/>
-					<LockSwitch
-						form={form}
-						hint="Immediately block public registration, regardless of the deadline. Invited users can still register."
-						label="Close registration"
-						name="registrationLocked"
-					/>
+					<form.AppField name="submissionsLocked">
+						{(field) => (
+							<field.SwitchField
+								className="border-border/50 rounded-lg border p-3 sm:col-span-2"
+								description="Immediately block all new submissions, regardless of the deadline"
+								label="Close submissions"
+								switchPosition="end"
+							/>
+						)}
+					</form.AppField>
+					<form.AppField name="registrationLocked">
+						{(field) => (
+							<field.SwitchField
+								className="border-border/50 rounded-lg border p-3 sm:col-span-2"
+								description="Immediately block public registration, regardless of the deadline. Invited users can still register."
+								label="Close registration"
+								switchPosition="end"
+							/>
+						)}
+					</form.AppField>
 				</div>
 				<SettingsSaveButton
 					isSaving={isSubmitting}

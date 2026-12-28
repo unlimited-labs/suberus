@@ -205,8 +205,4 @@ export type BrandingColorsFormApi = ReturnType<typeof useBrandingColorsForm>;
 export type AuthBackgroundFormApi = ReturnType<
 	typeof useAuthBackgroundSection
 >["form"];
-export type LogoGraphicsFormApi = ReturnType<
-	typeof useLogoGraphicsSection
->["form"];
-
 export type ImageUpload = ReturnType<typeof useImageUpload>;

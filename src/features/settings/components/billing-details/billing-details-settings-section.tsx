@@ -237,17 +237,11 @@ function RegistryCheckFields({ form }: { form: BillingDetailsSettingsForm }) {
 		<div className="space-y-4">
 			<form.AppField name="registryCheck">
 				{(field) => (
-					<div className="space-y-1">
-						<field.SwitchField
-							label="Validate VAT IDs with VIES and national registries"
-							testId="billing-registry-check"
-						/>
-						<p className="text-muted-foreground text-xs">
-							EU numbers are checked in VIES; Polish, Swiss and Norwegian ones
-							in their national registers. Off: only the number's format and
-							check digit are verified.
-						</p>
-					</div>
+					<field.SwitchField
+						description="EU numbers are checked in VIES; Polish, Swiss and Norwegian ones in their national registers. Off: only the number's format and check digit are verified."
+						label="Validate VAT IDs with VIES and national registries"
+						testId="billing-registry-check"
+					/>
 				)}
 			</form.AppField>
 			{registryCheck && (
@@ -304,16 +298,11 @@ export function BillingDetailsSettingsSection({
 					>
 						<form.AppField name="invoiceRequired">
 							{(field) => (
-								<div className="space-y-1">
-									<field.SwitchField
-										label="Invoice required"
-										testId="billing-invoice-required"
-									/>
-									<p className="text-muted-foreground text-xs">
-										Participants can't opt out of an invoice; Billing details
-										become mandatory.
-									</p>
-								</div>
+								<field.SwitchField
+									description="Participants can't opt out of an invoice; Billing details become mandatory."
+									label="Invoice required"
+									testId="billing-invoice-required"
+								/>
 							)}
 						</form.AppField>
 						<IncompleteCountWarning draft={config} saved={initialData} />

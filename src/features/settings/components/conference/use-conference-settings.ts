@@ -84,9 +84,3 @@ export function useConferenceFormatForm(initial: ConferenceSettings) {
 		conferenceFormatSchema,
 	);
 }
-
-export type ConferenceBasicFormApi = ReturnType<typeof useConferenceBasicForm>;
-export type ConferenceDatesFormApi = ReturnType<typeof useConferenceDatesForm>;
-export type ConferenceFormatFormApi = ReturnType<
-	typeof useConferenceFormatForm
->;

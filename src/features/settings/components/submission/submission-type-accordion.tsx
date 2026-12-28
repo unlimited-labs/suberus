@@ -56,23 +56,17 @@ export function SubmissionTypeAccordion({
 			</AccordionTrigger>
 			<AccordionContent className="pb-4">
 				<div className="space-y-6">
-					<TypeGeneralSection
+					<TypeGeneralSection form={form} typeKey={typeKey} />
+
+					<TypeFormatSection
 						form={form}
 						submissionAttempts={submissionAttempts}
 						typeKey={typeKey}
 					/>
 
-					<TypeFormatSection
-						form={form}
-						submissionAttempts={submissionAttempts}
-					/>
+					<TypeReviewSection form={form} typeKey={typeKey} />
 
-					<TypeReviewSection
-						form={form}
-						submissionAttempts={submissionAttempts}
-					/>
-
-					<TypeScoringSection form={form} />
+					<TypeScoringSection form={form} typeKey={typeKey} />
 
 					<TypeFeatureTogglesSection form={form} typeKey={typeKey} />
 
