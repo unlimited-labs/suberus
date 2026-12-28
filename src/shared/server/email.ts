@@ -148,7 +148,11 @@ async function renderTemplateEmail(
 	const template = await prisma.emailTemplate.findUnique({
 		where: { eventType },
 	});
-	if (!template?.isEnabled) return null;
+	if (!template) {
+		logger.warn(`[email] no template for ${eventType}, nothing sent to ${to}`);
+		return null;
+	}
+	if (!template.isEnabled) return null;
 	return {
 		to,
 		cc: template.ccEmails,

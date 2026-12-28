@@ -93,6 +93,18 @@ test.describe("Admin Settings - Email Templates", () => {
 		});
 	});
 
+	test("refuses to save an unknown placeholder", async ({ page }) => {
+		await openTemplateEditor(page, "Sent when a new submission is created");
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Body").fill("Dear {{autorName}}");
+		await dialog.getByRole("button", { name: "Save" }).click();
+
+		await expect(
+			page.getByText("Unknown placeholders: {{autorName}}"),
+		).toBeVisible();
+		await expect(dialog).toBeVisible();
+	});
+
 	test("can toggle template enabled state", async ({ page }) => {
 		const db = getPrisma();
 		const template = await db.emailTemplate.findUnique({
@@ -242,7 +254,7 @@ test.describe("Admin Settings - Placeholder Tooltips & Test Email", () => {
 		const dialog = page.getByRole("dialog");
 		await expect(dialog).toBeVisible();
 
-		const badge = dialog.getByText("submissionTitle", { exact: true });
+		const badge = dialog.getByText("{{submissionTitle}}", { exact: true });
 		await badge.hover();
 
 		await expect(
@@ -275,7 +287,7 @@ test.describe("Admin Settings - Placeholder Tooltips & Test Email", () => {
 
 		const emailDetails = await getMailpitMessage(email!.ID);
 		expect(emailDetails).not.toBeNull();
-		expect(emailDetails!.Text).toContain(`${ADMIN_USER.firstName} ${ADMIN_USER.lastName}`);
+		expect(emailDetails!.Text).toContain("Ada Lovelace");
 		expect(emailDetails!.Text).toContain("Example Submission Title");
 	});
 

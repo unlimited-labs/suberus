@@ -1,6 +1,7 @@
 import type { JobWithMetadata } from "pg-boss";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleEmail } from "@/features/email-templates/server/workers/email";
+import { logger } from "@/logger.ts";
 import { prisma } from "@/shared/server/db.server";
 import type { EmailJobData } from "@/shared/server/email";
 import { ensureQueueAndSend } from "@/shared/server/queue";
@@ -53,6 +54,16 @@ describe("sendEmail", () => {
 
 		expect(ensureQueueAndSend).not.toHaveBeenCalled();
 		expect(smtp.sendMail).toHaveBeenCalledOnce();
+	});
+
+	it("warns when the event has no template", async () => {
+		const warn = vi.spyOn(logger, "warn");
+		await prisma.emailTemplate.deleteMany();
+
+		expect(await sendEmail("DECISION_OVERRIDDEN", "pat@x.org", {})).toBe(false);
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringContaining("no template for DECISION_OVERRIDDEN"),
+		);
 	});
 
 	it("sends directly when the queue is unreachable", async () => {

@@ -8,6 +8,10 @@ import {
 } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import type { EmailEventType } from "@/generated/prisma/enums";
+import {
+	EMAIL_EVENT_PLACEHOLDERS,
+	type EmailPlaceholder,
+} from "@/shared/lib/email-placeholders";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
@@ -24,7 +28,7 @@ export interface EmailTemplateUI {
 	cc: string;
 	bcc: string;
 	isEnabled: boolean;
-	placeholders: string[];
+	placeholders: EmailPlaceholder[];
 }
 
 const eventTypeLabels = {
@@ -63,7 +67,6 @@ export function toEmailTemplateUI(t: {
 	ccEmails: string[];
 	bccEmails: string[];
 	isEnabled: boolean;
-	availablePlaceholders: string[];
 	description: string | null;
 }): EmailTemplateUI {
 	return {
@@ -75,7 +78,7 @@ export function toEmailTemplateUI(t: {
 		cc: t.ccEmails.join(", "),
 		bcc: t.bccEmails.join(", "),
 		isEnabled: t.isEnabled,
-		placeholders: t.availablePlaceholders,
+		placeholders: EMAIL_EVENT_PLACEHOLDERS[t.eventType],
 	};
 }
 

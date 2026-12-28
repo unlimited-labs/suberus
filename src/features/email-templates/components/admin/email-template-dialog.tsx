@@ -7,8 +7,8 @@ import {
 	sendTestEmailFn,
 	updateEmailTemplateFn,
 } from "@/features/email-templates/api/email-templates";
+import { EMAIL_PLACEHOLDERS } from "@/shared/lib/email-placeholders";
 import { getErrorMessage } from "@/shared/lib/error-message";
-import { lookup } from "@/shared/lib/lookup";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -25,26 +25,6 @@ import { Switch } from "@/shared/ui/switch";
 import { Textarea } from "@/shared/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import type { EmailTemplateUI } from "./email-templates-tab";
-
-const PLACEHOLDER_DESCRIPTIONS = {
-	authorName: "Author's full name",
-	submissionTitle: "Title of the submission",
-	submissionUrl: "Link to view the submission",
-	firstName: "User's first name",
-	verificationUrl: "Email verification link",
-	conferenceName: "Name of the conference",
-	resetUrl: "Password reset link",
-	change: "What changed on the account",
-	reviewerName: "Reviewer's full name",
-	deadline: "Review/revision deadline date",
-	reviewUrl: "Link to review the submission",
-	letterToAuthor: "Editor's decision letter text",
-	versionNumber: "Revision version number",
-	recipientName: "Recipient's name",
-	roleName: "Assigned role name",
-	registrationUrl: "Registration link",
-	expiresAt: "Invitation expiration date",
-} satisfies Record<string, string>;
 
 interface EmailTemplateDialogProps {
 	template: EmailTemplateUI | null;
@@ -111,6 +91,7 @@ export function EmailTemplateDialog({
 		try {
 			await sendTestEmailFn({
 				data: {
+					eventType: data.eventType,
 					subject: data.subject,
 					body: data.body,
 					isHtml: false,
@@ -191,23 +172,24 @@ export function EmailTemplateDialog({
 						<Label>Available placeholders</Label>
 						<div className="flex flex-wrap gap-1.5">
 							{data.placeholders.map((placeholder) => {
-								const description =
-									lookup(PLACEHOLDER_DESCRIPTIONS, placeholder) ?? placeholder;
+								const token = `{{${placeholder}}}`;
 								return (
 									<Tooltip key={placeholder}>
 										<TooltipTrigger asChild>
 											<Badge
 												className="cursor-pointer font-mono text-xs"
 												onClick={() => {
-													navigator.clipboard.writeText(placeholder);
+													navigator.clipboard.writeText(token);
 													toast.success("Copied to clipboard");
 												}}
 												variant="outline"
 											>
-												{placeholder}
+												{token}
 											</Badge>
 										</TooltipTrigger>
-										<TooltipContent>{description}</TooltipContent>
+										<TooltipContent>
+											{EMAIL_PLACEHOLDERS[placeholder].description}
+										</TooltipContent>
 									</Tooltip>
 								);
 							})}
