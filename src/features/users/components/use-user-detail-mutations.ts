@@ -81,7 +81,7 @@ export function useUserDetailMutations(user: AdminUserDetail) {
 		if (!selectedFeeType) return;
 		mutation.mutate({
 			markFeePaid: true,
-			feeType: selectedFeeType.name,
+			feeType: selectedFeeType.id,
 		});
 	};
 

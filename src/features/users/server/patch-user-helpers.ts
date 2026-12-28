@@ -4,6 +4,7 @@ import type { userPatchInput } from "@/features/users/validations";
 export type PatchUserData = z.infer<typeof userPatchInput>;
 
 export interface ConfiguredFeeType {
+	id: string;
 	name: string;
 	amount: number;
 }
@@ -25,6 +26,9 @@ export function selectFeeType(
 			? { type: feeTypes[0] }
 			: { error: `Several fee types are configured, name one: ${names}` };
 	}
+	// The screen sends the id, an assistant the name.
+	const byId = feeTypes.find((type) => type.id === name);
+	if (byId) return { type: byId };
 	const matches = feeTypes.filter((type) => type.name === name);
 	if (matches.length > 1) {
 		return { error: `Several fee types are named "${name}", rename one first` };

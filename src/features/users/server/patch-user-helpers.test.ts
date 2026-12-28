@@ -39,8 +39,8 @@ describe("summarizeUserChanges", () => {
 });
 
 describe("selectFeeType", () => {
-	const full = { name: "Full Conference Fee", amount: 250 };
-	const student = { name: "Student Fee", amount: 100 };
+	const full = { id: "full", name: "Full Conference Fee", amount: 250 };
+	const student = { id: "student", name: "Student Fee", amount: 100 };
 
 	it("takes the only configured type when none is named", () => {
 		expect(selectFeeType([full])).toEqual({ type: full });
@@ -60,15 +60,22 @@ describe("selectFeeType", () => {
 		});
 	});
 
+	it("takes the id the screen sends, even when names repeat", () => {
+		const twin = { ...full, id: "twin", amount: 1 };
+		expect(selectFeeType([full, twin], "twin")).toEqual({ type: twin });
+	});
+
 	it("lists the valid names when the name is unknown", () => {
-		expect(selectFeeType([full, student], "student")).toEqual({
+		expect(selectFeeType([full, student], "Retired")).toEqual({
 			error:
-				'Unknown fee type "student". Configured: Full Conference Fee, Student Fee',
+				'Unknown fee type "Retired". Configured: Full Conference Fee, Student Fee',
 		});
 	});
 
 	it("refuses to guess between two types of the same name", () => {
-		expect(selectFeeType([full, { ...full, amount: 1 }], full.name)).toEqual({
+		expect(
+			selectFeeType([full, { ...full, id: "other", amount: 1 }], full.name),
+		).toEqual({
 			error:
 				'Several fee types are named "Full Conference Fee", rename one first',
 		});

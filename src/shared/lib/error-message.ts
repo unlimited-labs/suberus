@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hasRequestId } from "@/shared/errors/sanitize";
+import { GENERIC_ERROR_MESSAGE, hasRequestId } from "@/shared/errors/sanitize";
 
 const issueArraySchema = z
 	.array(
@@ -51,7 +51,12 @@ export function getErrorMessage(
 				if (envelope.success) return formatIssues(envelope.data.issues);
 			} catch {}
 		}
-		const message = trimmed || fallback;
+		// What a browser throws when the request never got through; its text is jargon.
+		if (cause instanceof TypeError) {
+			return `${fallback}. Check your connection and try again.`;
+		}
+		const message =
+			!trimmed || trimmed === GENERIC_ERROR_MESSAGE ? fallback : trimmed;
 		return hasRequestId(cause)
 			? `${message} (Reference: ${cause.requestId})`
 			: message;

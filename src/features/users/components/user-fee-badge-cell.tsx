@@ -99,7 +99,7 @@ export function UserFeeBadgeCell({
 						mutation.mutate({
 							id: user.id,
 							markFeePaid: true,
-							feeType: selectedFeeType.name,
+							feeType: selectedFeeType.id,
 						});
 					}}
 					onFeeTypeChange={setSelectedFeeTypeId}

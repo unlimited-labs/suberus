@@ -141,7 +141,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 		mutation.mutate({
 			action: "mark_fee",
 			userIds,
-			feeType: selectedFeeType.name,
+			feeType: selectedFeeType.id,
 		});
 	};
 
