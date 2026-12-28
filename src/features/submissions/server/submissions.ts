@@ -23,6 +23,7 @@ import type {
 import { SubmissionStatus } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
 import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import type { Author } from "@/shared/types/author";
@@ -513,8 +514,7 @@ export async function getSubmissionById(
 			submissionId: r.submissionId,
 			round: r.round,
 			reviewerName: isOpenReview
-				? `${r.reviewer.firstName ?? ""} ${r.reviewer.lastName ?? ""}`.trim() ||
-					`Reviewer ${index + 1}`
+				? personName(r.reviewer) || `Reviewer ${index + 1}`
 				: `Reviewer ${index + 1}`,
 			scores: config.enableScoring ? reviewScores : null,
 			comments: r.comments,

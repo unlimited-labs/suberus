@@ -5,8 +5,15 @@ import type {
 } from "@/features/users/server/users";
 import type { UserRole, VatIdCheckStatus } from "@/generated/prisma/enums";
 import { typeLabels } from "@/shared/lib/labels/submission";
+import { personName } from "@/shared/lib/person-name";
 
 export { roleLabels } from "@/shared/lib/labels/user-role";
+
+export const userDisplayName = (user: {
+	firstName: string | null;
+	lastName: string | null;
+	email: string;
+}) => personName(user) || user.email;
 
 export const roleFilterOptions = [
 	{ label: "Administrator", value: "ADMIN" },

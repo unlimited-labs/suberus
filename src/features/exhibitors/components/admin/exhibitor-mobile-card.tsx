@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { exhibitorStatusBadge } from "@/features/exhibitors/labels";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
+import { personName } from "@/shared/lib/person-name";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Card, CardContent } from "@/shared/ui/card";
@@ -12,8 +13,8 @@ export function ExhibitorMobileCard({
 	exhibitor: AdminExhibitorRow;
 }) {
 	const { formatDate } = useDateFormat();
-	const { firstName, lastName, email, fee } = exhibitor.user;
-	const name = `${firstName ?? ""} ${lastName ?? ""}`.trim();
+	const { email, fee } = exhibitor.user;
+	const name = personName(exhibitor.user);
 	const badge = exhibitorStatusBadge(exhibitor.status, exhibitor.appliedAt);
 
 	return (

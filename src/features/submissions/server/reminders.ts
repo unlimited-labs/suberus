@@ -6,6 +6,7 @@ import type { EmailEventType } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
 import { isDeadlinePassed } from "@/shared/lib/deadline";
 import { dateForPattern, formatDate } from "@/shared/lib/format-date";
+import { personName } from "@/shared/lib/person-name";
 import { calendarDaysBetween, zonedDayForPattern } from "@/shared/lib/zoned";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
@@ -75,7 +76,7 @@ function recipientName(user: {
 	lastName: string | null;
 	email: string;
 }): string {
-	return `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email;
+	return personName(user) || user.email;
 }
 
 export async function sendReviewerReminders(): Promise<number> {

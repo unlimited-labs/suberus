@@ -19,6 +19,7 @@ import type {
 import { logger } from "@/logger.ts";
 import { deadlineCutoff } from "@/shared/lib/deadline";
 import { dateForPattern, formatDate } from "@/shared/lib/format-date";
+import { personName } from "@/shared/lib/person-name";
 import { todayInZone } from "@/shared/lib/zoned";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
@@ -120,9 +121,7 @@ export async function getSubmissionAssignments(
 	return assignments.map((a) => ({
 		id: a.id,
 		reviewerId: a.reviewerId,
-		reviewerName:
-			`${a.reviewer.firstName ?? ""} ${a.reviewer.lastName ?? ""}`.trim() ||
-			a.reviewer.email,
+		reviewerName: personName(a.reviewer) || a.reviewer.email,
 		reviewerEmail: a.reviewer.email,
 		round: a.round,
 		status: a.status,
@@ -254,9 +253,7 @@ export async function assignReviewer(
 	]);
 
 	void sendEmail("REVIEWER_ASSIGNED", reviewer.email, {
-		reviewerName:
-			`${reviewer.firstName ?? ""} ${reviewer.lastName ?? ""}`.trim() ||
-			reviewer.email,
+		reviewerName: personName(reviewer) || reviewer.email,
 		submissionTitle: submission.title,
 		deadline: formatDate(dateForPattern(deadlineDay), dateFormat),
 		reviewUrl: `${env.APP_BASE_URL}/reviews/${assignment.id}`,

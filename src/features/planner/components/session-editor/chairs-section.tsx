@@ -1,5 +1,6 @@
 import { IconPlus, IconUser, IconX } from "@tabler/icons-react";
 import { useState } from "react";
+import { personName } from "@/shared/lib/person-name";
 import { Button } from "@/shared/ui/button";
 import {
 	Command,
@@ -23,10 +24,10 @@ const userName = (u: {
 	firstName: string | null;
 	lastName: string | null;
 	email: string;
-}) => [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
+}) => personName(u) || u.email;
 
 const chairName = (c: Pick<Chair, "firstName" | "lastName">) =>
-	[c.firstName, c.lastName].filter(Boolean).join(" ") || "Unknown";
+	personName(c) || "Unknown";
 
 export function ChairsSection() {
 	const { session, users, mutations } = useSessionEditor();
@@ -39,10 +40,7 @@ export function ChairsSection() {
 		if (chairUserIds.has(u.id)) return false;
 		if (!search) return true;
 		const q = search.toLowerCase();
-		const name = [u.firstName, u.lastName]
-			.filter(Boolean)
-			.join(" ")
-			.toLowerCase();
+		const name = personName(u).toLowerCase();
 		return name.includes(q) || u.email.toLowerCase().includes(q);
 	});
 

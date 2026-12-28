@@ -7,6 +7,7 @@ import { EditorDecisionDialog } from "@/features/submissions/components/admin/ed
 import { OverrideDecisionDialog } from "@/features/submissions/components/admin/override-decision-dialog";
 import { SubmissionDeleteDialog } from "@/features/submissions/components/admin/submission-delete-dialog";
 import { SubmitDraftDialog } from "@/features/submissions/components/admin/submit-draft-dialog";
+import { personName } from "@/shared/lib/person-name";
 import type { EditorReview, EditorSubmission } from "./availability";
 
 export type SubmissionDialogKind =
@@ -128,10 +129,7 @@ export function DetailDialogs({
 
 			<ChangeSubmitterDialog
 				currentSubmitterId={submitter.id}
-				currentSubmitterName={
-					`${submitter.firstName ?? ""} ${submitter.lastName ?? ""}`.trim() ||
-					"—"
-				}
+				currentSubmitterName={personName(submitter) || "—"}
 				onChanged={onInvalidate}
 				onOpenChange={onOpenChange}
 				open={activeDialog === "changeSubmitter"}

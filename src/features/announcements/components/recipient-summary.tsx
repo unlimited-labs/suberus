@@ -1,6 +1,7 @@
 import { IconMail } from "@tabler/icons-react";
 import { useState } from "react";
 import type { getAnnouncementById } from "@/features/announcements/api/announcements";
+import { initials, personName } from "@/shared/lib/person-name";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { DeliveredAnnouncementDialog } from "./delivered-announcement-dialog";
@@ -15,13 +16,8 @@ interface RecipientSummaryProps {
 	readCount: number;
 }
 
-function initials(r: RecipientRow): string {
-	const fromName = `${r.firstName?.[0] ?? ""}${r.lastName?.[0] ?? ""}`;
-	return (fromName || r.email[0] || "?").toUpperCase();
-}
-
 function displayName(r: RecipientRow): string {
-	return [r.firstName, r.lastName].filter(Boolean).join(" ") || r.email;
+	return personName(r) || r.email;
 }
 
 export function RecipientSummary({
@@ -52,7 +48,7 @@ export function RecipientSummary({
 					<li className="flex items-center gap-2.5 rounded-md py-1" key={r.id}>
 						<Avatar size="sm">
 							<AvatarFallback className="text-[10px] font-medium">
-								{initials(r)}
+								{initials(r) || r.email[0]?.toUpperCase() || "?"}
 							</AvatarFallback>
 						</Avatar>
 						<div className="min-w-0 flex-1 leading-tight">

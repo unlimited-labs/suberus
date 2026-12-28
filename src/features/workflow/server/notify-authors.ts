@@ -1,5 +1,6 @@
 import { env } from "@/env";
 import type { EmailEventType } from "@/generated/prisma/enums";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 
@@ -37,9 +38,7 @@ export async function notifySubmissionAuthors(
 
 	for (const person of byAddress.values()) {
 		void sendEmail(event, person.email, {
-			authorName:
-				`${person.firstName ?? ""} ${person.lastName ?? ""}`.trim() ||
-				person.email,
+			authorName: personName(person) || person.email,
 			submissionTitle: submission.title,
 			submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
 			...variables,

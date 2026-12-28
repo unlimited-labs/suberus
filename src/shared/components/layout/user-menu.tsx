@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { useTheme } from "@/shared/components/theme-provider";
 import { useSession } from "@/shared/hooks/use-session";
 import { signOut } from "@/shared/lib/auth-client";
-import { isStaff } from "@/shared/lib/roles";
+import { initials, personName } from "@/shared/lib/person-name";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import {
 	DropdownMenu,
@@ -27,15 +27,6 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-
-function getInitials(
-	firstName: string | null,
-	lastName: string | null,
-): string {
-	const first = firstName?.[0] ?? "";
-	const last = lastName?.[0] ?? "";
-	return (first + last).toUpperCase() || "?";
-}
 
 interface UserMenuProps {
 	children: ReactNode;
@@ -61,8 +52,7 @@ export function UserMenu({ children, onSignOut }: UserMenuProps) {
 
 	if (!user) return null;
 
-	const displayName =
-		[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email;
+	const displayName = personName(user) || user.email;
 
 	return (
 		<DropdownMenu>
@@ -73,7 +63,7 @@ export function UserMenu({ children, onSignOut }: UserMenuProps) {
 				<Avatar size="sm">
 					{user.image && <AvatarImage alt={displayName} src={user.image} />}
 					<AvatarFallback>
-						{getInitials(user.firstName, user.lastName)}
+						{initials(user) || "?"}
 					</AvatarFallback>
 				</Avatar>
 				<div className="flex-1 text-left">

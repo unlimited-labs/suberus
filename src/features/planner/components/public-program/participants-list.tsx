@@ -2,6 +2,7 @@ import { IconChevronRight } from "@tabler/icons-react";
 import { useState } from "react";
 import type { PublicParticipant } from "@/features/planner/api/participants";
 import { affiliationDisplay } from "@/shared/components/author-card-styles";
+import { personName } from "@/shared/lib/person-name";
 import { cn } from "@/shared/lib/utils";
 import {
 	Dialog,
@@ -111,7 +112,7 @@ function ParticipantCardBody({
 	participant: PublicParticipant;
 	query: string;
 }) {
-	const name = `${participant.firstName} ${participant.lastName}`.trim();
+	const name = personName(participant);
 	return (
 		<div className="min-w-0 flex-1">
 			<span className="text-foreground font-medium">

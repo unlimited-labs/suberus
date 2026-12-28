@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { listExhibitorsFn } from "@/features/exhibitors/api/exhibitors";
 import { exhibitorStatusBadge } from "@/features/exhibitors/labels";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
+import { personName } from "@/shared/lib/person-name";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import {
@@ -66,8 +67,7 @@ const columns: AppColumnDef<AdminExhibitorRow>[] = [
 	},
 	{
 		id: "contact",
-		accessorFn: (row) =>
-			`${row.user.firstName ?? ""} ${row.user.lastName ?? ""} ${row.user.email}`.trim(),
+		accessorFn: (row) => `${personName(row.user)} ${row.user.email}`.trim(),
 		header: ({ column }) => (
 			<DataTableColumnHeader
 				column={column}
@@ -76,8 +76,8 @@ const columns: AppColumnDef<AdminExhibitorRow>[] = [
 			/>
 		),
 		cell: ({ row }) => {
-			const { firstName, lastName, email } = row.original.user;
-			const name = `${firstName ?? ""} ${lastName ?? ""}`.trim();
+			const { email } = row.original.user;
+			const name = personName(row.original.user);
 			return (
 				<div
 					className={cn(

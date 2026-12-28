@@ -12,11 +12,13 @@ import {
 	roleLabels,
 	vatIdStatusFilterOptions,
 	vatIdStatusLabels,
+	userDisplayName,
 } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import type { SurveyQuestionType } from "@/generated/prisma/enums";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { lookup } from "@/shared/lib/lookup";
+import { personName } from "@/shared/lib/person-name";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import {
@@ -52,8 +54,7 @@ const baseUserColumns: AppColumnDef<AdminUser>[] = [
 	createSelectColumn<AdminUser>(),
 	{
 		id: "name",
-		accessorFn: (row) =>
-			`${row.firstName ?? ""} ${row.lastName ?? ""}`.trim() || row.email,
+		accessorFn: userDisplayName,
 		header: ({ column }) => (
 			<DataTableColumnHeader
 				column={column}
@@ -62,12 +63,7 @@ const baseUserColumns: AppColumnDef<AdminUser>[] = [
 			/>
 		),
 		cell: ({ row }) => {
-			const firstName = row.original.firstName;
-			const lastName = row.original.lastName;
-			const name =
-				firstName || lastName
-					? `${firstName ?? ""} ${lastName ?? ""}`.trim()
-					: null;
+			const name = personName(row.original);
 
 			return (
 				<Link
@@ -76,7 +72,7 @@ const baseUserColumns: AppColumnDef<AdminUser>[] = [
 					to="/admin/users/$id"
 				>
 					<span className="text-foreground font-medium">
-						{name ?? row.original.email}
+						{name || row.original.email}
 					</span>
 					{name && (
 						<span className="text-muted-foreground text-xs">

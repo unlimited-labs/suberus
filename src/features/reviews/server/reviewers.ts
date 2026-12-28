@@ -1,3 +1,4 @@
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 
 export interface ReviewerUser {
@@ -25,7 +26,7 @@ export async function getReviewerUsers(): Promise<ReviewerUser[]> {
 
 	return users.map((user) => ({
 		id: user.id,
-		name: `${user.firstName} ${user.lastName}`.trim(),
+		name: personName(user) || user.email,
 		email: user.email,
 	}));
 }

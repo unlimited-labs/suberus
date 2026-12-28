@@ -14,6 +14,7 @@ import {
 import type { AvailableTrack } from "@/features/submissions/types";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useSession } from "@/shared/hooks/use-session";
+import { personName } from "@/shared/lib/person-name";
 import type { Author } from "@/shared/types/author";
 import {
 	buildCreateSubmissionFormData,
@@ -91,7 +92,7 @@ export function SubmissionCreateView(props: SubmissionCreateViewProps) {
 	};
 
 	const title = onBehalf
-		? `New Submission — ${onBehalf.firstName ?? ""} ${onBehalf.lastName ?? ""}`.trim()
+		? `New Submission — ${personName(onBehalf)}`.trim()
 		: "New Submission";
 
 	if (typeConfigs.length === 0) {

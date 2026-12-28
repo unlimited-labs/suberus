@@ -3,7 +3,6 @@ import {
 	bucketCounts,
 	bucketSums,
 	completionRate,
-	formatPersonName,
 	sumFeeAmounts,
 	TREND_DAYS,
 	tallyGroups,
@@ -67,26 +66,6 @@ describe("tallyGroups", () => {
 		const base = { A: 0, B: 0 };
 		tallyGroups(base, [{ k: "A", _count: 3 }], (g) => g.k);
 		expect(base).toEqual({ A: 0, B: 0 });
-	});
-});
-
-describe("formatPersonName", () => {
-	it("joins first and last, trimmed", () => {
-		expect(formatPersonName({ firstName: "Ada", lastName: "Lovelace" })).toBe(
-			"Ada Lovelace",
-		);
-	});
-
-	it("returns null for a null person or fully empty name", () => {
-		expect(formatPersonName(null)).toBeNull();
-		expect(formatPersonName({ firstName: null, lastName: null })).toBeNull();
-	});
-
-	it("handles a single present name part", () => {
-		expect(formatPersonName({ firstName: "Ada", lastName: null })).toBe("Ada");
-		expect(formatPersonName({ firstName: null, lastName: "Lovelace" })).toBe(
-			"Lovelace",
-		);
 	});
 });
 

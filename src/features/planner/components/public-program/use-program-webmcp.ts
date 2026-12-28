@@ -7,6 +7,7 @@ import type {
 } from "@/features/planner/server/schedule";
 import { slotStartAt } from "@/features/planner/slot-timing";
 import { programDay } from "@/features/planner/validations";
+import { personName } from "@/shared/lib/person-name";
 import { utcToWallClock, zonedDateString } from "@/shared/lib/zoned";
 import type { ProgramItem } from "./program-types";
 import {
@@ -33,9 +34,6 @@ const SEARCH_PROGRAM_SCHEMA = z.toJSONSchema(searchProgramInput);
 // Talk titles and author names are user-submitted.
 const READ_ONLY_UNTRUSTED = { readOnlyHint: true, untrustedContentHint: true };
 
-const fullName = (p: { firstName: string | null; lastName: string | null }) =>
-	[p.firstName, p.lastName].filter(Boolean).join(" ");
-
 function sessionForAgent(s: PublicProgramSession, q: string, tz: string) {
 	const sessionStart = new Date(s.startAt);
 	const showAll = !q || sessionSelfMatches(s, q);
@@ -46,12 +44,12 @@ function sessionForAgent(s: PublicProgramSession, q: string, tz: string) {
 		end: utcToWallClock(new Date(s.endAt), tz),
 		room: s.room?.name ?? null,
 		track: s.track?.name ?? null,
-		chairs: s.chairs.map(fullName),
+		chairs: s.chairs.map(personName),
 		talks: s.presentations
 			.filter((p) => showAll || presentationMatches(p, q))
 			.map((p) => ({
 				title: p.submissionTitle,
-				authors: p.authors.map(fullName),
+				authors: p.authors.map(personName),
 				start: s.untimedSlots
 					? null
 					: utcToWallClock(

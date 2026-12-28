@@ -11,6 +11,8 @@ import {
 } from "@/features/workflow/server/workflow";
 import type { ReviewDecision, ReviewMode } from "@/generated/prisma/enums";
 import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
+import { logger } from "@/logger.ts";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import { findAttachment, isAttachmentWindowOpen } from "./review-attachment";
@@ -330,10 +332,7 @@ function formatReviewerName(reviewer: {
 	lastName: string | null;
 	email: string;
 }): string {
-	return (
-		`${reviewer.firstName ?? ""} ${reviewer.lastName ?? ""}`.trim() ||
-		reviewer.email
-	);
+	return personName(reviewer) || reviewer.email;
 }
 
 async function notifyEditorReviewSubmitted(

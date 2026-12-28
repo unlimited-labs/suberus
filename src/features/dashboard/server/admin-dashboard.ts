@@ -8,6 +8,7 @@ import type {
 	UserRole,
 } from "@/generated/prisma/enums";
 import type { BillingChanges } from "@/shared/lib/billing-changes";
+import { personName } from "@/shared/lib/person-name";
 import { notInvited } from "@/shared/lib/submitted-work";
 import { prisma } from "@/shared/server/db.server";
 import { checkSmtpHealth, type SmtpHealthResult } from "@/shared/server/email";
@@ -16,7 +17,6 @@ import {
 	bucketCounts,
 	bucketSums,
 	completionRate,
-	formatPersonName,
 	sumFeeAmounts,
 	TREND_DAYS,
 	tallyGroups,
@@ -323,9 +323,9 @@ export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics>
 			userId: item.userId,
 			submissionId: item.submissionId,
 			performerId: item.performer?.id ?? null,
-			performerName: formatPersonName(item.performer),
+			performerName: personName(item.performer) || null,
 			submissionTitle: item.submission?.title ?? null,
-			userName: formatPersonName(item.user),
+			userName: personName(item.user) || null,
 			// SAFETY: activity detail is written through activityDetail(); the union mirrors DetailShapes.
 			detail: item.detail as Record<string, ActivityDetailField> | null,
 			createdAt: item.createdAt,

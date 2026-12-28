@@ -39,13 +39,6 @@ export function tallyGroups<G extends { _count: number }, K extends string>(
 	return result;
 }
 
-export function formatPersonName(
-	person: { firstName: string | null; lastName: string | null } | null,
-): string | null {
-	if (!person) return null;
-	return `${person.firstName ?? ""} ${person.lastName ?? ""}`.trim() || null;
-}
-
 export function completionRate(completed: number, total: number): number {
 	return total > 0 ? (completed / total) * 100 : 0;
 }

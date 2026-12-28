@@ -1,5 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { formatSubmissionRole, roleLabels } from "@/features/users/labels";
+import {
+	formatSubmissionRole,
+	roleLabels,
+	userDisplayName,
+} from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -19,7 +23,7 @@ export function UserMobileCard({ user }: { user: AdminUser }) {
 					<div className="flex items-start justify-between gap-3">
 						<div className="min-w-0 flex-1">
 							<p className="truncate leading-tight font-semibold">
-								{user.firstName} {user.lastName}
+								{userDisplayName(user)}
 							</p>
 							<p className="text-muted-foreground truncate text-xs">
 								{user.email}

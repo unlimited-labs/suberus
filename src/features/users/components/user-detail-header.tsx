@@ -12,10 +12,11 @@ import {
 	IconUserX,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
-import { roleLabels } from "@/features/users/labels";
+import { roleLabels, userDisplayName } from "@/features/users/labels";
 import type { AdminUserDetail } from "@/features/users/server/users";
 import { titleLabels } from "@/shared/lib/labels/title";
 import { lookup } from "@/shared/lib/lookup";
+import { initials } from "@/shared/lib/person-name";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -46,12 +47,6 @@ interface UserDetailHeaderProps {
 	onDelete: () => void;
 }
 
-function userInitials(user: AdminUserDetail): string {
-	const initials =
-		`${user.firstName?.[0] ?? ""}${user.lastName?.[0] ?? ""}`.trim();
-	return (initials || user.email[0] || "?").toUpperCase();
-}
-
 export function UserDetailHeader({
 	user,
 	canEditProfiles,
@@ -74,13 +69,15 @@ export function UserDetailHeader({
 			<CardHeader className="flex flex-row items-start justify-between gap-4">
 				<div className="flex items-center gap-3">
 					<Avatar size="lg">
-						<AvatarFallback>{userInitials(user)}</AvatarFallback>
+						<AvatarFallback>
+							{initials(user) || user.email[0]?.toUpperCase() || "?"}
+						</AvatarFallback>
 					</Avatar>
 					<div className="flex flex-col gap-1">
 						<CardTitle className="text-xl">
 							{user.title &&
 								`${lookup(titleLabels, user.title) ?? user.title} `}
-							{user.firstName} {user.lastName}
+							{userDisplayName(user)}
 						</CardTitle>
 						<div className="flex items-center gap-2">
 							<Badge variant={user.role === "ADMIN" ? "default" : "secondary"}>

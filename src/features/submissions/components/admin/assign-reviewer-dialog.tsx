@@ -17,6 +17,7 @@ import {
 import { submissionKeys } from "@/features/workflow/submission-keys";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { orThrow } from "@/shared/lib/error-message";
+import { personName } from "@/shared/lib/person-name";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -78,7 +79,7 @@ export function AssignReviewerDialog({
 
 	const reviewerRows = availableReviewers.map((r) => ({
 		id: r.id,
-		name: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
+		name: personName(r),
 		email: r.email,
 		affiliation: r.affiliationName,
 		meta: (

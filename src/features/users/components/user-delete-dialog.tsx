@@ -6,6 +6,7 @@ import {
 	adminUsersQueryOptions,
 	deleteAdminUser,
 } from "@/features/users/api/users";
+import { userDisplayName } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
 import { getErrorMessage } from "@/shared/lib/error-message";
@@ -44,8 +45,7 @@ export function UserDeleteDialog({
 		},
 	});
 
-	const displayName =
-		[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email;
+	const displayName = userDisplayName(user);
 
 	return (
 		<DeleteConfirmDialog

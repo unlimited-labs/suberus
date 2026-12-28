@@ -8,6 +8,7 @@ import {
 } from "@/features/submissions/components/admin/person-picker-list";
 import { submissionKeys } from "@/features/workflow/submission-keys";
 import { orThrow } from "@/shared/lib/error-message";
+import { personName } from "@/shared/lib/person-name";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -61,7 +62,7 @@ export function ChangeSubmitterDialog({
 		.filter((u) => u.isActive && u.id !== currentSubmitterId)
 		.map((u) => ({
 			id: u.id,
-			name: `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim(),
+			name: personName(u),
 			email: u.email,
 			affiliation: u.affiliation,
 			badges: (

@@ -41,6 +41,7 @@ import type {
 	SubmissionType,
 } from "@/generated/prisma/enums";
 import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 import { deleteFile } from "@/shared/server/storage";
 
@@ -449,9 +450,7 @@ export async function getAdminSubmissions(
 	const now = new Date();
 
 	const result: AdminSubmission[] = submissions.map((s) => {
-		const presenterName = s.presenterAuthor
-			? `${s.presenterAuthor.firstName} ${s.presenterAuthor.lastName}`.trim()
-			: `${s.user.firstName ?? ""} ${s.user.lastName ?? ""}`.trim();
+		const presenterName = personName(s.presenterAuthor ?? s.user);
 
 		const presenterEmail = s.presenterAuthor?.email ?? s.user.email;
 
@@ -691,9 +690,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		assignments: submission.reviewAssignments.map((a) => ({
 			id: a.id,
 			reviewerId: a.reviewerId,
-			reviewerName:
-				`${a.reviewer.firstName ?? ""} ${a.reviewer.lastName ?? ""}`.trim() ||
-				a.reviewer.email,
+			reviewerName: personName(a.reviewer) || a.reviewer.email,
 			reviewerEmail: a.reviewer.email,
 			status: a.status,
 			round: a.round,
@@ -724,9 +721,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 				const att = attMap.get(r.id);
 				return {
 					id: r.id,
-					reviewerName:
-						`${r.reviewer.firstName ?? ""} ${r.reviewer.lastName ?? ""}`.trim() ||
-						r.reviewer.email,
+					reviewerName: personName(r.reviewer) || r.reviewer.email,
 					decision: r.decision,
 					comments: r.comments,
 					privateNotes: r.privateNotes,
@@ -748,13 +743,8 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		activityHistory: submission.activityLog.map((h) => ({
 			activityType: h.type,
 			createdAt: h.createdAt,
-			performerName: h.performer
-				? `${h.performer.firstName ?? ""} ${h.performer.lastName ?? ""}`.trim() ||
-					null
-				: null,
-			targetUserName: h.user
-				? `${h.user.firstName ?? ""} ${h.user.lastName ?? ""}`.trim() || null
-				: null,
+			performerName: personName(h.performer) || null,
+			targetUserName: personName(h.user) || null,
 			detail:
 				// SAFETY: activity detail is written through activityDetail(), which emits JSON scalars.
 				(h.detail as Record<string, string | number | boolean | null>) ?? {},
@@ -835,7 +825,7 @@ function displayName(user: {
 	lastName: string | null;
 	email: string;
 }): string {
-	return `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email;
+	return personName(user) || user.email;
 }
 
 export async function changeSubmissionSubmitter(

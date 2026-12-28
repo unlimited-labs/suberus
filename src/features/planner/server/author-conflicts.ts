@@ -3,7 +3,7 @@ import {
 	authorKey,
 	type NamedPerson,
 	overlaps,
-	personName,
+	personLabel,
 	type ScheduleIssue,
 } from "./schedule-issues";
 
@@ -146,7 +146,7 @@ export function detectAuthorTimeClashes(
 	return [...pairs.values()].map(({ a, b, authors }) => ({
 		kind: "AUTHOR_TIME_CLASH",
 		message: `${[...authors]
-			.map((k) => personName(person.get(k)))
+			.map((k) => personLabel(person.get(k)))
 			.join(", ")} has near-overlapping talks "${a.title}" and "${b.title}"`,
 		sessionIds: [a.sessionId, b.sessionId],
 	}));
@@ -187,7 +187,7 @@ export function detectPresenterParallelSessions(
 				if (!overlaps(entries[i].session, entries[j].session)) continue;
 				issues.push({
 					kind: "PRESENTER_PARALLEL_SESSION",
-					message: `${personName(entries[i].presenter)} is presenting in parallel sessions "${entries[i].session.title}" and "${entries[j].session.title}"`,
+					message: `${personLabel(entries[i].presenter)} is presenting in parallel sessions "${entries[i].session.title}" and "${entries[j].session.title}"`,
 					sessionIds: [entries[i].session.id, entries[j].session.id],
 				});
 			}

@@ -5,6 +5,7 @@ import {
 import { getSetting } from "@/features/settings/server/settings";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/shared/lib/format-date";
+import { personName } from "@/shared/lib/person-name";
 import { notInvited } from "@/shared/lib/submitted-work";
 import { prisma } from "@/shared/server/db.server";
 
@@ -15,7 +16,7 @@ export function displayName(u: {
 	lastName: string | null;
 	email: string;
 }): string {
-	return [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
+	return personName(u) || u.email;
 }
 
 const placeholderUserSelect = {

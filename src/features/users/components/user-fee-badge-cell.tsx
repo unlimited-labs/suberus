@@ -14,6 +14,7 @@ import {
 	adminUsersQueryOptions,
 	patchAdminUser,
 } from "@/features/users/api/users";
+import { userDisplayName } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { Badge } from "@/shared/ui/badge";
 import { UserFeeDialog } from "./user-fee-dialog";
@@ -112,10 +113,7 @@ export function UserFeeBadgeCell({
 					open={open}
 					selectedFeeType={selectedFeeType}
 					selectedFeeTypeId={selectedFeeTypeId}
-					userName={
-						`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() ||
-						user.email
-					}
+					userName={userDisplayName(user)}
 				/>
 			)}
 		</>

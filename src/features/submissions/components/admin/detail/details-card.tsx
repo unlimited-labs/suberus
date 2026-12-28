@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { updateSubmissionTrackFn } from "@/features/submissions/api/admin-submissions";
 import { statusLabels, statusVariants } from "@/features/submissions/labels";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
+import { personName } from "@/shared/lib/person-name";
 import { Badge } from "@/shared/ui/badge";
 import { SectionCard } from "@/shared/ui/section-card";
 import {
@@ -106,8 +107,7 @@ export function DetailsCard({
 					params={{ id: submitter.id }}
 					to="/admin/users/$id"
 				>
-					{`${submitter.firstName ?? ""} ${submitter.lastName ?? ""}`.trim() ||
-						"—"}
+					{personName(submitter) || "—"}
 				</Link>
 			</div>
 

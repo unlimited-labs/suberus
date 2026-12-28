@@ -1,3 +1,4 @@
+import { personName } from "@/shared/lib/person-name";
 import { calendarDaysBetween, zonedDateString } from "@/shared/lib/zoned";
 
 export type IssueKind =
@@ -29,12 +30,8 @@ export interface NamedPerson {
 	email: string;
 }
 
-export function personName(p: NamedPerson | null | undefined): string {
-	if (!p) return "Unknown";
-	const first = (p.firstName ?? "").trim();
-	const last = (p.lastName ?? "").trim();
-	const full = `${first} ${last}`.trim();
-	return full || p.email || "Unknown";
+export function personLabel(p: NamedPerson | null | undefined): string {
+	return personName(p) || p?.email || "Unknown";
 }
 
 export interface OverlapSession {
@@ -115,7 +112,7 @@ export function detectChairOverlap(
 	for (const c of b.chairs) {
 		if (chairsOfA.has(c.userId) && !seen.has(c.userId)) {
 			seen.add(c.userId);
-			clashes.push(personName(c.user));
+			clashes.push(personLabel(c.user));
 		}
 	}
 	if (clashes.length === 0) return null;

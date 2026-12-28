@@ -1,15 +1,7 @@
 import { IconUsers } from "@tabler/icons-react";
+import { initials, personName } from "@/shared/lib/person-name";
 
 type Chair = { firstName: string | null; lastName: string | null };
-
-function initials(
-	first: string | null | undefined,
-	last: string | null | undefined,
-): string {
-	const a = (first ?? "").trim()[0] ?? "";
-	const b = (last ?? "").trim()[0] ?? "";
-	return `${a}${b}`.toUpperCase() || "?";
-}
 
 export function ChairStack({ chairs }: { chairs: Chair[] }) {
 	if (chairs.length === 0) {
@@ -33,9 +25,9 @@ export function ChairStack({ chairs }: { chairs: Chair[] }) {
 					<span
 						className="border-background bg-muted text-muted-foreground inline-flex size-5 items-center justify-center rounded-full border text-[9px] font-semibold"
 						key={dup ? `${name}-${dup}` : name}
-						title={`${c.firstName ?? ""} ${c.lastName ?? ""}`.trim()}
+						title={personName(c)}
 					>
-						{initials(c.firstName, c.lastName)}
+						{initials(c) || "?"}
 					</span>
 				);
 			})}
