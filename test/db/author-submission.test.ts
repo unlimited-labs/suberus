@@ -41,7 +41,8 @@ it("keeps the file rules of a type that was switched off, for its revisions", as
 		status: "REVISE_REQUIRED",
 	});
 
-	expect((await getSubmissionById(id, author.id))?.typeConfig).toEqual({
+	expect((await getSubmissionById(id, author.id))?.typeConfig).toMatchObject({
+		isActive: false,
 		contentFormat: "FILE",
 		allowedExtensions: ["docx"],
 		maxFileSizeMb: 25,

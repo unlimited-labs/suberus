@@ -12,6 +12,7 @@ import { extractionSettingsQueryOptions } from "@/features/extraction/api/extrac
 import { ExtractionOverlay } from "@/features/extraction/components/extraction-overlay";
 import { useDocumentExtraction } from "@/features/extraction/hooks/use-document-extraction";
 import { submissionValidationQueryOptions } from "@/features/settings/api/settings";
+import type { SubmissionLimits } from "@/features/settings/types";
 import { submissionDetailQueryOptions } from "@/features/submissions/api/submissions";
 import { AuthorsSection } from "@/features/submissions/components/form/authors-section";
 import { CurrentFileCard } from "@/features/submissions/components/form/current-file-card";
@@ -19,7 +20,7 @@ import { KeywordsInput } from "@/features/submissions/components/form/keywords-i
 import {
 	isRevisableSubmission,
 	prepareRevisionView,
-	revisionFormSchema,
+	buildRevisionFormSchema,
 	revisionReady,
 } from "@/features/submissions/components/revise/revise-helpers";
 import { useReviseSubmission } from "@/features/submissions/components/revise/use-revise-submission";
@@ -27,10 +28,12 @@ import { Form } from "@/shared/components/composable/form";
 import { FileDropzone } from "@/shared/components/file-dropzone";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useAppForm } from "@/shared/hooks/use-app-form";
+import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
 import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import type { FileSummary } from "@/shared/lib/file-summary";
 import type { Author } from "@/shared/types/author";
 import { Button } from "@/shared/ui/button";
+import { FieldError } from "@/shared/ui/field";
 import { Label } from "@/shared/ui/label";
 
 export const Route = createFileRoute("/_app/submissions/$id_/revise")({
@@ -65,8 +68,6 @@ function ReviseSubmissionPage() {
 	);
 
 	const view = prepareRevisionView(data, {
-		enableKeywords: validationSettings.enableKeywords,
-		maxKeywords: validationSettings.maxKeywords,
 		extractionEnabled: extractionSettings.enabled,
 	});
 	const { isSubmitting, submitRevision } = useReviseSubmission({
@@ -84,15 +85,14 @@ function ReviseSubmissionPage() {
 			acceptString={view.acceptString}
 			content={view.content}
 			currentFile={view.currentFile}
-			enableKeywords={view.enableKeywords}
 			extractionEnabled={view.extractionEnabled}
 			initialAuthors={view.authors}
 			initialKeywords={view.keywords}
 			isConditional={view.isConditional}
 			isFileFormat={view.isFileFormat}
 			isSubmitting={isSubmitting}
+			limits={validationSettings}
 			maxFileSize={view.maxFileSize}
-			maxKeywords={view.maxKeywords}
 			onSubmit={submitRevision}
 			submissionId={id}
 			title={view.title}
@@ -139,8 +139,7 @@ interface RevisionFormProps {
 	isFileFormat: boolean;
 	acceptString: string;
 	maxFileSize: number;
-	enableKeywords: boolean;
-	maxKeywords: number;
+	limits: SubmissionLimits;
 	extractionEnabled: boolean;
 	isSubmitting: boolean;
 	isConditional: boolean;
@@ -164,14 +163,14 @@ function RevisionForm({
 	isFileFormat,
 	acceptString,
 	maxFileSize,
-	enableKeywords,
-	maxKeywords,
+	limits,
 	extractionEnabled,
 	isSubmitting,
 	isConditional,
 	onSubmit,
 }: RevisionFormProps) {
 	const [file, setFile] = useState<File | null>(null);
+	const schema = buildRevisionFormSchema(limits, isFileFormat);
 
 	const form = useAppForm({
 		defaultValues: {
@@ -181,13 +180,12 @@ function RevisionForm({
 			authors: initialAuthors,
 			keywords: initialKeywords,
 		},
-		validators: { onChange: revisionFormSchema, onSubmit: revisionFormSchema },
+		validators: { onChange: schema, onSubmit: schema },
 		onSubmit: ({ value }) => onSubmit({ ...value, file }),
 	});
 	useUnsavedGuard(() => form.state.isDirty || !!file);
 
 	const authors = useSelector(form.store, (s) => s.values.authors);
-	const keywords = useSelector(form.store, (s) => s.values.keywords);
 	const title = useSelector(form.store, (s) => s.values.title);
 	const submissionAttempts = useSelector(
 		form.store,
@@ -267,7 +265,7 @@ function RevisionForm({
 							)}
 						</form.Field>
 
-						{enableKeywords && (
+						{limits.enableKeywords && (
 							<div className="space-y-4">
 								<div className="flex items-center gap-3">
 									<IconTags className="text-muted-foreground size-5" />
@@ -276,11 +274,27 @@ function RevisionForm({
 									</h2>
 								</div>
 								<div className="bg-muted/30 rounded-lg border p-3">
-									<KeywordsInput
-										maxKeywords={maxKeywords}
-										onChange={(next) => form.setFieldValue("keywords", next)}
-										value={keywords}
-									/>
+									<form.Field name="keywords">
+										{(field) => (
+											<>
+												<KeywordsInput
+													maxKeywords={limits.maxKeywords}
+													onChange={field.handleChange}
+													value={field.state.value}
+												/>
+												<FieldError
+													errors={
+														isFieldErrorVisible(
+															field.state.meta,
+															submissionAttempts,
+														)
+															? field.state.meta.errors
+															: undefined
+													}
+												/>
+											</>
+										)}
+									</form.Field>
 								</div>
 							</div>
 						)}

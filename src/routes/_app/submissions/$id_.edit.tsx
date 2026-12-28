@@ -71,6 +71,7 @@ function EditSubmissionPage() {
 			isDraft
 			mode="author"
 			submissionId={id}
+			typeConfig={data.typeConfig}
 			versionNumber={submission.currentVersion}
 		/>
 	);

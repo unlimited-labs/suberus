@@ -93,8 +93,8 @@ interface SubmissionEditViewProps {
 	/** Required in full: saving writes every field back, so one left out here would be erased. */
 	initialData: Omit<EditedFields, "contentFormat">;
 	availableTracks: AvailableTrack[];
-	/** Lets an admin edit a submission of a type that was switched off. */
-	typeConfig?: SubmissionTypeConfig;
+	/** Rules of the submission's own type, which may be switched off by now. */
+	typeConfig: SubmissionTypeConfig;
 }
 
 export function SubmissionEditView({
@@ -125,10 +125,9 @@ export function SubmissionEditView({
 	const queryClient = useQueryClient();
 
 	const { type } = initialData;
-	const typeConfigs =
-		!typeConfig || activeTypes.some((t) => t.type === type)
-			? activeTypes
-			: [{ type, label: typeLabels[type], config: typeConfig }, ...activeTypes];
+	const typeConfigs = activeTypes.some((t) => t.type === type)
+		? activeTypes
+		: [{ type, label: typeLabels[type], config: typeConfig }, ...activeTypes];
 
 	const saveWithFile = async (
 		{ file, ...fields }: SubmissionFormData,

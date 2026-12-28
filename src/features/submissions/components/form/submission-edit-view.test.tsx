@@ -9,7 +9,10 @@ import {
 } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DEFAULT_FULL_PAPER_CONFIG } from "@/features/settings/defaults";
+import {
+	DEFAULT_FULL_PAPER_CONFIG,
+	DEFAULT_ORAL_PRESENTATION_CONFIG,
+} from "@/features/settings/defaults";
 import type { SubmissionTypeConfig } from "@/features/settings/types";
 import {
 	adminEditSubmissionFn,
@@ -127,7 +130,12 @@ function renderEdit(
 				isDraft={isDraft}
 				mode={mode}
 				submissionId="s1"
-				typeConfig={switchedOffType}
+				typeConfig={
+					switchedOffType ?? {
+						...DEFAULT_ORAL_PRESENTATION_CONFIG,
+						contentFormat: "TEXT",
+					}
+				}
 				versionNumber={1}
 			/>
 		</QueryClientProvider>,
@@ -261,6 +269,22 @@ it.each<[string, SubmissionTypeConfig["contentFormat"], CurrentFile | null]>([
 		);
 	},
 );
+
+it("lets an author submit a draft of a type that was switched off", async () => {
+	typeConfig.contentFormat = "FILE";
+	renderEdit("author", true, null, {
+		...DEFAULT_FULL_PAPER_CONFIG,
+		isActive: false,
+		contentFormat: "TEXT",
+	});
+	await click("Submit");
+
+	await waitFor(() =>
+		expect(submitDraftFn).toHaveBeenCalledWith({
+			data: { submissionId: "s1" },
+		}),
+	);
+});
 
 it("asks before leaving only once something was changed", async () => {
 	const asks = () => vi.mocked(useUnsavedGuard).mock.lastCall?.[0]();

@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { FILE_ACCEPT_ATTRIBUTE } from "@/features/settings/file-types";
+import type { SubmissionLimits } from "@/features/settings/types";
+import {
+	buildContentSchema,
+	buildSubmissionFormSchema,
+} from "@/features/submissions/components/form/submission-form-schema";
 import type { UserSubmissionAuthor } from "@/features/submissions/server/submissions";
 import { authorListSchema } from "@/shared/lib/author-schema";
 import type { FileSummary } from "@/shared/lib/file-summary";
@@ -112,8 +117,6 @@ interface RevisionViewData {
 }
 
 export interface RevisionViewSettings {
-	enableKeywords: boolean;
-	maxKeywords: number;
 	extractionEnabled: boolean;
 }
 
@@ -127,8 +130,6 @@ export interface RevisionView {
 	maxFileSize: number;
 	authors: Author[];
 	keywords: string[];
-	enableKeywords: boolean;
-	maxKeywords: number;
 	extractionEnabled: boolean;
 }
 
@@ -173,21 +174,37 @@ export function prepareRevisionView(
 		acceptString: buildAcceptString(typeConfig?.allowedExtensions ?? []),
 		maxFileSize: typeConfig?.maxFileSizeMb ?? 10,
 		...resolveRevisionSeed(currentVersion, submission),
-		enableKeywords: settings.enableKeywords,
-		maxKeywords: settings.maxKeywords,
 		extractionEnabled: settings.extractionEnabled,
 	};
 }
 
-export const revisionFormSchema = z.object({
-	title: z.string().trim().min(1, "Title is required"),
-	content: z.string(),
-	comment: z.string(),
-	authors: authorListSchema
-		.min(1, "At least one author is required")
-		.refine(
-			(authors) => authors.filter((a) => a.isPresenter).length === 1,
-			"Exactly one author must be marked as the presenter",
-		),
-	keywords: z.array(z.string()),
-});
+export function buildRevisionFormSchema(
+	limits: SubmissionLimits,
+	isFileFormat: boolean,
+) {
+	return z.object({
+		title: buildSubmissionFormSchema(limits).shape.title,
+		content: isFileFormat
+			? z.string()
+			: buildContentSchema(limits).shape.content,
+		comment: z.string(),
+		authors: authorListSchema
+			.min(1, "At least one author is required")
+			.refine(
+				(authors) => authors.filter((a) => a.isPresenter).length === 1,
+				"Exactly one author must be marked as the presenter",
+			),
+		keywords: limits.enableKeywords
+			? z
+					.array(z.string())
+					.min(
+						limits.minKeywords,
+						`At least ${limits.minKeywords} keywords are required`,
+					)
+					.max(
+						limits.maxKeywords,
+						`Maximum ${limits.maxKeywords} keywords allowed`,
+					)
+			: z.array(z.string()),
+	});
+}

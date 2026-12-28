@@ -11,7 +11,7 @@ const COPY = {
 	accept: {
 		title: "Desk Acceptance",
 		alert:
-			"This action will accept the submission without peer review. This cannot be undone.",
+			"This action will accept the submission without peer review. You can reopen it later with Override Decision.",
 		reasonLabel: "Reason for Acceptance",
 		reasonPlaceholder: "e.g., Invited speaker, editorial decision...",
 		reasonHelp:
@@ -24,7 +24,7 @@ const COPY = {
 	reject: {
 		title: "Desk Rejection",
 		alert:
-			"This action will reject the submission without peer review. This cannot be undone.",
+			"This action will reject the submission without peer review. You can reopen it later with Override Decision.",
 		reasonLabel: "Reason for Rejection",
 		reasonPlaceholder:
 			"e.g., Out of scope, incomplete submission, duplicate...",

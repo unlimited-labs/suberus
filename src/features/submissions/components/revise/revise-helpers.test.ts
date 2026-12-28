@@ -3,6 +3,7 @@ import { FILE_ACCEPT_ATTRIBUTE } from "@/features/settings/file-types";
 import type { Author } from "@/shared/types/author";
 import {
 	buildAcceptString,
+	buildRevisionFormSchema,
 	buildRevisionRequest,
 	canReviseSubmission,
 	isRevisableSubmission,
@@ -203,8 +204,6 @@ const detail = {
 };
 
 const settings = {
-	enableKeywords: true,
-	maxKeywords: 5,
 	extractionEnabled: true,
 };
 
@@ -230,8 +229,6 @@ describe("prepareRevisionView", () => {
 				},
 			],
 			keywords: ["k2"],
-			enableKeywords: true,
-			maxKeywords: 5,
 			extractionEnabled: true,
 		});
 	});
@@ -283,9 +280,53 @@ describe("prepareRevisionView", () => {
 			maxFileSize: 10,
 			authors: [],
 			keywords: [],
-			enableKeywords: true,
-			maxKeywords: 5,
 			extractionEnabled: true,
 		});
+	});
+});
+
+describe("buildRevisionFormSchema", () => {
+	const limits = {
+		minTitleLength: 5,
+		maxTitleLength: 100,
+		minAbstractLength: 10,
+		maxAbstractLength: 200,
+		minKeywords: 2,
+		maxKeywords: 3,
+		enableKeywords: true,
+	};
+	const tooShort = {
+		title: "Hi",
+		content: "Short",
+		comment: "",
+		authors: [
+			{
+				firstName: "Ann",
+				lastName: "Lee",
+				email: "ann@x.io",
+				affiliationId: null,
+				affiliationName: "MIT",
+				isPresenter: true,
+			},
+		],
+		keywords: ["one"],
+	};
+	const badFields = (schema: ReturnType<typeof buildRevisionFormSchema>) =>
+		schema.safeParse(tooShort).error?.issues.map((issue) => issue.path[0]);
+
+	it("holds a revision to the organizer's limits", () => {
+		expect(badFields(buildRevisionFormSchema(limits, false))).toEqual([
+			"title",
+			"content",
+			"keywords",
+		]);
+	});
+
+	it("does not measure the abstract of a file, nor keywords that are off", () => {
+		expect(
+			badFields(
+				buildRevisionFormSchema({ ...limits, enableKeywords: false }, true),
+			),
+		).toEqual(["title"]);
 	});
 });

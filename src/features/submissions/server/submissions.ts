@@ -280,10 +280,7 @@ export interface SubmissionDetail {
 		keywords: string[];
 	};
 	/** Upload rules of the submission's own type, active or not: switching a type off closes only new submissions. */
-	typeConfig: Pick<
-		SubmissionTypeConfig,
-		"contentFormat" | "allowedExtensions" | "maxFileSizeMb"
-	>;
+	typeConfig: SubmissionTypeConfig;
 	statusHistory: UserSubmissionStatusHistory[];
 	reviews: UserSubmissionReview[];
 	decision: UserSubmissionDecision | null;
@@ -570,11 +567,7 @@ export async function getSubmissionById(
 			keywords,
 			role: submission.userId === userId ? "author" : "coauthor",
 		},
-		typeConfig: {
-			contentFormat: config.contentFormat,
-			allowedExtensions: config.allowedExtensions,
-			maxFileSizeMb: config.maxFileSizeMb,
-		},
+		typeConfig: config,
 		statusHistory,
 		reviews,
 		decision,
