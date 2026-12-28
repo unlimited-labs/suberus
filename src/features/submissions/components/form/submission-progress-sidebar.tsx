@@ -3,10 +3,10 @@ import {
 	IconCircleCheck,
 	IconInfoCircle,
 } from "@tabler/icons-react";
+import type { SubmissionLimits } from "@/features/settings/types";
 import { cn } from "@/shared/lib/utils";
 import { Markdown } from "@/shared/ui/markdown";
 import { SectionCard } from "@/shared/ui/section-card";
-import type { ValidationSettings } from "./submission-form-types";
 import type { SubmissionProgress } from "./submission-progress";
 
 interface ProgressRowProps {
@@ -39,7 +39,7 @@ function ProgressRow({ done, label }: ProgressRowProps) {
 
 interface SubmissionProgressSidebarProps {
 	progress: SubmissionProgress;
-	validationSettings: ValidationSettings;
+	validationSettings: SubmissionLimits;
 	isFileFormat: boolean;
 	allowedExtensions: string[];
 	renderedGuidelines: string | null;

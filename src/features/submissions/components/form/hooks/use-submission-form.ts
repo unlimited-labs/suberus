@@ -1,6 +1,7 @@
 import { useSelector } from "@tanstack/react-store";
 import { useCallback, useState } from "react";
 import { useDocumentExtraction } from "@/features/extraction/hooks/use-document-extraction";
+import type { SubmissionLimits } from "@/features/settings/types";
 import type { AvailableTrack } from "@/features/submissions/types";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { useSession } from "@/shared/hooks/use-session";
@@ -15,7 +16,6 @@ import {
 import type {
 	ActiveSubmissionType,
 	SubmissionFormData,
-	ValidationSettings,
 } from "../submission-form-types";
 import { computeSubmissionProgress } from "../submission-progress";
 import { useFirstAuthorAutofill } from "./use-first-author-autofill";
@@ -25,7 +25,7 @@ interface UseSubmissionFormArgs {
 	onSaveDraft?: (data: SubmissionFormData) => Promise<void>;
 	initialData?: Partial<SubmissionFormData>;
 	typeConfigs: ActiveSubmissionType[];
-	validationSettings: ValidationSettings;
+	validationSettings: SubmissionLimits;
 	guidelines?: string;
 	extractionEnabled?: boolean;
 	availableTracks: AvailableTrack[];

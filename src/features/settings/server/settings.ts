@@ -14,6 +14,7 @@ import {
 	type AppSettingsMap,
 	SUBMISSION_TYPE_KEYS,
 	SUBMISSION_TYPE_TO_KEY,
+	type SubmissionLimits,
 	type SubmissionTypeConfig,
 	type SubmissionTypeKey,
 } from "@/features/settings/types";
@@ -124,6 +125,27 @@ export async function getSettings<K extends keyof AppSettingsMap>(
 	}
 
 	return result;
+}
+
+export async function getSubmissionLimits(): Promise<SubmissionLimits> {
+	const settings = await getSettings([
+		"MIN_TITLE_LENGTH",
+		"MAX_TITLE_LENGTH",
+		"MIN_ABSTRACT_LENGTH",
+		"MAX_ABSTRACT_LENGTH",
+		"MIN_KEYWORDS",
+		"MAX_KEYWORDS",
+		"ENABLE_KEYWORDS",
+	]);
+	return {
+		minTitleLength: settings.MIN_TITLE_LENGTH,
+		maxTitleLength: settings.MAX_TITLE_LENGTH,
+		minAbstractLength: settings.MIN_ABSTRACT_LENGTH,
+		maxAbstractLength: settings.MAX_ABSTRACT_LENGTH,
+		minKeywords: settings.MIN_KEYWORDS,
+		maxKeywords: settings.MAX_KEYWORDS,
+		enableKeywords: settings.ENABLE_KEYWORDS,
+	};
 }
 
 export async function getSubmissionTypeConfigs(): Promise<{

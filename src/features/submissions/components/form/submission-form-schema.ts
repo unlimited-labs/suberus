@@ -1,7 +1,7 @@
 import { z } from "zod";
+import type { SubmissionLimits } from "@/features/settings/types";
 import { acknowledgmentSchema } from "@/features/submissions/validations";
 import { MAX_AUTHORS } from "@/shared/lib/author-schema";
-import type { ValidationSettings } from "./submission-form-types";
 
 /**
  * Form-level validation schema. Intentionally looser than
@@ -13,7 +13,7 @@ import type { ValidationSettings } from "./submission-form-types";
  * server-side (editing a FILE draft), so a metadata-only edit isn't blocked.
  */
 export function buildSubmissionFormSchema(
-	settings: ValidationSettings,
+	settings: SubmissionLimits,
 	hasExistingFile = false,
 ) {
 	return z
@@ -74,7 +74,7 @@ export function buildSubmissionFormSchema(
 }
 
 /** Abstract-length schema, applied to the content field for TEXT format only. */
-export function buildContentSchema(settings: ValidationSettings) {
+export function buildContentSchema(settings: SubmissionLimits) {
 	return z.object({
 		content: z
 			.string()
@@ -91,7 +91,7 @@ export function buildContentSchema(settings: ValidationSettings) {
 
 export function substituteGuidelines(
 	text: string,
-	settings: ValidationSettings,
+	settings: SubmissionLimits,
 ): string {
 	return text
 		.replace(/\{\{minTitleLength\}\}/g, String(settings.minTitleLength))

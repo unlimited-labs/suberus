@@ -6,6 +6,7 @@ import {
 	IconTags,
 } from "@tabler/icons-react";
 import { ExtractionOverlay } from "@/features/extraction/components/extraction-overlay";
+import type { SubmissionLimits } from "@/features/settings/types";
 import type { AvailableTrack } from "@/features/submissions/types";
 import { Form } from "@/shared/components/composable/form";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
@@ -29,7 +30,6 @@ import { SubmissionContentSection } from "./submission-content-section";
 import type {
 	ActiveSubmissionType,
 	SubmissionFormData,
-	ValidationSettings,
 } from "./submission-form-types";
 import { SubmissionProgressSidebar } from "./submission-progress-sidebar";
 import { SubmissionTypeSelector } from "./submission-type-selector";
@@ -41,7 +41,7 @@ interface SubmissionFormProps {
 	onSaveDraft?: (data: SubmissionFormData) => Promise<void>;
 	initialData?: Partial<SubmissionFormData>;
 	typeConfigs: ActiveSubmissionType[];
-	validationSettings: ValidationSettings;
+	validationSettings: SubmissionLimits;
 	guidelines?: string;
 	extractionEnabled?: boolean;
 	availableTracks: AvailableTrack[];

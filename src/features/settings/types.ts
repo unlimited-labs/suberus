@@ -29,6 +29,16 @@ export interface SubmissionTypeConfig {
 	enableAcknowledgment: boolean;
 }
 
+export interface SubmissionLimits {
+	minTitleLength: number;
+	maxTitleLength: number;
+	minAbstractLength: number;
+	maxAbstractLength: number;
+	minKeywords: number;
+	maxKeywords: number;
+	enableKeywords: boolean;
+}
+
 export interface ProgramQrSettings {
 	errorCorrectionLevel: "L" | "M" | "Q" | "H";
 	width: number;

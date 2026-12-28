@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SubmissionTypeConfig } from "@/features/settings/types";
+import type {
+	SubmissionTypeConfig,
+	SubmissionLimits,
+} from "@/features/settings/types";
 import type {
 	ActiveSubmissionType,
 	SubmissionFormData,
-	ValidationSettings,
 } from "../submission-form-types";
 import { useSubmissionForm } from "./use-submission-form";
 
@@ -60,7 +62,7 @@ const typeConfigs: ActiveSubmissionType[] = [
 	},
 ];
 
-const validationSettings: ValidationSettings = {
+const validationSettings: SubmissionLimits = {
 	minTitleLength: 10,
 	maxTitleLength: 200,
 	minAbstractLength: 500,

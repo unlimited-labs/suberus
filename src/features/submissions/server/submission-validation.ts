@@ -1,10 +1,13 @@
-import { getSetting, getSettings } from "@/features/settings/server/settings";
+import {
+	getSetting,
+	getSubmissionLimits,
+} from "@/features/settings/server/settings";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
+import type { SubmissionLimits } from "@/features/settings/types";
 import {
 	createDynamicSubmissionSchema,
 	DEFAULT_VALIDATION_LIMITS,
 	type SubmissionCreateInput,
-	type ValidationLimits,
 } from "@/features/submissions/validations";
 import type { SubmissionType } from "@/generated/prisma/enums";
 import { logger } from "@/logger";
@@ -20,26 +23,9 @@ type SubmissionContent = Pick<
 	"title" | "content" | "acknowledgment" | "authors" | "keywords" | "trackId"
 > & { type: SubmissionType };
 
-export async function getValidationLimits(): Promise<ValidationLimits> {
+export async function getValidationLimits(): Promise<SubmissionLimits> {
 	try {
-		const settings = await getSettings([
-			"MIN_TITLE_LENGTH",
-			"MAX_TITLE_LENGTH",
-			"MIN_ABSTRACT_LENGTH",
-			"MAX_ABSTRACT_LENGTH",
-			"MIN_KEYWORDS",
-			"MAX_KEYWORDS",
-			"ENABLE_KEYWORDS",
-		]);
-		return {
-			minTitleLength: settings.MIN_TITLE_LENGTH,
-			maxTitleLength: settings.MAX_TITLE_LENGTH,
-			minAbstractLength: settings.MIN_ABSTRACT_LENGTH,
-			maxAbstractLength: settings.MAX_ABSTRACT_LENGTH,
-			minKeywords: settings.MIN_KEYWORDS,
-			maxKeywords: settings.MAX_KEYWORDS,
-			enableKeywords: settings.ENABLE_KEYWORDS,
-		};
+		return await getSubmissionLimits();
 	} catch (err) {
 		// submissions_requirements reports these to an agent as conference policy,
 		// so a silent fallback would look authoritative.

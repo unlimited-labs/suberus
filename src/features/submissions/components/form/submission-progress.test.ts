@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type {
-	SubmissionFormData,
-	ValidationSettings,
-} from "./submission-form-types";
+import type { SubmissionLimits } from "@/features/settings/types";
+import type { SubmissionFormData } from "./submission-form-types";
 import { computeSubmissionProgress } from "./submission-progress";
 
-const settings: ValidationSettings = {
+const settings: SubmissionLimits = {
 	minTitleLength: 10,
 	maxTitleLength: 200,
 	minAbstractLength: 500,
