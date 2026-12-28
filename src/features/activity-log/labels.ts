@@ -44,6 +44,7 @@ const labels = {
 	MCP_CLIENT_REGISTERED: "MCP client registered",
 	MCP_CLIENT_UPDATED: "MCP client metadata changed",
 	SETTINGS_CONFERENCE_UPDATED: "Conference settings updated",
+	EMAIL_FAILED: "E-mail not delivered",
 } satisfies Record<ActivityType, string>;
 
 export const activityLabels = labels;

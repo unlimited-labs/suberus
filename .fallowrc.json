@@ -319,7 +319,10 @@
         "allow": ["shared", "settings", "activity-log", "auth"]
       },
       { "from": "tracks", "allow": ["shared", "auth", "reviews"] },
-      { "from": "email-templates", "allow": ["shared", "settings", "auth"] },
+      {
+        "from": "email-templates",
+        "allow": ["shared", "settings", "activity-log", "auth"]
+      },
       { "from": "install", "allow": ["shared", "settings", "auth"] },
       { "from": "submission-diff", "allow": ["shared", "settings", "auth"] },
       { "from": "finances", "allow": ["shared", "settings", "auth"] },

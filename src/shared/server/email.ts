@@ -1,10 +1,12 @@
 import { convert } from "html-to-text";
-import nodemailer from "nodemailer";
+import nodemailer, { type NodemailerError } from "nodemailer";
 import { z } from "zod";
 import { env } from "@/env.ts";
 import type { EmailEventType } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
+import { applyPlaceholders, escapeHtml } from "@/shared/lib/placeholders";
 import { prisma } from "@/shared/server/db.server";
+import { ensureQueueAndSend } from "@/shared/server/queue";
 
 /** Reads a string app-setting straight from the shared KV table; null means the
  * row is unset, an empty string means an admin deliberately cleared it.
@@ -36,15 +38,6 @@ async function resolveEmailFooter(): Promise<string> {
 	return footer.replace(/\{\{conferenceName\}\}/g, conferenceName);
 }
 
-function escapeHtml(str: string): string {
-	return str
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
-}
-
 const transporter = nodemailer.createTransport({
 	host: env.SMTP_HOST,
 	port: env.SMTP_PORT,
@@ -66,15 +59,22 @@ function textAlternative(html: string): string {
 	return convert(html, { wordwrap: false });
 }
 
+/** `refused`: this mail will never be taken. `deferred`: this one may be taken later. `unavailable`: no mail goes out now. */
+export function classifyMailFailure(
+	cause: unknown,
+): "refused" | "deferred" | "unavailable" {
+	// SAFETY: probing for nodemailer's markers, all of which may be absent.
+	const { code, permanent } = cause as Partial<NodemailerError>;
+	if (code !== "EENVELOPE" && code !== "EMESSAGE") return "unavailable";
+	return permanent === false ? "deferred" : "refused";
+}
+
 async function sendWithRetry<T>(send: () => Promise<T>): Promise<void> {
 	try {
 		await send();
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : "";
-		const transient =
-			msg.includes("Greeting never received") || msg.includes("ECONN");
-		if (!transient) throw err;
-		logger.warn(`[smtp] transient send error, retrying: ${msg}`);
+		if (classifyMailFailure(err) === "refused") throw err;
+		logger.warn("[smtp] transient send error, retrying:", err);
 		await new Promise((r) => setTimeout(r, 2_000));
 		await send();
 	}
@@ -124,58 +124,91 @@ export async function sendRawEmail(mail: RawEmail): Promise<void> {
 	});
 }
 
+async function fillTemplate(
+	template: { subject: string; body: string; isHtml: boolean },
+	variables: Record<string, string>,
+): Promise<Pick<RawEmail, "subject" | "html" | "text">> {
+	const subject = applyPlaceholders(template.subject, variables, false);
+	const body = applyPlaceholders(template.body, variables, template.isHtml);
+	const footer = await resolveEmailFooter();
+	if (template.isHtml) {
+		return {
+			subject,
+			html: footer ? `${body}<hr><p>${escapeHtml(footer)}</p>` : body,
+		};
+	}
+	return { subject, text: footer ? `${body}\n\n---\n${footer}` : body };
+}
+
+async function renderTemplateEmail(
+	eventType: EmailEventType,
+	to: string,
+	variables: Record<string, string>,
+): Promise<RawEmail | null> {
+	const template = await prisma.emailTemplate.findUnique({
+		where: { eventType },
+	});
+	if (!template?.isEnabled) return null;
+	return {
+		to,
+		cc: template.ccEmails,
+		bcc: template.bccEmails,
+		...(await fillTemplate(template, variables)),
+	};
+}
+
+// Their links are secrets that must not lie in job data, or the caller acts on the result.
+const SENT_DIRECTLY: ReadonlySet<EmailEventType> = new Set<EmailEventType>([
+	"PASSWORD_RESET",
+	"EMAIL_VERIFICATION",
+	"ACCOUNT_CREATED",
+	"ACCOUNT_CREATED_BY_ADMIN",
+	"INVITATION",
+	"REVIEWER_REMINDER",
+	"REVISION_REMINDER",
+	"DEADLINE_APPROACHING",
+]);
+
+export const EMAIL_QUEUE = "email";
+
+export interface EmailJobData {
+	eventType: EmailEventType;
+	mail: RawEmail;
+}
+
+async function queueEmail(data: EmailJobData): Promise<boolean> {
+	try {
+		// Backs off from half a minute to half an hour, about three hours in all.
+		const jobId = await ensureQueueAndSend(EMAIL_QUEUE, data, {
+			retryLimit: 10,
+			retryDelay: 30,
+			retryBackoff: true,
+			retryDelayMax: 1800,
+		});
+		return jobId !== null;
+	} catch (error) {
+		logger.warn("[email] queue unreachable, sending directly:", error);
+		return false;
+	}
+}
+
 /** Never throws (most callers are fire-and-forget notifications); returns
- * whether the mail reached the transport, for callers that report to a user. */
+ * whether the mail was queued or, for the {@link SENT_DIRECTLY} events, reached
+ * the transport, for callers that report to a user. */
 export async function sendEmail(
 	eventType: EmailEventType,
 	to: string,
 	variables: Record<string, string>,
 ): Promise<boolean> {
 	try {
-		const template = await prisma.emailTemplate.findUnique({
-			where: { eventType },
-		});
-
-		if (!template?.isEnabled) return false;
-
-		let subject = template.subject;
-		let body = template.body;
-
-		for (const [key, value] of Object.entries(variables)) {
-			const regex = new RegExp(`\\{\\{${key}\\}\\}`, "g");
-			// Function replacers avoid `$`-pattern interpretation in the value.
-			// HTML bodies escape the (often user-controlled) value to prevent
-			// markup/link injection; the subject is a plain-text header.
-			const bodyValue = template.isHtml ? escapeHtml(value) : value;
-			subject = subject.replace(regex, () => value);
-			body = body.replace(regex, () => bodyValue);
-		}
-
-		const footer = await resolveEmailFooter();
-		if (footer) {
-			if (template.isHtml) {
-				body += `<hr><p>${escapeHtml(footer)}</p>`;
-			} else {
-				body += `\n\n---\n${footer}`;
-			}
-		}
-
-		const replyTo = await resolveReplyTo();
-
-		await sendWithRetry(() =>
-			transporter.sendMail({
-				from: SENDER,
-				to,
-				cc: template.ccEmails.length > 0 ? template.ccEmails : undefined,
-				bcc: template.bccEmails.length > 0 ? template.bccEmails : undefined,
-				replyTo: replyTo || undefined,
-				subject,
-				...(template.isHtml
-					? { html: body, text: textAlternative(body) }
-					: { text: body }),
-				headers: e2eHeaders(to),
-			}),
-		);
+		const mail = await renderTemplateEmail(eventType, to, variables);
+		if (!mail) return false;
+		if (
+			!SENT_DIRECTLY.has(eventType) &&
+			(await queueEmail({ eventType, mail }))
+		)
+			return true;
+		await sendWithRetry(() => sendRawEmail(mail));
 		logger.info(`[email] sent ${eventType} to ${to}`);
 		return true;
 	} catch (error) {
@@ -230,35 +263,19 @@ export async function sendTestEmail(
 	isHtml: boolean,
 	placeholders: Record<string, string>,
 ): Promise<void> {
-	let resolvedSubject = `[TEST] ${subject}`;
-	let resolvedBody = body;
-
-	for (const [key, value] of Object.entries(placeholders)) {
-		const regex = new RegExp(`\\{\\{${key}\\}\\}`, "g");
-		const bodyValue = isHtml ? escapeHtml(value) : value;
-		resolvedSubject = resolvedSubject.replace(regex, () => value);
-		resolvedBody = resolvedBody.replace(regex, () => bodyValue);
-	}
-
-	const footer = await resolveEmailFooter();
-	if (footer) {
-		if (isHtml) {
-			resolvedBody += `<hr><p>${escapeHtml(footer)}</p>`;
-		} else {
-			resolvedBody += `\n\n---\n${footer}`;
-		}
-	}
-
+	const { subject: filledSubject, ...content } = await fillTemplate(
+		{ subject, body, isHtml },
+		placeholders,
+	);
 	const replyTo = await resolveReplyTo();
 
 	const mailOptions = {
 		from: SENDER,
 		to,
 		replyTo: replyTo || undefined,
-		subject: resolvedSubject,
-		...(isHtml
-			? { html: resolvedBody, text: textAlternative(resolvedBody) }
-			: { text: resolvedBody }),
+		subject: `[TEST] ${filledSubject}`,
+		text: content.html && textAlternative(content.html),
+		...content,
 	};
 
 	// Use a direct transport with retry for one-off test emails

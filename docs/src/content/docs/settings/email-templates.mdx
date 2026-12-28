@@ -93,6 +93,17 @@ Each email opens in an editor with these fields:
 | **Exhibitor Approved** | Exhibitor | When their application is approved (see **[Exhibitors](/managing/exhibitors/)**) |
 | **Exhibitor Rejected** | Exhibitor | When their application is rejected |
 
+## When the mail server is down
+
+Automatic emails wait in a queue. If the mail server does not answer, Suberus tries
+again with growing pauses for about three hours, so a short outage only delays them. An
+email that still cannot be sent, or that the server refuses, shows up as **E-mail not
+delivered** in the [activity log](/managing/activity-log/).
+
+Reminders are tried again on the next run. Account emails (welcome, password reset,
+address verification, invitations) are sent once, right away: ask for a new link or
+resend the invitation if one does not arrive.
+
 ## Related
 
 <CardGrid>

@@ -6,6 +6,7 @@ const QUEUES = [
 	"extraction",
 	"autoplan",
 	"bulk-email",
+	"email",
 	"announcement-publish",
 	"submission-diff",
 	"document-generate",
@@ -64,6 +65,14 @@ export interface QueueSendOptions {
 // pg-boss refreshes this itself, so a job orphaned by a restart is retried within
 // minutes instead of after expireInSeconds. Above the longest event-loop block (autoplan).
 const HEARTBEAT_SECONDS = 120;
+
+/** Needs a worker registered with `includeMetadata`. */
+export function isLastAttempt(job: {
+	retryCount: number;
+	retryLimit: number;
+}): boolean {
+	return job.retryCount >= job.retryLimit;
+}
 
 // A Shared service answers 503 when busy; background jobs back off and retry instead of failing.
 export const SHARED_SERVICE_BATCH_RETRY = {

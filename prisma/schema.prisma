@@ -413,6 +413,8 @@ enum ActivityType {
   MCP_CLIENT_UPDATED
   // Settings
   SETTINGS_CONFERENCE_UPDATED
+  // E-mail
+  EMAIL_FAILED
 }
 
 model ActivityLog {

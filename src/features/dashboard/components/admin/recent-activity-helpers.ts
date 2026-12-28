@@ -45,7 +45,8 @@ export function getEventIcon(type: string) {
 	if (type.startsWith("SUBMISSION_")) return IconFileText;
 	if (type.startsWith("REVIEW_")) return IconEye;
 	if (type.startsWith("DECISION_")) return IconGavel;
-	if (type.startsWith("INVITATION_")) return IconMail;
+	if (type.startsWith("INVITATION_") || type === "EMAIL_FAILED")
+		return IconMail;
 	if (type.startsWith("FEE_")) return IconCash;
 	if (type.startsWith("MCP_")) return IconPlug;
 	return IconFileText;
@@ -59,6 +60,7 @@ export function getEventColor(type: string): string {
 	if (type === "DECISION_DESK_REJECT") return "text-red-600";
 	if (type === "DECISION_DESK_ACCEPT") return "text-green-600";
 	if (type === "FEE_MARKED_UNPAID") return "text-red-600";
+	if (type === "EMAIL_FAILED") return "text-red-600";
 
 	if (type.startsWith("USER_")) return "text-indigo-600";
 	if (type.startsWith("SUBMISSION_")) return "text-blue-600";
@@ -144,6 +146,10 @@ const descriptionRenderers = {
 		if (!base) return null;
 		return changed ? `${base} · Changed: ${changed}` : base;
 	},
+	EMAIL_FAILED: (e) =>
+		e.detail
+			? `${str(e.detail.subject)} → ${str(e.detail.email)} · ${str(e.detail.reason)}`
+			: null,
 	SETTINGS_CONFERENCE_UPDATED: (e) => list(e.detail?.changedFields) ?? null,
 	USER_BILLING_DETAILS_UPDATED: (e) => {
 		const changes = billingChangesSchema.safeParse(e.detail?.changes);
