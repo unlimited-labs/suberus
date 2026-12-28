@@ -4,7 +4,6 @@ import { logActivity } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
 import { getSetting } from "@/features/settings/server/settings";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
-import { isNonSubmittable } from "@/features/submissions/submittable";
 import { canAssignReviewer } from "@/features/workflow";
 import {
 	checkAndTriggerReviewCompletion,
@@ -12,6 +11,7 @@ import {
 	executeSubmissionTransition,
 	revertToPreReviewIfNoReviewers,
 } from "@/features/workflow/server/workflow";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 import type {
 	AssignmentStatus,
 	SubmissionType,

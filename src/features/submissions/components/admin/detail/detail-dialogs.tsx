@@ -27,6 +27,7 @@ interface DetailDialogsProps {
 	canMakeDecision: boolean;
 	submission: Pick<EditorSubmission, "id" | "title" | "currentVersionNumber">;
 	submitter: { id: string; firstName: string | null; lastName: string | null };
+	users: ComponentProps<typeof ChangeSubmitterDialog>["users"];
 	requiredReviewers: number;
 	reviewDeadlineDays: number;
 	currentRoundReviews: EditorReview[];
@@ -46,6 +47,7 @@ export function DetailDialogs({
 	canMakeDecision,
 	submission,
 	submitter,
+	users,
 	requiredReviewers,
 	reviewDeadlineDays,
 	currentRoundReviews,
@@ -135,6 +137,7 @@ export function DetailDialogs({
 				open={activeDialog === "changeSubmitter"}
 				submissionId={submission.id}
 				submissionTitle={submission.title}
+				users={users}
 			/>
 
 			<SubmissionDeleteDialog

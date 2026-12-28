@@ -34,3 +34,17 @@ it("a bulk assignment names the submissions that got no reviewer", async () => {
 	expect(again.assigned).toBe(0);
 	expect(again.errors).toEqual([expect.stringMatching(/^"Dendrites": ./)]);
 });
+
+it("a bulk change leaves out entries that are decided elsewhere", async () => {
+	const admin = await createUser("ADMIN");
+	const { id } = await createSubmission(admin.id, {
+		type: "EXHIBITOR",
+		status: "AWAITING_DECISION",
+		title: "ACME",
+	});
+
+	const { errors } = await bulkChangeStatus([id], "ACCEPTED", admin.id);
+
+	expect(errors).toEqual([expect.stringMatching(/^"ACME": Exhibitor entries/)]);
+	expect(await statusOf(id)).toBe("AWAITING_DECISION");
+});

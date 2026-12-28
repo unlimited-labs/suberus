@@ -16,7 +16,6 @@ import type { SubmissionTypeConfig } from "@/features/settings/types";
 import {
 	adminEditSubmissionFn,
 	adminSubmitDraftFn,
-	submissionKeys,
 } from "@/features/submissions/api/admin-submissions";
 import {
 	adminUploadSubmissionFile,
@@ -26,6 +25,7 @@ import {
 	uploadSubmissionFile,
 } from "@/features/submissions/api/submissions";
 import type { AvailableTrack } from "@/features/submissions/types";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { typeLabels } from "@/shared/lib/labels/submission";
 import {

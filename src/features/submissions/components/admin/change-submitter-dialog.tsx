@@ -1,15 +1,12 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	changeSubmitterFn,
-	submissionKeys,
-} from "@/features/submissions/api/admin-submissions";
+import { changeSubmitterFn } from "@/features/submissions/api/admin-submissions";
 import {
 	filterPeople,
 	PersonPickerList,
 } from "@/features/submissions/components/admin/person-picker-list";
-import { adminUsersQueryOptions } from "@/features/users/api/users";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -24,11 +21,23 @@ import { Label } from "@/shared/ui/label";
 
 const MAX_RESULTS = 20;
 
+interface SubmitterCandidate {
+	id: string;
+	firstName: string | null;
+	lastName: string | null;
+	email: string;
+	affiliation: string | null;
+	role: string;
+	isActive: boolean;
+}
+
 interface ChangeSubmitterDialogProps {
 	submissionId: string;
 	submissionTitle: string;
 	currentSubmitterId: string;
 	currentSubmitterName: string;
+	/** From the route: the user list belongs to another feature. */
+	users: { data?: SubmitterCandidate[]; isLoading: boolean };
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onChanged?: () => void;
@@ -39,6 +48,7 @@ export function ChangeSubmitterDialog({
 	submissionTitle,
 	currentSubmitterId,
 	currentSubmitterName,
+	users,
 	open,
 	onOpenChange,
 	onChanged,
@@ -47,12 +57,7 @@ export function ChangeSubmitterDialog({
 	const [search, setSearch] = useState("");
 	const [pendingUserId, setPendingUserId] = useState<string | null>(null);
 
-	const { data: users = [], isLoading } = useQuery({
-		...adminUsersQueryOptions(),
-		enabled: open,
-	});
-
-	const rows = users
+	const rows = (users.data ?? [])
 		.filter((u) => u.isActive && u.id !== currentSubmitterId)
 		.map((u) => ({
 			id: u.id,
@@ -119,7 +124,7 @@ export function ChangeSubmitterDialog({
 							actionLabel="Make submitter"
 							emptyLabel="No users found"
 							emptySearchLabel="No users found matching search"
-							isLoading={isLoading}
+							isLoading={users.isLoading}
 							onSearchChange={setSearch}
 							onSelect={handleSelect}
 							optionTestId="submitter-option"

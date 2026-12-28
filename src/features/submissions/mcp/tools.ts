@@ -23,7 +23,7 @@ import {
 } from "@/features/submissions/validations";
 import {
 	deskAcceptSubmission,
-	exhibitorGuard,
+	refuseUndecidable,
 } from "@/features/workflow/server/decisions";
 import { deskDecisionInput } from "@/features/workflow/validations";
 import {
@@ -170,7 +170,7 @@ const deskAccept = defineTool({
 		if (!(await getSubmissionForEditor(input.submissionId))) {
 			throw new Response("Submission not found", { status: 404 });
 		}
-		const blocked = await exhibitorGuard(input.submissionId);
+		const blocked = await refuseUndecidable(input.submissionId);
 		if (blocked) return blocked;
 		return deskAcceptSubmission(input.submissionId, actor.id, input.reason);
 	},

@@ -10,11 +10,11 @@ import {
 	submissionAssignmentsQueryOptions,
 } from "@/features/reviews/api/assignments";
 import { assignmentStatusVariants } from "@/features/reviews/labels";
-import { submissionKeys } from "@/features/submissions/api/admin-submissions";
 import {
 	filterPeople,
 	PersonPickerList,
 } from "@/features/submissions/components/admin/person-picker-list";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";

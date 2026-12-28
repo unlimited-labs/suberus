@@ -4,6 +4,7 @@ import {
 } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
 import type { SubmissionEvent, TransitionResult } from "@/features/workflow";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 import type {
 	EditorDecisionType,
 	EmailEventType,
@@ -78,20 +79,18 @@ async function decide(input: EditorDecisionInput): Promise<TransitionResult> {
 	return result;
 }
 
-// Exhibitor entries are decided via the exhibitor approval flow, which also
-// updates Exhibitor.status and notifies the exhibitor — block direct desk
-// decisions and overrides at the API and MCP surfaces (the exhibitor flow calls
-// the lib functions directly, so it is unaffected by this guard).
-export async function exhibitorGuard(
+/**
+ * Why an editor may not decide this submission, or null. For the API and MCP
+ * surfaces: the exhibitor flow calls the functions below directly.
+ */
+export async function refuseUndecidable(
 	submissionId: string,
 ): Promise<TransitionResult | null> {
 	const submission = await prisma.submission.findUnique({
 		where: { id: submissionId },
 		select: { type: true, status: true },
 	});
-	if (submission?.type !== "EXHIBITOR" && submission?.type !== "INVITED") {
-		return null;
-	}
+	if (!submission || !isNonSubmittable(submission.type)) return null;
 	return {
 		success: false,
 		fromState: submission.status,

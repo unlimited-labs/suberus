@@ -9,7 +9,7 @@ import {
 	confirmConditionsMet,
 	deskAcceptSubmission,
 	deskRejectSubmission,
-	exhibitorGuard,
+	refuseUndecidable,
 	overrideDecision,
 	submitEditorDecision,
 } from "@/features/workflow/server/decisions";
@@ -38,7 +38,7 @@ export const deskAcceptFn = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(deskDecisionInput)
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const blocked = await exhibitorGuard(data.submissionId);
+		const blocked = await refuseUndecidable(data.submissionId);
 		if (blocked) return blocked;
 		return deskAcceptSubmission(
 			data.submissionId,
@@ -51,7 +51,7 @@ export const deskRejectFn = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(deskDecisionInput)
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const blocked = await exhibitorGuard(data.submissionId);
+		const blocked = await refuseUndecidable(data.submissionId);
 		if (blocked) return blocked;
 		return deskRejectSubmission(
 			data.submissionId,
@@ -64,7 +64,7 @@ export const submitEditorDecisionFn = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(editorDecisionInput.extend({ submissionId: z.uuid() }))
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const blocked = await exhibitorGuard(data.submissionId);
+		const blocked = await refuseUndecidable(data.submissionId);
 		if (blocked) return blocked;
 		return submitEditorDecision(
 			data.submissionId,
@@ -96,7 +96,7 @@ export const editorOverrideFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const blocked = await exhibitorGuard(data.submissionId);
+		const blocked = await refuseUndecidable(data.submissionId);
 		if (blocked) return blocked;
 		return overrideDecision(data.submissionId, context.user.id, data.reasoning);
 	});

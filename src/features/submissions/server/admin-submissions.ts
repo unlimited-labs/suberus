@@ -22,16 +22,16 @@ import {
 	adminEditSubmission,
 	authorSnapshotQuery,
 } from "@/features/submissions/server/submissions";
-import {
-	isNonSubmittable,
-	NON_SUBMITTABLE_TYPES,
-} from "@/features/submissions/submittable";
 import type {
 	adminSubmissionsListInput,
 	submissionUpdateInput,
 } from "@/features/submissions/validations";
 import { hasMinReviewers } from "@/features/workflow/guards";
-import { submitEditorDecision } from "@/features/workflow/server/decisions";
+import {
+	refuseUndecidable,
+	submitEditorDecision,
+} from "@/features/workflow/server/decisions";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 import type {
 	SubmissionStatus,
 	SubmissionType,
@@ -776,33 +776,15 @@ export async function bulkChangeStatus(
 	let updated = 0;
 	const errors: string[] = [];
 
-	// EXHIBITOR decisions must go through the exhibitor approve/reject flow,
-	// which also updates Exhibitor.status and sends exhibitor emails. INVITED
-	// placeholders have no decision to make at all.
-	const undecidable = await prisma.submission.findMany({
-		where: {
-			id: { in: submissionIds },
-			type: { in: NON_SUBMITTABLE_TYPES },
-		},
-		select: { id: true, title: true, type: true },
-	});
-	const undecidableIds = new Set(undecidable.map((s) => s.id));
-	for (const s of undecidable) {
-		errors.push(
-			s.type === "EXHIBITOR"
-				? `"${s.title}" is an exhibitor presentation — decide it via the exhibitor approve/reject flow`
-				: `"${s.title}" is an invited talk — it is managed in the programme planner`,
-		);
-	}
-
 	for (const id of submissionIds) {
-		if (undecidableIds.has(id)) continue;
-		const result = await submitEditorDecision(
-			id,
-			triggeredBy,
-			option.decision,
-			`Bulk status change to ${targetStatus}`,
-		);
+		const result =
+			(await refuseUndecidable(id)) ??
+			(await submitEditorDecision(
+				id,
+				triggeredBy,
+				option.decision,
+				`Bulk status change to ${targetStatus}`,
+			));
 
 		if (!result.success) {
 			const submission = await prisma.submission.findUnique({

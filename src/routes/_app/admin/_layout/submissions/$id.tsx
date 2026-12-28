@@ -23,6 +23,7 @@ import { useAdminSubmissionDetail } from "@/features/submissions/hooks/use-admin
 import { useSubmissionTransitions } from "@/features/submissions/hooks/use-submission-transitions";
 import { typeLabels } from "@/features/submissions/labels";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
+import { adminUsersQueryOptions } from "@/features/users/api/users";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -53,6 +54,11 @@ function SubmissionDetailPage() {
 	const [activeDialog, setActiveDialog] = useState<SubmissionDialogKind | null>(
 		null,
 	);
+
+	const users = useQuery({
+		...adminUsersQueryOptions(),
+		enabled: activeDialog === "changeSubmitter",
+	});
 
 	if (detail.status === "not-found") {
 		return (
@@ -191,6 +197,7 @@ function SubmissionDetailPage() {
 				revisionUploaded={revisionUploaded}
 				submission={submission}
 				submitter={submitter}
+				users={users}
 			/>
 		</div>
 	);

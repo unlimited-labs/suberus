@@ -7,7 +7,6 @@ import {
 	authMiddleware,
 } from "@/features/auth/server/middleware";
 import { getActiveSubmissionTypes } from "@/features/settings/server/settings";
-import { submissionKeys } from "@/features/submissions/api/admin-submissions";
 import {
 	checkEmailVerified,
 	checkSubmissionWindow,
@@ -35,6 +34,7 @@ import {
 	submissionIdInput,
 	keywordListSchema,
 } from "@/features/submissions/validations";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { logger } from "@/logger";
 import { authorListSchema } from "@/shared/lib/author-schema";
 import { prisma } from "@/shared/server/db.server";

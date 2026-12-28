@@ -1,7 +1,5 @@
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { adminSettingQueryOptions } from "@/features/settings/api/settings";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import type { SubmissionTypeConfig } from "@/features/settings/types";
-import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
 import { editorSubmissionQueryOptions } from "@/features/submissions/api/admin-submissions";
 import {
 	type ActionAvailability,
@@ -43,19 +41,15 @@ export function useAdminSubmissionDetail(
 ): AdminSubmissionDetail {
 	const { data } = useSuspenseQuery(editorSubmissionQueryOptions(id));
 
-	const configKey = data
-		? SUBMISSION_TYPE_TO_KEY[data.submission.type]
-		: undefined;
-	const { data: config } = useQuery({
-		...adminSettingQueryOptions(
-			configKey ?? "SUBMISSION_TYPE_ORAL_PRESENTATION",
-		),
-		enabled: !!configKey,
-	});
+	if (!data) return { status: "not-found" };
 
-	if (!data || !config) return { status: "not-found" };
-
-	const { submission, assignments, reviews, activityHistory } = data;
+	const {
+		submission,
+		typeConfig: config,
+		assignments,
+		reviews,
+		activityHistory,
+	} = data;
 	const availability = getActionAvailability(submission, config);
 	const { currentRoundAssignments, completedAssignments, progress } =
 		computeReviewProgress(assignments, submission.currentRound);

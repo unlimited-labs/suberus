@@ -84,7 +84,6 @@ vi.mock("@/features/settings/api/settings", () => ({
 vi.mock("@/features/submissions/api/admin-submissions", () => ({
 	adminEditSubmissionFn: vi.fn(async () => ({ success: true })),
 	adminSubmitDraftFn: vi.fn(async () => ({ success: true })),
-	submissionKeys: { all: ["submissions"] },
 }));
 vi.mock("@/features/submissions/api/submissions", () => ({
 	adminUploadSubmissionFile: vi.fn(),

@@ -7,8 +7,8 @@ import {
 	SubmissionEditView,
 } from "@/features/submissions/components/form/submission-edit-view";
 import { toFormAuthors } from "@/features/submissions/components/revise/revise-helpers";
-import { isNonSubmittable } from "@/features/submissions/submittable";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 
 export const Route = createFileRoute("/_app/submissions/$id_/edit")({
 	staticData: { title: "Edit submission" },

@@ -26,6 +26,7 @@ import {
 	submissionIdInput,
 	submissionStatusFilterSchema,
 } from "@/features/submissions/validations";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { MAX_BULK_ITEMS } from "@/shared/lib/validations/zod-helpers";
 
 export const getAdminSubmissionsFn = createServerFn({ method: "GET" })
@@ -102,11 +103,6 @@ export const bulkChangeStatusFn = createServerFn({ method: "POST" })
 	.handler(async ({ data, context }) => {
 		return bulkChangeStatus(data.submissionIds, data.status, context.user.id);
 	});
-
-export const submissionKeys = {
-	all: ["submissions"] as const,
-	one: (id: string) => [...submissionKeys.all, id] as const,
-};
 
 export const adminSubmissionsQueryOptions = () =>
 	queryOptions({

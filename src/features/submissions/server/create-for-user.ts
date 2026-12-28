@@ -10,8 +10,8 @@ import {
 } from "@/features/submissions/server/submissions";
 import { issueUploadLink } from "@/features/submissions/server/upload-link";
 import { assertAcceptsFile } from "@/features/submissions/server/upload-target";
-import { isNonSubmittable } from "@/features/submissions/submittable";
 import type { SubmissionCreateInput } from "@/features/submissions/validations";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 import { prisma } from "@/shared/server/db.server";
 
 /** Multipart POST target, field name `file`; the token is the whole authority. */

@@ -15,7 +15,7 @@ import {
 	getSubmissionAssignments,
 	type ReviewerAssignment,
 } from "@/features/reviews/server/assignments";
-import { submissionKeys } from "@/features/submissions/api/admin-submissions";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { prisma } from "@/shared/server/db.server";
 
 export type { AssignmentWithReviewer, AvailableReviewer, ReviewerAssignment };
