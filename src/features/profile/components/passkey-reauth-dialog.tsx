@@ -1,6 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useSession } from "@/shared/hooks/use-session";
 import { authClient } from "@/shared/lib/auth-client";
 import { Button } from "@/shared/ui/button";
@@ -44,7 +43,6 @@ export function PasskeyReauthDialog({
 			await refetchSession();
 			onReauthenticated();
 		},
-		onError: (e: Error) => toast.error(e.message),
 	});
 
 	const close = () => {

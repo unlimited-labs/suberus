@@ -65,7 +65,6 @@ export function PasskeySection() {
 			toast.success("Passkey removed");
 			await invalidate();
 		},
-		onError: (e: Error) => toast.error(e.message),
 	});
 
 	return (

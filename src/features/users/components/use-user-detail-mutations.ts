@@ -74,9 +74,7 @@ export function useUserDetailMutations(user: AdminUserDetail) {
 				);
 			}
 		},
-		onError: () => {
-			toast.error("Failed to send set-password link");
-		},
+		meta: { errorMessage: "Failed to send set-password link" },
 	});
 
 	const handleMarkFeePaid = () => {

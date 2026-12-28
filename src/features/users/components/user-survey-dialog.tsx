@@ -4,6 +4,7 @@ import { saveAdminUserSurveyAnswersFn } from "@/features/survey/api/survey";
 import { SurveyAnswersForm } from "@/features/survey/components/survey-answers-form";
 import { adminUserDetailQueryOptions } from "@/features/users/api/users";
 import type { SurveyQuestionType } from "@/generated/prisma/enums";
+import { getErrorMessage } from "@/shared/lib/error-message";
 import {
 	Dialog,
 	DialogContent,
@@ -50,8 +51,8 @@ export function UserSurveyDialog({
 			});
 			toast.success("Survey answers updated");
 			onOpenChange(false);
-		} catch {
-			toast.error("Failed to update survey answers");
+		} catch (error) {
+			toast.error(getErrorMessage(error, "Failed to update survey answers"));
 		}
 	};
 

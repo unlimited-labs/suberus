@@ -4,7 +4,6 @@ import {
 	useSuspenseQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	feeCurrencyQueryOptions,
 	feeTypesQueryOptions,
@@ -55,7 +54,7 @@ export function UserFeeBadgeCell({
 			});
 			setOpen(false);
 		},
-		onError: () => toast.error("Could not update the fee status"),
+		meta: { errorMessage: "Could not update the fee status" },
 	});
 
 	const paid = user.fee?.paid ?? false;

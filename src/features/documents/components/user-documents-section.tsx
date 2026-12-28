@@ -1,15 +1,10 @@
 import { IconFileCertificate, IconFilePlus } from "@tabler/icons-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
-import {
-	adminUserDocumentsQueryOptions,
-	deleteDocumentFn,
-} from "@/features/documents/api/documents";
-import { ConfirmDeleteDialog } from "@/features/documents/components/confirm-delete-dialog";
+import { adminUserDocumentsQueryOptions } from "@/features/documents/api/documents";
 import { DocumentCard } from "@/features/documents/components/document-card";
+import { DocumentDeleteDialog } from "@/features/documents/components/document-delete-dialog";
 import { UserDocumentDialog } from "@/features/documents/components/user-document-dialog";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { SectionCard } from "@/shared/ui/section-card";
@@ -27,31 +22,13 @@ export function UserDocumentsSection({
 	addOpen,
 	onAddOpenChange,
 }: UserDocumentsSectionProps) {
-	const queryClient = useQueryClient();
 	const [deletingId, setDeletingId] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
 
 	const { data: documents = [] } = useQuery({
 		...adminUserDocumentsQueryOptions(userId),
 		refetchInterval: (query) =>
 			query.state.data?.some((d) => d.status === "PENDING") ? 2000 : false,
 	});
-
-	const handleDelete = async () => {
-		if (!deletingId) return;
-		setBusy(true);
-		try {
-			await deleteDocumentFn({ data: { id: deletingId } });
-			await queryClient.invalidateQueries({
-				queryKey: adminUserDocumentsQueryOptions(userId).queryKey,
-			});
-			setDeletingId(null);
-			toast.success("Document deleted");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to delete"));
-		}
-		setBusy(false);
-	};
 
 	return (
 		<SectionCard
@@ -105,15 +82,9 @@ export function UserDocumentsSection({
 				userName={userName}
 			/>
 
-			<ConfirmDeleteDialog
-				busy={busy}
-				description="This removes the generated file. The participant will no longer see it."
-				onConfirm={handleDelete}
-				onOpenChange={(o) => {
-					if (!o) setDeletingId(null);
-				}}
-				open={deletingId !== null}
-				title="Delete document?"
+			<DocumentDeleteDialog
+				documentId={deletingId}
+				onClose={() => setDeletingId(null)}
 			/>
 		</SectionCard>
 	);

@@ -26,7 +26,6 @@ import {
 } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { useAdminAuth } from "@/shared/hooks/use-admin-auth";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { BulkActionDialog, BulkActionsToolbar } from "@/shared/ui/data-table";
 import type { AppTable } from "@/shared/ui/data-table/table-features";
 import {
@@ -100,8 +99,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 			});
 			navigate({ to: "/admin/bulk-email/$id", params: { id: campaignId } });
 		},
-		onError: (e) =>
-			toast.error(getErrorMessage(e, "Failed to start bulk email")),
+		meta: { errorMessage: "Failed to start bulk email" },
 	});
 
 	const announcementDraftMutation = useMutation({
@@ -116,8 +114,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 				params: { id: announcementId },
 			});
 		},
-		onError: (e) =>
-			toast.error(getErrorMessage(e, "Failed to start announcement")),
+		meta: { errorMessage: "Failed to start announcement" },
 	});
 
 	if (selectedCount === 0) return null;

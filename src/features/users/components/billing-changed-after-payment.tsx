@@ -1,6 +1,5 @@
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { BILLING_AUDIT_LABELS } from "@/features/settings/billing-details-rules";
 import {
 	acknowledgeAdminUserBillingChange,
@@ -10,7 +9,6 @@ import { CHANGED_AFTER_PAYMENT_LABEL } from "@/features/users/labels";
 import type { AdminUserDetail } from "@/features/users/server/users";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import type { BillingChanges } from "@/shared/lib/billing-changes";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { lookup } from "@/shared/lib/lookup";
 import {
 	Alert,
@@ -61,8 +59,7 @@ export function BillingChangedAfterPayment({
 			queryClient.invalidateQueries({
 				queryKey: adminUsersQueryOptions().queryKey,
 			}),
-		onError: (error) =>
-			toast.error(getErrorMessage(error, "Could not acknowledge the change")),
+		meta: { errorMessage: "Could not acknowledge the change" },
 	});
 	if (!user.billingChangedAfterPaymentAt) return null;
 	const seenUntil =

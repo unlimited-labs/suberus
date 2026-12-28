@@ -9,7 +9,6 @@ import {
 import { userDisplayName } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface UserDeleteDialogProps {
 	user: AdminUser;
@@ -40,9 +39,7 @@ export function UserDeleteDialog({
 			toast.success("User deleted");
 			navigate({ to: "/admin/users" });
 		},
-		onError: (error) => {
-			toast.error(getErrorMessage(error, "Failed to delete user"));
-		},
+		meta: { errorMessage: "Failed to delete user" },
 	});
 
 	const displayName = userDisplayName(user);

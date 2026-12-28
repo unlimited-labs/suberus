@@ -8,12 +8,12 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 beforeEach(() => vi.clearAllMocks());
 
-async function fail(options: MutationOptions) {
+async function fail(options: MutationOptions, message = "You cannot do that") {
 	const { queryClient } = getContext();
 	await queryClient
 		.getMutationCache()
 		.build(queryClient, {
-			mutationFn: () => Promise.reject(new Error("You cannot do that")),
+			mutationFn: () => Promise.reject(new Error(message)),
 			...options,
 		})
 		.execute(undefined)
@@ -23,6 +23,16 @@ async function fail(options: MutationOptions) {
 it("shows the server's reason when a mutation does not handle its error", async () => {
 	await fail({});
 	expect(toast.error).toHaveBeenCalledExactlyOnceWith("You cannot do that");
+});
+
+it("falls back to the mutation's own text when the error has none", async () => {
+	const meta = { errorMessage: "Failed to delete" };
+	await fail({ meta });
+	await fail({ meta }, "");
+	expect(vi.mocked(toast.error).mock.calls).toEqual([
+		["You cannot do that"],
+		["Failed to delete"],
+	]);
 });
 
 it.each([

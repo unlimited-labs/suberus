@@ -1,5 +1,5 @@
 import { IconCheck, IconFilePlus, IconUpload } from "@tabler/icons-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -16,7 +16,6 @@ import {
 	DocumentDeliveryFields,
 } from "@/features/documents/components/document-delivery-fields";
 import { ResolutionPreviewCard } from "@/features/documents/components/resolution-preview-card";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import {
 	Dialog,
@@ -58,7 +57,6 @@ export function UserDocumentDialog({
 	const [file, setFile] = useState<File | null>(null);
 	const [title, setTitle] = useState("");
 	const [delivery, setDelivery] = useState(DEFAULT_DELIVERY);
-	const [busy, setBusy] = useState(false);
 
 	const { data: templates = [] } = useQuery(documentTemplatesQueryOptions());
 	const { data: preview, isFetching: previewLoading } = useQuery(
@@ -68,7 +66,8 @@ export function UserDocumentDialog({
 	const missing = preview?.missing ?? [];
 	const canGenerate =
 		Boolean(templateId) && !previewLoading && missing.length === 0;
-	const canUpload = Boolean(file) && title.trim() !== "";
+	const GenerateIcon = canGenerate ? IconCheck : IconFilePlus;
+	const canUpload = file !== null && title.trim() !== "";
 
 	const reset = () => {
 		setTemplateId(null);
@@ -86,33 +85,29 @@ export function UserDocumentDialog({
 		onOpenChange(false);
 	};
 
-	const handleGenerate = async () => {
-		if (!templateId) return;
-		setBusy(true);
-		try {
-			await generateDocumentFn({ data: { userId, templateId } });
-			await finish("Document is being generated");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to generate document"));
-		}
-		setBusy(false);
-	};
+	const generation = useMutation({
+		mutationFn: () =>
+			generateDocumentFn({ data: { userId, templateId: templateId ?? "" } }),
+		onSuccess: () => finish("Document is being generated"),
+		meta: { errorMessage: "Failed to generate document" },
+	});
 
-	const handleUpload = async () => {
-		if (!file || !title.trim()) return;
-		setBusy(true);
-		try {
-			const form = new FormData();
-			form.set("file", file);
-			form.set("userId", userId);
-			form.set("title", title.trim());
-			appendDelivery(form, delivery);
-			await uploadDocumentFn({ data: form });
-			await finish("Document uploaded");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to upload document"));
-		}
-		setBusy(false);
+	const upload = useMutation({
+		mutationFn: (form: FormData) => uploadDocumentFn({ data: form }),
+		onSuccess: () => finish("Document uploaded"),
+		meta: { errorMessage: "Failed to upload document" },
+	});
+
+	const busy = generation.isPending || upload.isPending;
+
+	const handleUpload = () => {
+		if (!canUpload) return;
+		const form = new FormData();
+		form.set("file", file);
+		form.set("userId", userId);
+		form.set("title", title.trim());
+		appendDelivery(form, delivery);
+		upload.mutate(form);
 	};
 
 	return (
@@ -218,13 +213,9 @@ export function UserDocumentDialog({
 						<Button
 							data-testid="generate-document-button"
 							disabled={!canGenerate || busy}
-							onClick={handleGenerate}
+							onClick={() => generation.mutate()}
 						>
-							{canGenerate ? (
-								<IconCheck className="mr-2 size-4" />
-							) : (
-								<IconFilePlus className="mr-2 size-4" />
-							)}
+							<GenerateIcon className="mr-2 size-4" />
 							{busy ? "Generating…" : "Generate"}
 						</Button>
 					) : (

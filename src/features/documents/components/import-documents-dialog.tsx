@@ -1,5 +1,5 @@
 import { IconUpload } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,6 @@ import type {
 	ImportDocumentsResult,
 	ImportSkipReason,
 } from "@/features/documents/server/bulk-upload";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import {
 	Dialog,
@@ -49,7 +48,6 @@ export function ImportDocumentsDialog({
 	const [file, setFile] = useState<File | null>(null);
 	const [title, setTitle] = useState("");
 	const [delivery, setDelivery] = useState(DEFAULT_DELIVERY);
-	const [busy, setBusy] = useState(false);
 	const [result, setResult] = useState<ImportDocumentsResult | null>(null);
 
 	const reset = () => {
@@ -59,24 +57,25 @@ export function ImportDocumentsDialog({
 		setResult(null);
 	};
 
-	const handleImport = async () => {
-		if (!file || !title.trim()) return;
-		setBusy(true);
-		try {
-			const form = new FormData();
-			form.set("file", file);
-			form.set("title", title.trim());
-			appendDelivery(form, delivery);
-			const imported = await importDocumentsZipFn({ data: form });
+	const { mutate, isPending: busy } = useMutation({
+		mutationFn: (form: FormData) => importDocumentsZipFn({ data: form }),
+		onSuccess: async (imported) => {
 			await queryClient.invalidateQueries({ queryKey: documentKeys.all });
 			setResult(imported);
 			setFile(null);
 			setTitle("");
 			toast.success(`${imported.uploaded} document(s) imported`);
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to import documents"));
-		}
-		setBusy(false);
+		},
+		meta: { errorMessage: "Failed to import documents" },
+	});
+
+	const handleImport = () => {
+		if (!file || !title.trim()) return;
+		const form = new FormData();
+		form.set("file", file);
+		form.set("title", title.trim());
+		appendDelivery(form, delivery);
+		mutate(form);
 	};
 
 	return (
