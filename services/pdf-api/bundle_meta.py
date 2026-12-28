@@ -21,9 +21,9 @@ from importlib.metadata import version as _pkg_version
 SCHEMA_VERSION = 1
 
 # pandoc recipe for markdown -> HTML. `--sandbox` blocks pandoc IO; `--wrap=none`
-# keeps diff-friendly lines. Math stays as `<span class="math">` spans (pandoc's
-# default HTML math), which the diff protects atomically and KaTeX renders.
-PANDOC_ARGS = ["-f", "markdown", "-t", "html", "--sandbox", "--wrap=none"]
+# keeps diff-friendly lines; `--math-method=mathjax` keeps math as raw TeX in
+# `<span class="math">` spans, which the diff protects atomically and KaTeX renders.
+PANDOC_ARGS = ["-f", "markdown", "-t", "html", "--sandbox", "--wrap=none", "--math-method=mathjax"]
 PANDOC_TIMEOUT_S = int(os.getenv("PDF_API_PANDOC_TIMEOUT_S", "120"))
 
 

@@ -96,7 +96,7 @@ uvx radon mi .
 
 ## Notes / TODO
 
-- `PANDOC_VERSION` is an `ARG` (default 3.5) — pin deliberately; it is recorded in
+- `PANDOC_VERSION` is an `ARG` (default 3.15) — pin deliberately; it is recorded in
   every artifact's cache key.
 - Figure sizing: Pandoc emits image dimensions in `style="width..height.."` (inches),
   which the Node sanitizer's allowlist strips. `_hoist_img_dims` converts them to

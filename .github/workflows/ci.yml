@@ -63,7 +63,11 @@ jobs:
           enable-cache: true
           cache-dependency-glob: services/**/uv.lock
 
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends pandoc
+      - name: Install the Pandoc version pinned in the service images
+        run: |
+          v=$(sed -n 's/^ARG PANDOC_VERSION=//p' services/pdf-api/Dockerfile)
+          curl -fsSLo /tmp/pandoc.deb "https://github.com/jgm/pandoc/releases/download/$v/pandoc-$v-1-amd64.deb"
+          sudo dpkg -i /tmp/pandoc.deb
 
       - working-directory: services/common/admission
         run: uv run --frozen pytest -q

@@ -45,7 +45,7 @@ def test_config_hash_is_stable_and_folds_docling():
 
 
 def test_md_to_html_emits_math_spans():
-    """pandoc's default HTML math output is `<span class="math ...">`, which the diff
+    """`--math-method=mathjax` emits `<span class="math ...">`, which the diff
     protects atomically and KaTeX renders."""
     html, _ = bundle_meta.md_to_html("Inline $E=mc^2$ and display $$\\int x\\,dx$$.")
     assert 'class="math inline"' in html

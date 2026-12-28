@@ -43,10 +43,12 @@ MAX_INFLATION_RATIO = int(os.getenv("DOCX_API_MAX_INFLATION_RATIO", "200"))
 SCHEMA_VERSION = 1
 
 # Pinned pandoc recipe. `--sandbox` blocks pandoc IO; `--wrap=none` keeps diff-friendly
-# lines; `--mathjax` keeps native math as raw TeX (`\(…\)`/`\[…\]`) in the math span so
-# the Node KaTeX pass renders it; raw HTML is dropped so author-supplied markup can't
+# lines; `--math-method=mathjax` keeps native math as raw TeX (`\(…\)`/`\[…\]`) in the
+# math span so the Node KaTeX pass renders it; raw HTML is dropped so author-supplied markup can't
 # smuggle script through.
-PANDOC_ARGS = ["-f", "docx+styles", "-t", "html", "--sandbox", "--wrap=none", "--mathjax"]
+PANDOC_ARGS = [
+    "-f", "docx+styles", "-t", "html", "--sandbox", "--wrap=none", "--math-method=mathjax",
+]
 
 # libreofficeVersion folds into the hash so an LO upgrade that changes figure
 # rasterization invalidates the cache (gotcha C4 — else figures silently mutate

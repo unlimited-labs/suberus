@@ -2,7 +2,7 @@
 # Pinned Pandoc (markdown -> HTML for the diff /bundle; participates in the artifact
 # cache key as pandocVersion — bump deliberately, mirror docx-api).
 FROM scratch AS pandoc
-ARG PANDOC_VERSION=3.5
+ARG PANDOC_VERSION=3.15
 ADD https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb /pandoc.deb
 
 FROM python:3.14-slim AS base
