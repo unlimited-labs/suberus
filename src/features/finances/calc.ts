@@ -14,7 +14,7 @@ export interface FinanceRow {
 
 const SPACED_THOUSANDS = /(?<![\d.])\d{1,3}(?:\s\d{3})+(?!\d)/g;
 // "1,200" reaches us as "1.200": 1200 to some people, 1.2 to others.
-const AMBIGUOUS_THOUSANDS = /^\d+\.\d{3,}$/;
+const AMBIGUOUS_THOUSANDS = /^[1-9]\d{0,2}\.\d{3}$/;
 
 /** null = not a readable amount; blank is 0. */
 export function parseAmount(expr: string): number | null {

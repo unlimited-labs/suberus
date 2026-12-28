@@ -1,6 +1,7 @@
 import {
 	grossAmount,
 	netAmount,
+	parseAmount,
 	subtractMoney,
 	sumGross,
 	sumNet,
@@ -9,10 +10,20 @@ import type { FeeSummary, FinanceEntryDto } from "./finances";
 
 const round2 = (n: number) => subtractMoney(n, 0);
 
+const withReadableAmount = (entry: FinanceEntryDto): FinanceEntryDto =>
+	parseAmount(entry.amountExpr) === null
+		? {
+				...entry,
+				amountExpr: String(entry.amount),
+				label: `${entry.label} (check the amount: “${entry.amountExpr}”)`,
+			}
+		: entry;
+
 export function buildFinanceExportRows(
-	entries: FinanceEntryDto[],
+	storedEntries: FinanceEntryDto[],
 	feeSummary: FeeSummary,
 ): Array<Record<string, number | string>> {
+	const entries = storedEntries.map(withReadableAmount);
 	const income = entries.filter((e) => e.kind === "INCOME");
 	const expenses = entries.filter((e) => e.kind === "EXPENSE");
 	const totalIncome = feeSummary.collectedTotal + sumNet(income);

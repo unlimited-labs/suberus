@@ -56,7 +56,9 @@ prompt — clears the warning.
 **Export XLSX**, under the **Save** button, downloads the current board as a
 spreadsheet: every income and expense line (including the collected registration
 fees), plus a totals block — **Income**, **Expenses**, and **Net**. The export
-reflects the **saved** figures, not an unsaved simulation.
+reflects the **saved** figures, not an unsaved simulation. A line saved with an
+amount that can no longer be read keeps the recorded amount, and its name says
+**check the amount**.
 
 ### Registration fees are counted for you
 
@@ -71,7 +73,7 @@ sponsorships, anything else) you enter by hand.
 |---|---|
 | **Name** | Free text — whatever the line is (no preset category). Required to save. |
 | **Contractor** (expenses) | Who you paid. Type a new name, or pick from the suggestions of contractors you've used before — the field remembers past entries so you can reuse them. Optional. |
-| **Amount** | A number **or a formula** — type `500` or `2*250`, and the evaluated result (`= 500`) shows next to the field. Supports `+ - * / ( )`, `%`, `^`. The formula text is saved, so it's still there when you reopen. Thousands may be separated with a space (`1 200`). A comma means the same as a dot: a decimal point, so `1200,50` is 1200.50. An amount that could be read two ways, such as `1,200` or `1,234.50`, turns the field red and the board can't be saved until you write it as `1200` or `1234.50`. Blank counts as 0. |
+| **Amount** | A number **or a formula** — type `500` or `2*250`, and the evaluated result (`= 500`) shows next to the field. Supports `+ - * / ( )`, `%`, `^`. The formula text is saved, so it's still there when you reopen. Thousands may be separated with a space (`1 200`). A comma means the same as a dot: a decimal point, so `1200,50` is 1200.50. An amount that could be read two ways, such as `1,200` or `1,234.50`, turns the field red and the board can't be saved until you write it as `1200` or `1234.50`. Inside a formula a comma is always a decimal point: `2*1,200` is 2.40. Blank counts as 0. |
 | **✕** | Removes the line (a confirmation dialog asks first). |
 
 ### VAT on expenses — Netto / Gross

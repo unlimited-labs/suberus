@@ -38,3 +38,23 @@ it("totals equal the sum of the exported rows, like on the board", () => {
 	expect(total("Income")).toBe(1200.1);
 	expect(total("Net")).toBe(1162.84);
 });
+
+it("an amount that can no longer be read keeps the recorded one and is pointed out", () => {
+	const rows = buildFinanceExportRows(
+		[
+			entry({ amountExpr: "813.0081", amount: 813.01 }),
+			entry({ amountExpr: "12.345", amount: 12.35, vatRate: null }),
+		],
+		{ collectedTotal: 0, currency: "EUR", types: [] },
+	);
+
+	expect(
+		rows
+			.filter((r) => r.Type === "Expense")
+			.map((r) => [r.Item, r.Net, r.Gross]),
+	).toEqual([
+		["Venue", 813.01, 1000],
+		["Venue (check the amount: “12.345”)", 12.35, 12.35],
+	]);
+	expect(rows.find((r) => r.Item === "Expenses")?.Gross).toBe(1012.35);
+});
