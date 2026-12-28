@@ -1,7 +1,11 @@
-import type { JobWithMetadata } from "pg-boss";
-import { expect, it, vi } from "vitest";
+import { type JobWithMetadata, PgBoss } from "pg-boss";
+import { describe, expect, it, vi } from "vitest";
+import { env } from "@/env.ts";
 import { getCampaign } from "@/features/bulk-email/server/bulk-email";
-import { retryFailedRecipients } from "@/features/bulk-email/server/campaign-job";
+import {
+	retryFailedRecipients,
+	stopOrphanedCampaigns,
+} from "@/features/bulk-email/server/campaign-job";
 import {
 	type BulkEmailJobData,
 	handleBulkEmail,
@@ -191,5 +195,50 @@ it("retries only the recipients who did not get the mail", async () => {
 	});
 	await expect(retryFailedRecipients(id, admin.id)).rejects.toMatchObject({
 		status: 409,
+	});
+});
+
+describe("a campaign nobody will send any more", () => {
+	const LONG_AGO = new Date(Date.now() - 60 * 60_000);
+
+	it("ends as FAILED unless its job is alive or on its way", async () => {
+		const boss = new PgBoss({ connectionString: env.DATABASE_URL });
+		await boss.start();
+		try {
+			await boss.createQueue("bulk-email");
+			const [waiting, orphaned, justQueued] = await Promise.all([
+				queuedCampaign(),
+				queuedCampaign(),
+				queuedCampaign(),
+			]);
+			await prisma.jobProgress.updateMany({
+				where: { id: { not: justQueued.jobProgressId ?? "" } },
+				data: { createdAt: LONG_AGO },
+			});
+			const beforeProgressExisted = await prisma.emailCampaign.create({
+				data: { status: "SENDING", renderedHtml: "Hi" },
+			});
+			await boss.send("bulk-email", { campaignId: waiting.id });
+			await boss.send(
+				"bulk-email",
+				{ campaignId: orphaned.id },
+				{ retryLimit: 0 },
+			);
+			const jobs = await boss.findJobs("bulk-email", {
+				where: { data: { campaignId: orphaned.id } },
+			});
+			await boss.cancel("bulk-email", jobs[0]?.id ?? "");
+
+			await stopOrphanedCampaigns(boss);
+
+			const statusOf = async ({ id }: { id: string }) =>
+				(await stateOf(id)).status;
+			expect(await statusOf(waiting)).toBe("QUEUED");
+			expect(await statusOf(justQueued)).toBe("QUEUED");
+			expect(await statusOf(orphaned)).toBe("FAILED");
+			expect(await statusOf(beforeProgressExisted)).toBe("FAILED");
+		} finally {
+			await boss.stop({ graceful: false });
+		}
 	});
 });

@@ -1,9 +1,16 @@
+import type { PgBoss } from "pg-boss";
 import { prisma } from "@/shared/server/db.server";
 import { MAIL_OUTAGE_RETRY } from "@/shared/server/email";
 import { createJobProgress, failJob } from "@/shared/server/job-progress";
 import { ensureQueueAndSend } from "@/shared/server/queue";
 
 const QUEUE = "bulk-email";
+
+const LIVE_JOB_STATES: ReadonlySet<string> = new Set([
+	"created",
+	"retry",
+	"active",
+]);
 
 // Longer than any campaign: the heartbeat, not this limit, frees a job whose process died.
 const EXPIRE_IN_SECONDS = 14 * 24 * 60 * 60;
@@ -37,8 +44,36 @@ export async function stopCampaign(id: string): Promise<void> {
 	if (jobProgressId) {
 		await failJob(
 			jobProgressId,
-			"Sending stopped after repeated errors of the mail server or the file storage. Use Retry failed to send to the remaining recipients.",
+			"Sending stopped before it reached everyone: the server restarted, or the mail server or the file storage kept failing. Use Retry failed to send to the remaining recipients.",
 		);
+	}
+}
+
+/** The run between marking a campaign QUEUED and its job reaching the queue. */
+const ENQUEUE_GRACE_MS = 5 * 60_000;
+
+/** A process that dies in the last attempt never reaches {@link stopCampaign}, so its campaign would stay SENDING. */
+export async function stopOrphanedCampaigns(
+	boss: Pick<PgBoss, "findJobs">,
+): Promise<void> {
+	const campaigns = await prisma.emailCampaign.findMany({
+		where: { status: { in: ["QUEUED", "SENDING"] } },
+		select: { id: true, jobProgressId: true },
+	});
+	for (const { id, jobProgressId } of campaigns) {
+		const jobs = await boss.findJobs(QUEUE, {
+			where: { data: { campaignId: id } },
+		});
+		if (jobs.some(({ state }) => LIVE_JOB_STATES.has(state))) continue;
+		const justQueued =
+			jobProgressId &&
+			(await prisma.jobProgress.findFirst({
+				where: {
+					id: jobProgressId,
+					createdAt: { gt: new Date(Date.now() - ENQUEUE_GRACE_MS) },
+				},
+			}));
+		if (!justQueued) await stopCampaign(id);
 	}
 }
 

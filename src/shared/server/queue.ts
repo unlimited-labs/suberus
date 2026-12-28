@@ -6,6 +6,7 @@ const QUEUES = [
 	"extraction",
 	"autoplan",
 	"bulk-email",
+	"bulk-email-orphans",
 	"email",
 	"announcement-publish",
 	"submission-diff",

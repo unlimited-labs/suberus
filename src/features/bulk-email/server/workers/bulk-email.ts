@@ -26,12 +26,14 @@ import {
 	finalCampaignStatus,
 	RESUMABLE_CAMPAIGN_STATUSES,
 } from "../bulk-email-status";
-import { stopCampaign } from "../campaign-job";
+import { stopCampaign, stopOrphanedCampaigns } from "../campaign-job";
 
 export interface BulkEmailJobData {
 	campaignId: string;
 	scheduledAt?: string | null;
 }
+
+const ORPHAN_QUEUE = "bulk-email-orphans";
 
 /** One slow mailbox is skipped, this many lost connections in a row is an outage. */
 const OUTAGE_STREAK = 3;
@@ -340,4 +342,6 @@ export async function registerBulkEmailWorker(boss: PgBoss): Promise<void> {
 		{ localConcurrency: 1, includeMetadata: true },
 		handleBulkEmail,
 	);
+	await boss.work(ORPHAN_QUEUE, () => stopOrphanedCampaigns(boss));
+	await boss.schedule(ORPHAN_QUEUE, "*/5 * * * *");
 }
