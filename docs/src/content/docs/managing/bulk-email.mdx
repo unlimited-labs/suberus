@@ -178,6 +178,11 @@ A token that matches no placeholder blocks the send, and the composer says which
 is. A token that exists but is empty for some recipients is only a warning, listing how
 many people it affects and a few of their addresses.
 
+A placeholder also works inside a link address, for example `[Your form]({{link}})`.
+The finished address must be a web (`http`, `https`) or `mailto:` one, written out in
+full; for anyone whose value is empty or something else, the link text is sent without a
+link.
+
 ## Delivery & throttling
 
 Emails are sent through a background queue with a pause between each one (set by the

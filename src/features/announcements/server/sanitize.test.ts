@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyPlaceholders } from "@/shared/lib/placeholders";
 import {
 	campaignAnnouncementBody,
 	markdownToAnnouncementHtml,
@@ -14,6 +15,16 @@ describe("markdownToAnnouncementHtml", () => {
 	it("drops a script smuggled into the markdown", () => {
 		const html = markdownToAnnouncementHtml("hi <script>alert(1)</script>");
 		expect(html).not.toContain("script");
+	});
+
+	it("fills a placeholder in a link address with a web address only", () => {
+		const html = markdownToAnnouncementHtml("[form]({{link}})");
+		expect(applyPlaceholders(html, { link: "https://x.org/1" }, true)).toBe(
+			'<p><a href="https://x.org/1">form</a></p>\n',
+		);
+		expect(applyPlaceholders(html, { link: "javascript:alert(1)" }, true)).toBe(
+			"<p><a>form</a></p>\n",
+		);
 	});
 
 	it("drops an image so it cannot phone home from the reader's browser", () => {
