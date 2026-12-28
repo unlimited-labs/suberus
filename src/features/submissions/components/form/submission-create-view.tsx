@@ -1,5 +1,5 @@
 import { IconFileText, IconLock } from "@tabler/icons-react";
-import { type QueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { extractionSettingsQueryOptions } from "@/features/extraction/api/extraction";
 import {
@@ -131,27 +131,4 @@ export function SubmissionCreateView(props: SubmissionCreateViewProps) {
 			</div>
 		</div>
 	);
-}
-
-export function ensureSubmissionCreateData(
-	queryClient: QueryClient,
-): Promise<unknown[]> {
-	return Promise.all([
-		queryClient.query({
-			...activeSubmissionTypesQueryOptions(),
-			staleTime: "static",
-		}),
-		queryClient.query({
-			...submissionValidationQueryOptions(),
-			staleTime: "static",
-		}),
-		queryClient.query({
-			...submissionGuidelinesQueryOptions(),
-			staleTime: "static",
-		}),
-		queryClient.query({
-			...extractionSettingsQueryOptions(),
-			staleTime: "static",
-		}),
-	]);
 }

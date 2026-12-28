@@ -5,10 +5,8 @@ import {
 	useSuspenseQuery,
 } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-	ensureSubmissionCreateData,
-	SubmissionCreateView,
-} from "@/features/submissions/components/form/submission-create-view";
+import { ensureSubmissionFormData } from "@/features/submissions/api/submission-form-data";
+import { SubmissionCreateView } from "@/features/submissions/components/form/submission-create-view";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 import { adminUserDetailQueryOptions } from "@/features/users/api/users";
 import { PageHeader } from "@/shared/components/layout/page-header";
@@ -20,7 +18,7 @@ export const Route = createFileRoute(
 	staticData: { title: "New submission" },
 	loader: async ({ params, context }) => {
 		await Promise.all([
-			ensureSubmissionCreateData(context.queryClient),
+			ensureSubmissionFormData(context.queryClient),
 			context.queryClient.query({
 				...adminUserDetailQueryOptions(params.id),
 				staleTime: "static",
