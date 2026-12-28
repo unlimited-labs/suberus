@@ -19,7 +19,10 @@ export async function handleEmail(
 			await sendRawEmail(mail);
 			logger.info(`[email] sent ${eventType} to ${mail.to}`);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
+			// A refused connection is an AggregateError with an empty message.
+			const message =
+				(error instanceof Error && error.message) ||
+				"The mail server did not answer";
 			logger.error(`[email] ${eventType} to ${mail.to}: ${message}`);
 			if (classifyMailFailure(error) !== "refused" && !isLastAttempt(job)) {
 				throw error;

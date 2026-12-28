@@ -104,7 +104,7 @@ describe("the e-mail worker", () => {
 	});
 
 	it("records the failure once the attempts are used up", async () => {
-		smtp.sendMail.mockRejectedValueOnce(outage);
+		smtp.sendMail.mockRejectedValueOnce(new AggregateError([outage]));
 
 		await handleEmail([job(10)]);
 		expect(await failures()).toEqual([
@@ -112,6 +112,7 @@ describe("the e-mail worker", () => {
 				detail: expect.objectContaining({
 					email: "pat@x.org",
 					subject: "Accepted",
+					reason: "The mail server did not answer",
 				}),
 			},
 		]);
