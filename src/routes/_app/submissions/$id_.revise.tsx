@@ -27,6 +27,7 @@ import { Form } from "@/shared/components/composable/form";
 import { FileDropzone } from "@/shared/components/file-dropzone";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useAppForm } from "@/shared/hooks/use-app-form";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import type { Author } from "@/shared/types/author";
 import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
@@ -133,13 +134,7 @@ interface RevisionFormProps {
 	content: string;
 	initialAuthors: Author[];
 	initialKeywords: string[];
-	currentFile: {
-		id: string;
-		fileName: string;
-		originalName: string;
-		mimeType: string;
-		size: number;
-	} | null;
+	currentFile: FileSummary | null;
 	isFileFormat: boolean;
 	acceptString: string;
 	maxFileSize: number;

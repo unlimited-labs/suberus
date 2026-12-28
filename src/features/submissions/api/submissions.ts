@@ -397,7 +397,6 @@ export type {
 	UserSubmission,
 	UserSubmissionAuthor,
 	UserSubmissionDecision,
-	UserSubmissionFile,
 	UserSubmissionReview,
 	UserSubmissionStatusHistory,
 	UserSubmissionVersion,

@@ -7,6 +7,7 @@ import type { ContentFormat } from "@/features/settings/types";
 import type { SubmissionType } from "@/generated/prisma/enums";
 import { Form } from "@/shared/components/composable/form";
 import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import { typeLabels } from "@/shared/lib/labels/submission";
 import { lookup } from "@/shared/lib/lookup";
 import { Badge } from "@/shared/ui/badge";
@@ -37,24 +38,12 @@ interface ReviewFormProps {
 		type: SubmissionType | string;
 		authors: SubmissionAuthor[];
 		content?: string;
-		file?: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file?: FileSummary | null;
 		keywords?: string[];
 		previousVersion?: {
 			title: string;
 			content: string;
-			file?: {
-				id: string;
-				fileName: string;
-				originalName: string;
-				mimeType: string;
-				size: number;
-			} | null;
+			file?: FileSummary | null;
 			keywords?: string[];
 		} | null;
 	};

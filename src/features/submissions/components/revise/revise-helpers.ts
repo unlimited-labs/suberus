@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { FILE_ACCEPT_ATTRIBUTE } from "@/features/settings/file-types";
-import type {
-	UserSubmissionAuthor,
-	UserSubmissionFile,
-} from "@/features/submissions/server/submissions";
+import type { UserSubmissionAuthor } from "@/features/submissions/server/submissions";
 import { authorListSchema } from "@/shared/lib/author-schema";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import type { Author } from "@/shared/types/author";
 
 export interface RevisionFormData {
@@ -107,7 +105,7 @@ interface RevisionViewData {
 		version: number;
 		title: string;
 		content: string;
-		file: UserSubmissionFile | null;
+		file: FileSummary | null;
 		authors: UserSubmissionAuthor[];
 		keywords: string[];
 	}[];
@@ -124,7 +122,7 @@ export interface RevisionView {
 	isFileFormat: boolean;
 	title: string;
 	content: string;
-	currentFile: UserSubmissionFile | null;
+	currentFile: FileSummary | null;
 	acceptString: string;
 	maxFileSize: number;
 	authors: Author[];

@@ -8,6 +8,7 @@ import { FileRedlineView } from "@/features/submission-diff/components/file-redl
 import { KeywordsDiff } from "@/shared/components/diff/keywords-diff";
 import { TextDiffView } from "@/shared/components/diff/text-diff-view";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import { diffList, listChanged } from "@/shared/lib/list-diff";
 import {
 	type DiffSegment,
@@ -36,13 +37,7 @@ export interface CompareVersion {
 	content: string;
 	comment: string | null;
 	createdAt: Date;
-	file: {
-		id: string;
-		fileName: string;
-		originalName: string;
-		mimeType: string;
-		size: number;
-	} | null;
+	file: FileSummary | null;
 	authors?: CompareAuthor[];
 	keywords?: string[];
 }

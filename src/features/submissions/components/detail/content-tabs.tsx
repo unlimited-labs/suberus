@@ -9,10 +9,10 @@ import {
 } from "@tabler/icons-react";
 import type {
 	UserSubmissionAuthor,
-	UserSubmissionFile,
 	UserSubmissionStatusHistory,
 } from "@/features/submissions/api/submissions";
 import { SubmissionTimeline } from "@/features/submissions/components/submission-timeline";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import { formatFileSize } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -25,7 +25,7 @@ interface ContentTabsProps {
 	keywords: string[];
 	authors: UserSubmissionAuthor[];
 	statusHistory: UserSubmissionStatusHistory[];
-	file?: UserSubmissionFile | null;
+	file?: FileSummary | null;
 }
 
 export function ContentTabs({

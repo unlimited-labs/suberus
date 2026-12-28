@@ -18,7 +18,10 @@ import {
 	type SubmissionTodo,
 	statusChangeOptions,
 } from "@/features/submissions/labels";
-import { adminEditSubmission } from "@/features/submissions/server/submissions";
+import {
+	adminEditSubmission,
+	authorSnapshotQuery,
+} from "@/features/submissions/server/submissions";
 import {
 	isNonSubmittable,
 	NON_SUBMITTABLE_TYPES,
@@ -33,6 +36,7 @@ import type {
 	SubmissionStatus,
 	SubmissionType,
 } from "@/generated/prisma/enums";
+import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
 import { prisma } from "@/shared/server/db.server";
 import { deleteFile } from "@/shared/server/storage";
 
@@ -503,13 +507,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		currentVersionNumber: number;
 		trackId: string | null;
 		createdAt: Date;
-		file: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file: FileSummary | null;
 	};
 	/** Of the submission's own type, active or not. */
 	typeConfig: SubmissionTypeConfig;
@@ -520,13 +518,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		content: string;
 		comment: string | null;
 		createdAt: Date;
-		file: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file: FileSummary | null;
 		authors: Array<{
 			firstName: string;
 			lastName: string;
@@ -588,37 +580,16 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 			currentVersion: {
 				include: {
 					file: {
-						select: {
-							id: true,
-							fileName: true,
-							originalName: true,
-							mimeType: true,
-							size: true,
-						},
+						select: fileSummarySelect,
 					},
 				},
 			},
 			versions: {
 				include: {
 					file: {
-						select: {
-							id: true,
-							fileName: true,
-							originalName: true,
-							mimeType: true,
-							size: true,
-						},
+						select: fileSummarySelect,
 					},
-					authorsSnapshot: {
-						select: {
-							firstName: true,
-							lastName: true,
-							email: true,
-							affiliation: true,
-							isPresenter: true,
-						},
-						orderBy: { orderIndex: "asc" },
-					},
+					authorsSnapshot: authorSnapshotQuery,
 					keywordsSnapshot: true,
 				},
 				orderBy: { version: "asc" },

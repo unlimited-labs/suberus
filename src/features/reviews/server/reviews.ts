@@ -10,6 +10,7 @@ import {
 	validateAssignmentTransition,
 } from "@/features/workflow/server/workflow";
 import type { ReviewDecision, ReviewMode } from "@/generated/prisma/enums";
+import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import { findAttachment, isAttachmentWindowOpen } from "./review-attachment";
@@ -27,14 +28,14 @@ function resolvePreviousVersion(
 		version: number;
 		title: string;
 		content: string;
-		file: ReviewFile;
+		file: FileSummary | null;
 		keywords: string[];
 	}>,
 	currentVersionNumber: number | undefined,
 ): {
 	title: string;
 	content: string;
-	file: ReviewFile;
+	file: FileSummary | null;
 	keywords: string[];
 } | null {
 	if (currentVersionNumber === undefined) return null;
@@ -49,19 +50,11 @@ function resolvePreviousVersion(
 		: null;
 }
 
-type ReviewFile = {
-	id: string;
-	fileName: string;
-	originalName: string;
-	mimeType: string;
-	size: number;
-} | null;
-
 function blindFile(
-	file: ReviewFile,
+	file: FileSummary | null,
 	version: number,
 	blind: boolean,
-): ReviewFile {
+): FileSummary | null {
 	if (!file || !blind) return file;
 	const name = blindFileName(file.originalName, version);
 	return { ...file, fileName: name, originalName: name };
@@ -89,24 +82,12 @@ export async function getAssignmentForReview(
 			affiliationName: string | null;
 			isPresenter: boolean;
 		}>;
-		file: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file: FileSummary | null;
 		keywords: string[];
 		previousVersion: {
 			title: string;
 			content: string;
-			file: {
-				id: string;
-				fileName: string;
-				originalName: string;
-				mimeType: string;
-				size: number;
-			} | null;
+			file: FileSummary | null;
 			keywords: string[];
 		} | null;
 		currentVersionNumber: number;
@@ -122,13 +103,7 @@ export async function getAssignmentForReview(
 			content: string;
 			comment: string | null;
 			createdAt: Date;
-			file: {
-				id: string;
-				fileName: string;
-				originalName: string;
-				mimeType: string;
-				size: number;
-			} | null;
+			file: FileSummary | null;
 		}>;
 	};
 	config: {
@@ -167,13 +142,7 @@ export async function getAssignmentForReview(
 					currentVersion: {
 						include: {
 							file: {
-								select: {
-									id: true,
-									fileName: true,
-									originalName: true,
-									mimeType: true,
-									size: true,
-								},
+								select: fileSummarySelect,
 							},
 							keywordsSnapshot: { select: { name: true } },
 						},
@@ -187,13 +156,7 @@ export async function getAssignmentForReview(
 							content: true,
 							createdAt: true,
 							file: {
-								select: {
-									id: true,
-									fileName: true,
-									originalName: true,
-									mimeType: true,
-									size: true,
-								},
+								select: fileSummarySelect,
 							},
 							keywordsSnapshot: { select: { name: true } },
 						},

@@ -21,6 +21,7 @@ import type {
 } from "@/generated/prisma/enums";
 import { SubmissionStatus } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
+import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import type { Author } from "@/shared/types/author";
@@ -254,14 +255,6 @@ export interface UserSubmissionDecision {
 	createdAt: Date;
 }
 
-export interface UserSubmissionFile {
-	id: string;
-	fileName: string;
-	originalName: string;
-	mimeType: string;
-	size: number;
-}
-
 export interface UserSubmissionVersion {
 	id: string;
 	submissionId: string;
@@ -271,7 +264,7 @@ export interface UserSubmissionVersion {
 	comment: string | null;
 	authors: UserSubmissionAuthor[];
 	keywords: string[];
-	file: UserSubmissionFile | null;
+	file: FileSummary | null;
 	createdAt: Date;
 }
 
@@ -293,6 +286,17 @@ export interface SubmissionDetail {
 	decision: UserSubmissionDecision | null;
 	versions: UserSubmissionVersion[];
 }
+
+export const authorSnapshotQuery = {
+	select: {
+		firstName: true,
+		lastName: true,
+		email: true,
+		affiliation: true,
+		isPresenter: true,
+	},
+	orderBy: { orderIndex: "asc" },
+} as const;
 
 /** Where clause for submissions accessible by a user (owned or co-authored).
  * INVITED placeholders belong to the programme, never to their owning admin. */
@@ -399,24 +403,9 @@ export async function getSubmissionById(
 			versions: {
 				include: {
 					file: {
-						select: {
-							id: true,
-							fileName: true,
-							originalName: true,
-							mimeType: true,
-							size: true,
-						},
+						select: fileSummarySelect,
 					},
-					authorsSnapshot: {
-						select: {
-							firstName: true,
-							lastName: true,
-							email: true,
-							affiliation: true,
-							isPresenter: true,
-						},
-						orderBy: { orderIndex: "asc" },
-					},
+					authorsSnapshot: authorSnapshotQuery,
 					keywordsSnapshot: true,
 				},
 				orderBy: { version: "asc" },
