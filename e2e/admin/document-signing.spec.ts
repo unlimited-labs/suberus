@@ -1,36 +1,10 @@
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
 import { expect, test } from "../helpers/base-fixtures";
+import { servicesHealthy } from "../helpers/services";
 import { getPrisma, getTestUserIds } from "../helpers/test-db";
+import { ADMIN_FIXTURES, uploadTemplate } from "./fixtures";
 
-const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
-const PDF = path.join(
-	path.dirname(fileURLToPath(import.meta.url)),
-	"../submissions/fixtures/document.pdf",
-);
-
-/** Signing needs the docx-api sidecar (pyHanko); skip when it is unavailable. */
-async function docxApiHealthy(): Promise<boolean> {
-	const url = process.env.DOCX_API_URL;
-	if (!url) return false;
-	try {
-		const res = await fetch(`${url.replace(/\/+$/, "")}/`);
-		return res.ok;
-	} catch {
-		return false;
-	}
-}
-
-async function uploadTemplate(page: Page, name: string, file: string) {
-	await page.getByTestId("upload-template-button").click();
-	await page.getByTestId("template-name-input").fill(name);
-	await page
-		.getByTestId("template-file-input")
-		.setInputFiles(path.join(FIXTURES, file));
-	await page.getByTestId("template-upload-submit").click();
-	await expect(page.getByTestId("template-name-input")).toBeHidden();
-}
+const PDF = path.resolve("e2e/submissions/fixtures/document.pdf");
 
 test.describe("Admin - Document signing", () => {
 	test.describe.configure({ mode: "serial" });
@@ -39,7 +13,7 @@ test.describe("Admin - Document signing", () => {
 	let uploadedDocId: string | null = null;
 
 	test.beforeAll(async ({}, testInfo) => {
-		test.skip(!(await docxApiHealthy()), "docx-api sidecar (pyHanko) unavailable");
+		test.skip(!(await servicesHealthy(process.env.DOCX_API_URL)), "docx-api sidecar (pyHanko) unavailable");
 		const db = getPrisma(testInfo.parallelIndex);
 		await db.appSetting
 			.deleteMany({ where: { key: "DOCUMENT_SIGNING" } })
@@ -213,7 +187,7 @@ test.describe("Admin - Document signing", () => {
 		await page.goto("/admin/settings?tab=documents");
 		await page
 			.getByTestId("signing-p12-file")
-			.setInputFiles(path.join(FIXTURES, "e2e-signing.p12"));
+			.setInputFiles(path.join(ADMIN_FIXTURES, "e2e-signing.p12"));
 		await page.getByLabel("Password", { exact: true }).fill("e2epass");
 		await page.getByTestId("upload-cert-button").click();
 		await page.getByTestId("rotate-cert-confirm").click();

@@ -1,22 +1,8 @@
 import path from "path";
 import { test, expect, createSubmissionWithAssignment, addSubmissionVersions, seedNormalizedPdfVersions } from "./fixtures";
+import { servicesHealthy } from "../helpers/services";
 
 // Tests use reviewer storageState from playwright.config.ts
-
-/** The file-redline seed normalizes via the pdf-api + docx-api sidecars; skip when down. */
-async function sidecarsHealthy(): Promise<boolean> {
-	const urls = [process.env.PDF_API_URL, process.env.DOCX_API_URL];
-	try {
-		for (const url of urls) {
-			if (!url) return false;
-			const res = await fetch(`${url.replace(/\/+$/, "")}/`);
-			if (!res.ok) return false;
-		}
-		return true;
-	} catch {
-		return false;
-	}
-}
 
 test.describe("Reviewer - My Assignments Page", () => {
 	test("displays reviews heading", async ({ reviewerAssignmentsPage, page }) => {
@@ -247,7 +233,7 @@ test.describe("Reviewer - Double-blind Mode", () => {
 	});
 
 	test("neutralizes the author-derived file name on the compare page", async ({ page, reviewerAssignmentsPage, testRun, cleanup }) => {
-		test.skip(!(await sidecarsHealthy()), "pdf-api/docx-api sidecars not running");
+		test.skip(!(await servicesHealthy(process.env.PDF_API_URL, process.env.DOCX_API_URL)), "pdf-api/docx-api sidecars not running");
 		// Arrange — a double-blind submission whose files were stored under the
 		// author's name (Firstname_Lastname.ext); the reviewer must never see it.
 		const { submissionId, title } = await createSubmissionWithAssignment({

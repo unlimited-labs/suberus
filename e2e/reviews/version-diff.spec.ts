@@ -5,28 +5,10 @@ import {
 	addSubmissionVersions,
 	seedNormalizedPdfVersions,
 } from "./fixtures";
+import { servicesHealthy } from "../helpers/services";
 import { SubmissionStatus } from "../../src/generated/prisma/enums";
 
 // Tests use admin storageState (see playwright.config.ts roleProject).
-
-/**
- * The PDF file-redline path runs the real pdf-api + docx-api sidecars. Skip the
- * file-redline test when they aren't reachable (e.g. a CI without the dev stack)
- * rather than fail — the rest of the compare-page suite is sidecar-independent.
- */
-async function sidecarsHealthy(): Promise<boolean> {
-	const urls = [process.env.PDF_API_URL, process.env.DOCX_API_URL];
-	try {
-		for (const url of urls) {
-			if (!url) return false;
-			const res = await fetch(`${url.replace(/\/+$/, "")}/`);
-			if (!res.ok) return false;
-		}
-		return true;
-	} catch {
-		return false;
-	}
-}
 
 test.describe("Version compare page", () => {
 	test("compares two versions side-by-side from the Content tab", async ({
@@ -234,7 +216,7 @@ test.describe("Version compare page", () => {
 		cleanup,
 	}) => {
 		test.skip(
-			!(await sidecarsHealthy()),
+			!(await servicesHealthy(process.env.PDF_API_URL, process.env.DOCX_API_URL)),
 			"pdf-api/docx-api sidecars not running",
 		);
 

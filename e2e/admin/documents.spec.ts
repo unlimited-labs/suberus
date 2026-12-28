@@ -1,45 +1,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
 import type { Page } from "@playwright/test";
 import { loginAs } from "../helpers/auth";
 import { expect, test } from "../helpers/base-fixtures";
+import { servicesHealthy } from "../helpers/services";
 import { skipOnMobile } from "../helpers/skip-on-mobile";
 import { getPrisma, getTestUserIds } from "../helpers/test-db";
 import { TEST_USER } from "../helpers/test-users";
-import { AdminUsersPage } from "./fixtures";
+import { ADMIN_FIXTURES, AdminUsersPage, uploadTemplate } from "./fixtures";
 
-const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
-const PDF = path.join(
-	path.dirname(fileURLToPath(import.meta.url)),
-	"..",
-	"submissions",
-	"fixtures",
-	"document.pdf",
-);
-
-/** The render path needs the docx-api sidecar (LibreOffice); skip READY checks when down. */
-async function docxApiHealthy(): Promise<boolean> {
-	const url = process.env.DOCX_API_URL;
-	if (!url) return false;
-	try {
-		const res = await fetch(`${url.replace(/\/+$/, "")}/`);
-		return res.ok;
-	} catch {
-		return false;
-	}
-}
-
-async function uploadTemplate(page: Page, name: string, file: string) {
-	await page.getByTestId("upload-template-button").click();
-	await page.getByTestId("template-name-input").fill(name);
-	await page
-		.getByTestId("template-file-input")
-		.setInputFiles(path.join(FIXTURES, file));
-	await page.getByTestId("template-upload-submit").click();
-	await expect(page.getByTestId("template-name-input")).toBeHidden();
-}
+const PDF = path.resolve("e2e/submissions/fixtures/document.pdf");
 
 async function selectUserDocTemplate(page: Page, name: string) {
 	await page.getByTestId("document-template-select").click();
@@ -81,7 +52,7 @@ test.describe("Admin - Document generator", () => {
 		await page.getByTestId("template-name-input").fill(badName);
 		await page
 			.getByTestId("template-file-input")
-			.setInputFiles(path.join(FIXTURES, "invalid-template.docx"));
+			.setInputFiles(path.join(ADMIN_FIXTURES, "invalid-template.docx"));
 		await page.getByTestId("template-upload-submit").click();
 
 		await expect(page.getByTestId("template-name-input")).toBeVisible();
@@ -121,7 +92,7 @@ test.describe("Admin - Document generator", () => {
 			.filter({ hasText: confirmName });
 		await expect(docRow).toBeVisible({ timeout: 15000 });
 
-		if (await docxApiHealthy()) {
+		if (await servicesHealthy(process.env.DOCX_API_URL)) {
 			await expect(docRow.getByTestId("doc-status-READY")).toBeVisible({
 				timeout: 30000,
 			});

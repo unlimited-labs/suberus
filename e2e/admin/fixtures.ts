@@ -1,3 +1,4 @@
+import path from "node:path"
 import { test as base, expect as baseExpect, type TestRunContext, type CleanupContext } from "../helpers/base-fixtures"
 import { expect } from "@playwright/test"
 import { type Page, type Locator } from "@playwright/test"
@@ -8,6 +9,16 @@ export { ADMIN_USER, TEST_USER, UNVERIFIED_USER, ADMIN_VERIFY_TEST_USER, EDITOR_
 export async function loginAsAdmin(page: Page) {
 	const { ADMIN_USER } = await import("../helpers/test-users")
 	await loginAs(page, ADMIN_USER)
+}
+
+export const ADMIN_FIXTURES = path.resolve("e2e/admin/fixtures")
+
+export async function uploadTemplate(page: Page, name: string, file: string) {
+	await page.getByTestId("upload-template-button").click()
+	await page.getByTestId("template-name-input").fill(name)
+	await page.getByTestId("template-file-input").setInputFiles(path.join(ADMIN_FIXTURES, file))
+	await page.getByTestId("template-upload-submit").click()
+	await expect(page.getByTestId("template-name-input")).toBeHidden()
 }
 
 export class AdminSubmissionsPage {
