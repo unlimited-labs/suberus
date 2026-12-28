@@ -164,6 +164,7 @@
     "oxlint-tsgolint": "7.1.2000",
     "pdfkit": "^0.21.0",
     "prisma": "7.10.1",
+    "react-doctor": "^0.9.23",
     "react-scan": "^0.5.7",
     "shadcn": "^4.24.1",
     "tsx": "^4.23.16",
