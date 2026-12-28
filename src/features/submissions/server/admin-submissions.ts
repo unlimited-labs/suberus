@@ -830,8 +830,7 @@ export async function bulkChangeStatus(
 				select: { title: true },
 			});
 			errors.push(
-				result.error ??
-					`Failed to transition "${submission?.title ?? id}" to ${targetStatus}`,
+				`"${submission?.title ?? id}": ${result.error ?? `Failed to transition to ${targetStatus}`}`,
 			);
 			continue;
 		}
@@ -860,8 +859,7 @@ export async function bulkAssignReviewer(
 				select: { title: true },
 			});
 			errors.push(
-				result.error ??
-					`Failed to assign reviewer to "${submission?.title ?? id}"`,
+				`"${submission?.title ?? id}": ${result.error ?? "Failed to assign reviewer"}`,
 			);
 		}
 	}

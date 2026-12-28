@@ -145,6 +145,24 @@ export function SubmissionBulkActions({
 		}
 	};
 
+	const finish = (
+		doneMessage: string,
+		done: number,
+		failures: string[],
+		setDialogOpen: (open: boolean) => void,
+	) => {
+		if (done > 0) onSuccess?.();
+		if (failures.length > 0) {
+			setErrors(failures);
+			if (done > 0) toast.warning(`${doneMessage}, failed ${failures.length}`);
+			return;
+		}
+		toast.success(doneMessage);
+		table.resetRowSelection();
+		setDialogOpen(false);
+		setSelectedAction("");
+	};
+
 	const handleChangeStatus = async () => {
 		setIsLoading(true);
 		setErrors([]);
@@ -153,15 +171,12 @@ export function SubmissionBulkActions({
 			const result = await bulkChangeStatusFn({
 				data: { submissionIds, status: selectedStatus },
 			});
-			if (result.errors.length > 0) {
-				setErrors(result.errors);
-			} else {
-				toast.success(`Updated ${result.updated} submission(s)`);
-				table.resetRowSelection();
-				setStatusDialogOpen(false);
-				setSelectedAction("");
-				onSuccess?.();
-			}
+			finish(
+				`Updated ${result.updated} submission(s)`,
+				result.updated,
+				result.errors,
+				setStatusDialogOpen,
+			);
 		} catch (error) {
 			setErrors([getErrorMessage(error, "Failed to change status")]);
 		}
@@ -176,15 +191,12 @@ export function SubmissionBulkActions({
 			const result = await bulkAssignReviewerFn({
 				data: { submissionIds, reviewerId: selectedReviewer },
 			});
-			if (result.errors.length > 0) {
-				setErrors(result.errors);
-			} else {
-				toast.success(`Assigned reviewer to ${result.assigned} submission(s)`);
-				table.resetRowSelection();
-				setReviewerDialogOpen(false);
-				setSelectedAction("");
-				onSuccess?.();
-			}
+			finish(
+				`Assigned reviewer to ${result.assigned} submission(s)`,
+				result.assigned,
+				result.errors,
+				setReviewerDialogOpen,
+			);
 		} catch (error) {
 			setErrors([getErrorMessage(error, "Failed to assign reviewer")]);
 		}
@@ -222,11 +234,12 @@ export function SubmissionBulkActions({
 				},
 			});
 
-			toast.success(`Updated ${submissionIds.length} submission(s)`);
-			table.resetRowSelection();
-			setTrackDialogOpen(false);
-			setSelectedAction("");
-			onSuccess?.();
+			finish(
+				`Updated ${submissionIds.length} submission(s)`,
+				submissionIds.length,
+				[],
+				setTrackDialogOpen,
+			);
 		} catch (error) {
 			setErrors([getErrorMessage(error, "Failed to assign track")]);
 		}
