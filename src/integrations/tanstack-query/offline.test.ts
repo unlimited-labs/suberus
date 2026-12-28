@@ -42,7 +42,7 @@ it("keeps a prefetched talk for offline use while the page stays open", async ()
 	await vi.advanceTimersByTimeAsync(0);
 
 	await queryClient.prefetchQuery(detail);
-	await vi.advanceTimersByTimeAsync(3 * HOUR);
+	await vi.advanceTimersByTimeAsync(30 * HOUR);
 	// Any later write rewrites the whole stored copy.
 	await queryClient.prefetchQuery(favorites);
 	await vi.advanceTimersByTimeAsync(5000);

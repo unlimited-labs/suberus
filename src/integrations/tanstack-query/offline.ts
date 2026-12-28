@@ -94,9 +94,11 @@ export function setupOfflineProgram(queryClient: QueryClient) {
 	}
 
 	// Collected queries leave the persisted copy too, and prefetched talk details have
-	// no observer to keep them past the default five minutes.
+	// no observer to keep them; maxAge below limits the copy.
 	for (const queryKey of PERSISTED_KEYS) {
-		queryClient.setQueryDefaults(queryKey, { gcTime: PERSIST_MAX_AGE });
+		queryClient.setQueryDefaults(queryKey, {
+			gcTime: Number.POSITIVE_INFINITY,
+		});
 	}
 
 	purgeContactDataOnEntitlementLoss(queryClient);
