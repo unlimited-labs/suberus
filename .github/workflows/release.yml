@@ -37,6 +37,13 @@ jobs:
         with:
           ref: ${{ steps.ref.outputs.sha }}
 
+      # The docker-bake.hcl of an old ref tags every build as latest.
+      - name: Use the bake file of this workflow
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git show FETCH_HEAD:docker-bake.hcl > docker-bake.hcl
+
       - id: meta
         run: |
           echo "tag=sha-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
