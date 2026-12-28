@@ -29,6 +29,7 @@ import {
 	isLeakedPassword,
 } from "@/features/auth/server/password-policy";
 import { mayRegister } from "@/features/auth/server/registration-gate";
+import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
@@ -207,14 +208,20 @@ async function noticeSecurityChange(ctx: AuthHookContext): Promise<void> {
 	if (session) sendSecurityNotice(authUserExtras(session.user), change);
 }
 
-/** Whoever registered an unverified account may not own its address: drop the
- * sign-in methods they planted that a password reset leaves in place. */
-async function dropPlantedCredentials(userId: string): Promise<void> {
-	await prisma.$transaction([
-		prisma.passkey.deleteMany({ where: { userId } }),
-		prisma.oauthAccessToken.deleteMany({ where: { userId } }),
-		prisma.oauthRefreshToken.deleteMany({ where: { userId } }),
-	]);
+/**
+ * Whoever knew the old password may have connected an assistant with it. On an
+ * account that was never verified they may also have planted a passkey.
+ */
+async function dropAccessGrantedBefore(user: {
+	id: string;
+	emailVerified: boolean;
+}): Promise<void> {
+	await prisma.$transaction(async (tx) => {
+		await revokeUserAccess(tx, user.id);
+		if (!user.emailVerified) {
+			await tx.passkey.deleteMany({ where: { userId: user.id } });
+		}
+	});
 }
 
 const mcpPlugins = env.MCP_ENABLED
@@ -365,7 +372,7 @@ export const auth = betterAuth({
 		minPasswordLength: 10,
 		revokeSessionsOnPasswordReset: true,
 		onPasswordReset: async ({ user }) => {
-			if (!user.emailVerified) await dropPlantedCredentials(user.id);
+			await dropAccessGrantedBefore(user);
 			sendSecurityNotice(
 				authUserExtras(user),
 				"The password was set using a link sent by e-mail.",
