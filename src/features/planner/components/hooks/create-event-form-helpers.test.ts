@@ -1,10 +1,10 @@
 import type { EventFormProps } from "@ilamy/calendar";
+import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 import {
 	buildEventFormDefaults,
 	selectedLengthMin,
 	sessionLengthMin,
-	toDate,
 } from "./create-event-form-helpers";
 
 type SelectedEvent = EventFormProps["selectedEvent"];
@@ -20,27 +20,6 @@ const base = {
 	defaultPresentationMin: 20,
 };
 
-describe("toDate", () => {
-	it("passes through Date and parses strings/numbers", () => {
-		const d = new Date("2026-01-01");
-		expect(toDate(d)).toBe(d);
-		expect(toDate("2026-01-01")).toEqual(new Date("2026-01-01"));
-		expect(toDate(0)).toEqual(new Date(0));
-	});
-
-	it("unwraps a dayjs-like object via toDate()", () => {
-		const d = new Date("2026-02-02");
-		expect(toDate({ toDate: () => d })).toBe(d);
-	});
-
-	it("returns null for nullish or invalid input", () => {
-		expect(toDate(null)).toBeNull();
-		expect(toDate(undefined)).toBeNull();
-		expect(toDate("not a date")).toBeNull();
-		expect(toDate({})).toBeNull();
-	});
-});
-
 describe("buildEventFormDefaults", () => {
 	it("falls back to the first room and a 30min break with no selection", () => {
 		const v = buildEventFormDefaults({ ...base, selectedEvent: undefined });
@@ -55,20 +34,23 @@ describe("buildEventFormDefaults", () => {
 			...base,
 			selectedEvent: selected({
 				resourceId: "roomB",
-				start: new Date("2026-04-22T10:00:00Z"),
-				end: new Date("2026-04-22T10:45:00Z"),
+				start: dayjs("2026-04-22T10:00:00Z"),
+				end: dayjs("2026-04-22T10:45:00Z"),
 			}),
 		});
 		expect(v.roomId).toBe("roomB");
 		expect(v.breakDurationMin).toBe(45);
+		expect(v.startInput).toBe("2026-04-22T10:00");
+		expect(v.endInput).toBe("2026-04-22T10:45");
 	});
 
 	it("clamps the derived break duration to 5–180 minutes", () => {
 		const long = buildEventFormDefaults({
 			...base,
 			selectedEvent: selected({
-				start: new Date("2026-04-22T10:00:00Z"),
-				end: new Date("2026-04-22T15:00:00Z"),
+				resourceId: "roomB",
+				start: dayjs("2026-04-22T10:00:00Z"),
+				end: dayjs("2026-04-22T15:00:00Z"),
 			}),
 		});
 		expect(long.breakDurationMin).toBe(180);
@@ -77,8 +59,8 @@ describe("buildEventFormDefaults", () => {
 	it("fits the slots into a range drawn on the grid and keeps its length", () => {
 		const selectedEvent = selected({
 			resourceId: "roomB",
-			start: new Date("2026-04-22T09:00:00Z"),
-			end: new Date("2026-04-22T10:30:00Z"),
+			start: dayjs("2026-04-22T09:00:00Z"),
+			end: dayjs("2026-04-22T10:30:00Z"),
 		});
 		const slots = buildEventFormDefaults({ ...base, selectedEvent });
 		expect(slots.presentationCount).toBe(4);
@@ -91,20 +73,29 @@ describe("buildEventFormDefaults", () => {
 		).toBe(120);
 	});
 
-	it("uses the default slots when nothing was drawn", () => {
+	it.each([
+		["+ New", {}],
+		["the all-day row", { resourceId: "roomB", allDay: true }],
+	])("suggests the start and slots itself for %s", (_name, from) => {
 		const selectedEvent = selected({
-			start: new Date("2026-04-22T09:00:00Z"),
-			end: new Date("2026-04-22T10:00:00Z"),
+			start: dayjs("2026-04-22T00:00:00Z"),
+			end: dayjs("2026-04-23T00:00:00Z"),
+			...from,
 		});
 		const slots = buildEventFormDefaults({ ...base, selectedEvent });
 		expect(selectedLengthMin(selectedEvent)).toBeNull();
 		expect(sessionLengthMin(slots, { lengthMin: null, slots })).toBe(80);
+		expect(slots.startInput).toBe("2026-04-22T09:00");
 	});
 
 	it("coerces a numeric resource id to a string", () => {
 		const v = buildEventFormDefaults({
 			...base,
-			selectedEvent: selected({ resourceId: 7 }),
+			selectedEvent: selected({
+				resourceId: 7,
+				start: dayjs("2026-04-22T09:00:00Z"),
+				end: dayjs("2026-04-22T10:00:00Z"),
+			}),
 		});
 		expect(v.roomId).toBe("7");
 	});

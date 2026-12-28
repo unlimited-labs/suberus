@@ -53,6 +53,47 @@ test.describe.serial("Planner — Session editor", () => {
 			.toBe(`${testRun.testRunId}_Renamed`);
 	});
 
+	test("draws a 90-minute session on the grid", async ({
+		plannerPage,
+		testRun,
+	}) => {
+		const roomId = await createRoom(testRun.testRunId, "Draw Room");
+		await plannerPage.goto();
+		const day = isoDay(0, 0).toISOString().slice(0, 10);
+		const row = (hour: string) =>
+			plannerPage.page.getByTestId(
+				`vertical-cell-${day}-${hour}-00-resource-${roomId}`,
+			);
+		await row("10").scrollIntoViewIfNeeded();
+		const from = await row("09").boundingBox();
+		const to = await row("10").boundingBox();
+		if (!from || !to) throw new Error("missing bounding box");
+
+		const { mouse } = plannerPage.page;
+		const x = from.x + from.width / 2;
+		await mouse.move(x, from.y + 3);
+		await mouse.down();
+		await mouse.move(x, to.y + to.height * 0.4, { steps: 10 });
+		await mouse.up();
+
+		await expect(plannerPage.createEventDialog).toBeVisible();
+		await expect(
+			plannerPage.page.getByTestId("create-event-start"),
+		).toHaveValue(`${day}T09:00`);
+		const title = `${testRun.testRunId}_Drawn`;
+		await plannerPage.page.getByTestId("create-event-title").fill(title);
+		await plannerPage.page.getByTestId("create-event-submit").click();
+		await expect(plannerPage.createEventDialog).toBeHidden();
+
+		const session = await getPrisma().programSession.findFirstOrThrow({
+			where: { title },
+		});
+		expect(session.roomId).toBe(roomId);
+		expect(session.endAt.getTime() - session.startAt.getTime()).toBe(
+			90 * 60_000,
+		);
+	});
+
 	test("changes duration via editor", async ({ plannerPage, testRun }) => {
 		const roomId = await createRoom(testRun.testRunId, "Room B");
 		const start = isoDay(0, 13);

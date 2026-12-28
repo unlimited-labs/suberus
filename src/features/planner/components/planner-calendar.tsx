@@ -113,6 +113,7 @@ export function PlannerCalendar({
 				renderEvent={renderEvent}
 				renderEventForm={renderEventForm}
 				resources={resources}
+				snapDuration={15}
 				timeFormat={timeFormat === "12h" ? "12-hour" : "24-hour"}
 				timezone={timezone}
 			/>
