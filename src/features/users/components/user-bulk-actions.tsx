@@ -78,7 +78,12 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 	const mutation = useMutation({
 		mutationFn: (payload: BulkActionPayload) =>
 			bulkAdminAction({ data: payload }),
-		onSuccess: () => {
+		onSuccess: ({ updated, skipped }, { action }) => {
+			if (action === "mark_fee") {
+				toast.success(
+					`Fee marked as paid: ${updated}${skipped ? `, skipped as already paid: ${skipped}` : ""}`,
+				);
+			}
 			queryClient.invalidateQueries({
 				queryKey: adminUsersQueryOptions().queryKey,
 			});
@@ -174,7 +179,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 			/>
 
 			<BulkActionDialog
-				description={`Select fee type for ${selectedCount} selected users.`}
+				description={`Select fee type for ${selectedCount} selected users. Anyone already marked as paid is skipped.`}
 				isLoading={mutation.isPending}
 				onConfirm={handleMarkFeesPaid}
 				onOpenChange={setFeeDialogOpen}

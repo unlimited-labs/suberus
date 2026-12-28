@@ -42,6 +42,7 @@ import { deleteFile } from "@/shared/server/storage";
 import { billingChangesAfterPayment } from "./billing-after-payment";
 import {
 	extractFeePayment,
+	type FeePayment,
 	type PatchUserData,
 	selectFeeType,
 	summarizeUserChanges,
@@ -301,8 +302,21 @@ export async function getUsers(data: UsersFilters): Promise<GetUsersResponse> {
 	]);
 
 	const billing = await billingStatusLookup(users);
-	const mapped: AdminUser[] = users.map((u) => ({
-		...billing(u),
+	return { users: users.map((u) => toAdminUser(u, billing(u))), total };
+}
+
+type UserForAdmin = UserWithSubmissionRoles &
+	Prisma.UserGetPayload<{ include: { fee: true; affiliation: true } }>;
+
+function toAdminUser(
+	u: UserForAdmin,
+	billing: Pick<
+		AdminUser,
+		"invoiceState" | "vatIdCheck" | "billingChangedAfterPaymentAt"
+	>,
+): AdminUser {
+	return {
+		...billing,
 		id: u.id,
 		email: u.email,
 		firstName: u.firstName,
@@ -338,9 +352,7 @@ export async function getUsers(data: UsersFilters): Promise<GetUsersResponse> {
 			: null,
 		submissionRoles: buildSubmissionRoles(u),
 		surveyAnswers: u.surveyAnswers,
-	}));
-
-	return { users: mapped, total };
+	};
 }
 
 type BillingStatusSource = Parameters<typeof invoiceState>[0] & {
@@ -387,98 +399,38 @@ export async function getUserById(id: string): Promise<AdminUserDetail | null> {
 	]);
 
 	return {
-		...billing(user),
+		...toAdminUser(user, billing(user)),
 		billingChangesAfterPayment: afterPayment?.changes ?? null,
 		billingLastChangeAt: afterPayment?.lastChangeAt ?? null,
 		vatIdConsultations,
-		id: user.id,
-		email: user.email,
-		firstName: user.firstName,
-		lastName: user.lastName,
-		title: user.title,
-		affiliation: user.affiliation?.name ?? null,
-		affiliationId: user.affiliationId,
-		orcid: user.orcid,
-		billingText: user.billingText,
-		billingOrganization: user.billingOrganization,
-		billingStreet: user.billingStreet,
-		billingPostalCode: user.billingPostalCode,
-		billingCity: user.billingCity,
-		vatId: user.vatId,
-		country: user.country,
-		needInvoice: user.needInvoice,
-		role: user.role,
-		isActive: user.isActive,
-		allowLateSubmission: user.allowLateSubmission,
-		emailVerified: user.emailVerified,
-		createdAt: user.createdAt,
-		lastLoginAt: user.lastLoginAt,
-		fee: user.fee
-			? {
-					id: user.fee.id,
-					userId: user.fee.userId,
-					paid: user.fee.paid,
-					type: user.fee.type,
-					amount: user.fee.amount ? Number(user.fee.amount) : null,
-					currency: user.fee.currency,
-					paidAt: user.fee.paidAt,
-				}
-			: null,
-		submissionRoles: buildSubmissionRoles(user),
 		submissions: buildUserSubmissions(user),
-		surveyAnswers: user.surveyAnswers,
 	};
 }
 
-export interface BulkMarkFeesPaidInput {
+export interface BulkMarkFeesPaidInput extends FeePayment {
 	userIds: string[];
-	feeType: string;
-	amount: number;
-	currency: string;
 }
 
 export async function bulkMarkFeesPaid(
-	data: BulkMarkFeesPaidInput,
+	{ userIds, ...payment }: BulkMarkFeesPaidInput,
 	performedBy?: string,
-): Promise<{ success: boolean; updated: number }> {
-	const now = new Date();
-	let updated = 0;
-
-	await prisma.$transaction(async (tx) => {
-		for (const userId of data.userIds) {
-			await tx.fee.upsert({
-				where: { userId },
-				update: {
-					paid: true,
-					type: data.feeType,
-					amount: data.amount,
-					currency: data.currency,
-					paidAt: now,
-				},
-				create: {
-					userId,
-					paid: true,
-					type: data.feeType,
-					amount: data.amount,
-					currency: data.currency,
-					paidAt: now,
-				},
-			});
-			await logActivityTx(tx, {
-				type: "FEE_MARKED_PAID",
-				userId,
-				performedBy,
-				detail: activityDetail("FEE_MARKED_PAID", {
-					feeType: data.feeType,
-					amount: data.amount,
-					currency: data.currency,
-				}),
-			});
-			updated++;
+): Promise<{ success: boolean; updated: number; skipped: number }> {
+	return prisma.$transaction(async (tx) => {
+		const alreadyPaid = await tx.fee.findMany({
+			where: { userId: { in: userIds }, paid: true },
+			select: { userId: true },
+		});
+		const paidIds = new Set(alreadyPaid.map((fee) => fee.userId));
+		const unpaidIds = userIds.filter((id) => !paidIds.has(id));
+		for (const userId of unpaidIds) {
+			await markFeePaidTx(tx, { userId, ...payment }, performedBy);
 		}
+		return {
+			success: true,
+			updated: unpaidIds.length,
+			skipped: userIds.length - unpaidIds.length,
+		};
 	});
-
-	return { success: true, updated };
 }
 
 export interface BulkChangeRoleInput {
@@ -682,51 +634,40 @@ export async function toggleUserLateSubmission(
 	return { success: true };
 }
 
-export interface MarkFeePaidInput {
+export interface MarkFeePaidInput extends FeePayment {
 	userId: string;
-	feeType: string;
-	amount: number;
-	currency: string;
+}
+
+async function markFeePaidTx(
+	tx: Prisma.TransactionClient,
+	{ userId, feeType, amount, currency }: MarkFeePaidInput,
+	performedBy?: string,
+): Promise<void> {
+	const paid = {
+		paid: true,
+		type: feeType,
+		amount,
+		currency,
+		paidAt: new Date(),
+	};
+	await tx.fee.upsert({
+		where: { userId },
+		update: paid,
+		create: { userId, ...paid },
+	});
+	await logActivityTx(tx, {
+		type: "FEE_MARKED_PAID",
+		userId,
+		performedBy,
+		detail: activityDetail("FEE_MARKED_PAID", { feeType, amount, currency }),
+	});
 }
 
 export async function markFeePaid(
 	data: MarkFeePaidInput,
 	performedBy?: string,
 ): Promise<{ success: boolean }> {
-	const now = new Date();
-
-	await prisma.$transaction(async (tx) => {
-		await tx.fee.upsert({
-			where: { userId: data.userId },
-			update: {
-				paid: true,
-				type: data.feeType,
-				amount: data.amount,
-				currency: data.currency,
-				paidAt: now,
-			},
-			create: {
-				userId: data.userId,
-				paid: true,
-				type: data.feeType,
-				amount: data.amount,
-				currency: data.currency,
-				paidAt: now,
-			},
-		});
-
-		await logActivityTx(tx, {
-			type: "FEE_MARKED_PAID",
-			userId: data.userId,
-			performedBy,
-			detail: activityDetail("FEE_MARKED_PAID", {
-				feeType: data.feeType,
-				amount: data.amount,
-				currency: data.currency,
-			}),
-		});
-	});
-
+	await prisma.$transaction((tx) => markFeePaidTx(tx, data, performedBy));
 	return { success: true };
 }
 
@@ -1079,7 +1020,7 @@ export type BulkActionData = z.infer<typeof userBulkActionInput>;
 export async function executeBulkAction(
 	data: BulkActionData,
 	performer: RoleChangePerformer,
-): Promise<{ success: boolean; updated: number }> {
+): Promise<{ success: boolean; updated: number; skipped?: number }> {
 	const performedBy = performer.id;
 	if (data.action === "mark_fee") {
 		if (!data.feeType || data.feeAmount === undefined || !data.feeCurrency) {
