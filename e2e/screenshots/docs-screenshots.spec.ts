@@ -438,8 +438,6 @@ test.describe("docs screenshots", () => {
 		await setConferenceDates("2026-09-14", "2026-09-16");
 		await setAppSetting("SUBMISSION_DEADLINE", "2026-05-31");
 		await setAppSetting("REGISTRATION_DEADLINE", "2026-08-31");
-		await setAppSetting("REVIEW_DEADLINE", "2026-06-30");
-		await setAppSetting("NOTIFICATION_DATE", "2026-07-15");
 		await setConferenceTimezone("UTC");
 		await setDailyBusinessHours("08:00", "18:00");
 		await setAppSetting("PLANNER_AUTOPLAN_ENABLED", true);

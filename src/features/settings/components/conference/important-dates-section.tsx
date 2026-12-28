@@ -105,24 +105,6 @@ export function ImportantDatesSection({
 						label="Close registration"
 						name="registrationLocked"
 					/>
-					<form.AppField name="reviewDeadline">
-						{(field) => (
-							<field.InputField
-								description="Deadline for reviewers to submit their reviews"
-								label="Review Deadline"
-								type="date"
-							/>
-						)}
-					</form.AppField>
-					<form.AppField name="notificationDate">
-						{(field) => (
-							<field.InputField
-								description="Date when authors are notified of the decision"
-								label="Notification Date"
-								type="date"
-							/>
-						)}
-					</form.AppField>
 				</div>
 				<SettingsSaveButton
 					isSaving={isSubmitting}

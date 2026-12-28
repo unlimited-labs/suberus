@@ -67,8 +67,6 @@ export function useConferenceDatesForm(initial: ConferenceSettings) {
 			conferenceEndDate: initial.conferenceEndDate,
 			submissionDeadline: initial.submissionDeadline,
 			submissionsLocked: initial.submissionsLocked,
-			reviewDeadline: initial.reviewDeadline,
-			notificationDate: initial.notificationDate,
 			registrationDeadline: initial.registrationDeadline,
 			registrationLocked: initial.registrationLocked,
 		},
