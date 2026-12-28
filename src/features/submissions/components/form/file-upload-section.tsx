@@ -1,5 +1,13 @@
+import type { ComponentProps } from "react";
 import { FileDropzone } from "@/shared/components/file-dropzone";
-import { Field, FieldDescription, FieldLabel } from "@/shared/ui/field";
+import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@/shared/ui/field";
+import { type CurrentFile, CurrentFileCard } from "./current-file-card";
 
 interface FileUploadSectionProps {
 	value: File | null;
@@ -7,6 +15,12 @@ interface FileUploadSectionProps {
 	accept: string;
 	maxSize: number;
 	allowedExtensions: string[];
+	currentFile?: CurrentFile | null;
+	meta: {
+		isBlurred: boolean;
+		errors: NonNullable<ComponentProps<typeof FieldError>["errors"]>;
+	};
+	submissionAttempts: number;
 }
 
 export function FileUploadSection({
@@ -15,12 +29,17 @@ export function FileUploadSection({
 	accept,
 	maxSize,
 	allowedExtensions,
+	currentFile,
+	meta,
+	submissionAttempts,
 }: FileUploadSectionProps) {
+	const hasError = isFieldErrorVisible(meta, submissionAttempts);
 	return (
-		<Field>
+		<Field data-invalid={hasError}>
 			<FieldLabel>
 				Document <span className="text-destructive text-xs font-normal">*</span>
 			</FieldLabel>
+			{currentFile && !value && <CurrentFileCard file={currentFile} />}
 			<FileDropzone
 				accept={accept}
 				maxSize={maxSize}
@@ -33,6 +52,7 @@ export function FileUploadSection({
 					{allowedExtensions.map((e) => e.toUpperCase()).join(", ")}
 				</FieldDescription>
 			)}
+			<FieldError errors={hasError ? meta.errors : undefined} />
 		</Field>
 	);
 }

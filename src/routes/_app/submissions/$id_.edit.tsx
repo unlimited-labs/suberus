@@ -55,9 +55,10 @@ function EditSubmissionPage() {
 	return (
 		<SubmissionEditView
 			availableTracks={availableTracks}
-			hasExistingFile={data.versions.some(
-				(v) => v.version === submission.currentVersion && v.file !== null,
-			)}
+			currentFile={
+				data.versions.find((v) => v.version === submission.currentVersion)
+					?.file ?? null
+			}
 			initialData={{
 				type: submission.type,
 				title: submission.title,

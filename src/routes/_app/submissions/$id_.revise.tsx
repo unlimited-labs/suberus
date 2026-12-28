@@ -1,7 +1,5 @@
 import {
 	IconArrowLeft,
-	IconDownload,
-	IconFile,
 	IconFileText,
 	IconSend,
 	IconTags,
@@ -19,6 +17,7 @@ import {
 } from "@/features/settings/api/settings";
 import { submissionDetailQueryOptions } from "@/features/submissions/api/submissions";
 import { AuthorsSection } from "@/features/submissions/components/form/authors-section";
+import { CurrentFileCard } from "@/features/submissions/components/form/current-file-card";
 import { KeywordsInput } from "@/features/submissions/components/form/keywords-input";
 import {
 	isRevisableSubmission,
@@ -247,33 +246,7 @@ function RevisionForm({
 									isExtracting={isExtracting}
 								/>
 								<Label>Document *</Label>
-								{currentFile && !file && (
-									<div className="border-border/50 bg-muted/30 flex items-center gap-3 rounded-lg border p-3">
-										<IconFile className="text-primary-ink size-5" />
-										<div className="min-w-0 flex-1">
-											<p className="truncate text-sm font-medium">
-												{currentFile.originalName}
-											</p>
-											<p className="text-muted-foreground text-xs">
-												Current file
-											</p>
-										</div>
-										<Button
-											asChild
-											className="gap-2"
-											size="sm"
-											variant="outline"
-										>
-											<a
-												data-testid="file-download-button"
-												href={`/api/files/${currentFile.id}`}
-											>
-												<IconDownload className="size-4" />
-												Download
-											</a>
-										</Button>
-									</div>
-								)}
+								{currentFile && !file && <CurrentFileCard file={currentFile} />}
 								<FileDropzone
 									accept={acceptString}
 									maxSize={maxFileSize}

@@ -5,6 +5,7 @@ import type { AvailableTrack } from "@/features/submissions/types";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { useSession } from "@/shared/hooks/use-session";
 import type { Author } from "@/shared/types/author";
+import type { CurrentFile } from "../current-file-card";
 import { buildSubmissionDefaultValues } from "../submission-form-defaults";
 import {
 	buildContentSchema,
@@ -28,8 +29,8 @@ interface UseSubmissionFormArgs {
 	guidelines?: string;
 	extractionEnabled?: boolean;
 	availableTracks: AvailableTrack[];
-	/** A file is already attached server-side (editing a FILE draft) — relaxes the file requirement. */
-	hasExistingFile?: boolean;
+	/** Already attached server-side (editing a FILE draft) — relaxes the file requirement. */
+	currentFile?: CurrentFile | null;
 }
 
 type SubmissionType = "ABSTRACT" | "POSTER" | "FULL_PAPER";
@@ -43,7 +44,7 @@ export function useSubmissionForm({
 	guidelines,
 	extractionEnabled,
 	availableTracks,
-	hasExistingFile = false,
+	currentFile,
 }: UseSubmissionFormArgs) {
 	const [isSavingDraft, setIsSavingDraft] = useState(false);
 	const { user } = useSession();
@@ -59,7 +60,7 @@ export function useSubmissionForm({
 
 	const submissionSchema = buildSubmissionFormSchema(
 		validationSettings,
-		hasExistingFile,
+		!!currentFile,
 	);
 	const contentSchema = buildContentSchema(validationSettings);
 	const renderedGuidelines = guidelines
@@ -78,6 +79,14 @@ export function useSubmissionForm({
 		},
 		onSubmit: async ({ value }) => {
 			await onSubmit(value);
+		},
+		// The Submit button is far below most fields; the frame lets the errors render first.
+		onSubmitInvalid: () => {
+			requestAnimationFrame(() =>
+				document
+					.querySelector('[data-invalid="true"]')
+					?.scrollIntoView({ block: "center" }),
+			);
 		},
 	});
 

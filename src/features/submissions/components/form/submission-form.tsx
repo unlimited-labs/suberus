@@ -20,6 +20,7 @@ import {
 } from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
 import { AuthorsSection } from "./authors-section";
+import type { CurrentFile } from "./current-file-card";
 import { FileUploadSection } from "./file-upload-section";
 import { useSubmissionForm } from "./hooks/use-submission-form";
 import { KeywordsInput } from "./keywords-input";
@@ -43,8 +44,8 @@ interface SubmissionFormProps {
 	guidelines?: string;
 	extractionEnabled?: boolean;
 	availableTracks: AvailableTrack[];
-	/** A file is already attached server-side (editing a FILE draft) — relaxes the file requirement. */
-	hasExistingFile?: boolean;
+	/** Already attached server-side (editing a FILE draft) — relaxes the file requirement. */
+	currentFile?: CurrentFile | null;
 }
 
 export function SubmissionForm(props: SubmissionFormProps) {
@@ -54,6 +55,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
 		typeConfigs,
 		validationSettings,
 		extractionEnabled,
+		currentFile,
 	} = props;
 	const {
 		form,
@@ -116,10 +118,13 @@ export function SubmissionForm(props: SubmissionFormProps) {
 											<FileUploadSection
 												accept={acceptString}
 												allowedExtensions={allowedExtensions}
+												currentFile={currentFile}
 												maxSize={maxFileSizeMb}
+												meta={field.state.meta}
 												onChange={(file) =>
 													handleFileWithExtraction(file, field.handleChange)
 												}
+												submissionAttempts={submissionAttempts}
 												value={field.state.value}
 											/>
 										)}
@@ -133,6 +138,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
 								acceptString={acceptString}
 								allowedExtensions={allowedExtensions}
 								contentSchema={contentSchema}
+								currentFile={currentFile}
 								extractionEnabled={extractionEnabled}
 								form={form}
 								isFileFormat={isFileFormat}

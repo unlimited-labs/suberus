@@ -17,12 +17,16 @@ import {
 	submitDraftFn,
 	updateDraftSubmissionFn,
 } from "@/features/submissions/api/submissions";
+import type { CurrentFile } from "./current-file-card";
 import {
 	SubmissionEditView,
 	type SubmissionEditMode,
 } from "./submission-edit-view";
 
-const navigate = vi.hoisted(() => vi.fn());
+const { navigate, typeConfig } = vi.hoisted(() => ({
+	navigate: vi.fn(),
+	typeConfig: { contentFormat: "TEXT", allowedExtensions: ["pdf"] },
+}));
 vi.mock("@tanstack/react-router", () => ({
 	Link: () => null,
 	useNavigate: () => navigate,
@@ -50,7 +54,7 @@ vi.mock("@/features/settings/api/settings", () => ({
 			{
 				type: "ABSTRACT",
 				label: "Oral Presentation",
-				config: { contentFormat: "TEXT", allowedExtensions: [] },
+				config: typeConfig,
 			},
 		],
 	}),
@@ -86,12 +90,16 @@ vi.mock("@/features/submissions/api/submissions", () => ({
 
 const TRACK = "0b1f7a52-2c0e-4a63-9d5e-7b1d5a0c1f11";
 
-function renderEdit(mode: SubmissionEditMode, isDraft: boolean) {
+function renderEdit(
+	mode: SubmissionEditMode,
+	isDraft: boolean,
+	currentFile: CurrentFile | null = null,
+) {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<SubmissionEditView
 				availableTracks={[]}
-				hasExistingFile={false}
+				currentFile={currentFile}
 				initialData={{
 					type: "ABSTRACT",
 					title: "Dendrites",
@@ -122,7 +130,11 @@ function renderEdit(mode: SubmissionEditMode, isDraft: boolean) {
 const click = async (name: string) =>
 	fireEvent.click(await screen.findByRole("button", { name }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+	vi.clearAllMocks();
+	typeConfig.contentFormat = "TEXT";
+	Element.prototype.scrollIntoView = vi.fn();
+});
 afterEach(cleanup);
 
 const saved = {
@@ -194,4 +206,27 @@ it("names the rule a refused save broke", async () => {
 		expect(toast.error).toHaveBeenCalledWith("Title must be longer"),
 	);
 	expect(submitDraftFn).not.toHaveBeenCalled();
+});
+
+it("says a file is missing and brings that field into view", async () => {
+	typeConfig.contentFormat = "FILE";
+	renderEdit("author", true);
+	await screen.findByRole("button", { name: "Submit" });
+	expect(screen.queryByText("A file is required")).toBeNull();
+	await click("Submit");
+
+	expect(await screen.findByText("A file is required")).toBeTruthy();
+	await waitFor(() =>
+		expect(Element.prototype.scrollIntoView).toHaveBeenCalled(),
+	);
+	expect(updateDraftSubmissionFn).not.toHaveBeenCalled();
+});
+
+it("names the current file and does not ask for it again", async () => {
+	typeConfig.contentFormat = "FILE";
+	renderEdit("author", true, { id: "f1", originalName: "Presenter_P.pdf" });
+
+	expect(await screen.findByText("Presenter_P.pdf")).toBeTruthy();
+	await click("Submit");
+	await waitFor(() => expect(submitDraftFn).toHaveBeenCalledOnce());
 });

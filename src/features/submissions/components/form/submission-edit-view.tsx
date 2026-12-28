@@ -31,6 +31,7 @@ import {
 	logClientError,
 } from "@/shared/lib/log-client-error";
 import { Button } from "@/shared/ui/button";
+import type { CurrentFile } from "./current-file-card";
 import { submissionResultErrorMessage } from "./run-create-submission";
 import { SubmissionForm, type SubmissionFormData } from "./submission-form";
 
@@ -86,7 +87,7 @@ interface SubmissionEditViewProps {
 	submissionId: string;
 	isDraft: boolean;
 	versionNumber: number;
-	hasExistingFile: boolean;
+	currentFile: CurrentFile | null;
 	/** Required in full: saving writes every field back, so one left out here would be erased. */
 	initialData: Omit<EditedFields, "contentFormat">;
 	availableTracks: AvailableTrack[];
@@ -97,7 +98,7 @@ export function SubmissionEditView({
 	submissionId,
 	isDraft,
 	versionNumber,
-	hasExistingFile,
+	currentFile,
 	initialData,
 	availableTracks,
 }: SubmissionEditViewProps) {
@@ -178,9 +179,9 @@ export function SubmissionEditView({
 			<div className="flex-1 overflow-auto p-6">
 				<SubmissionForm
 					availableTracks={availableTracks}
+					currentFile={currentFile}
 					extractionEnabled={extractionSettings.enabled}
 					guidelines={submissionGuidelines}
-					hasExistingFile={hasExistingFile}
 					initialData={initialData}
 					onSaveDraft={isDraft ? handleSaveDraft : undefined}
 					onSubmit={handleSubmit}

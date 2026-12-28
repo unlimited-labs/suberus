@@ -54,7 +54,7 @@ function AdminEditSubmissionPage() {
 	return (
 		<SubmissionEditView
 			availableTracks={availableTracks}
-			hasExistingFile={!!submission.file}
+			currentFile={submission.file}
 			initialData={{
 				type: submission.type,
 				title: submission.title,
