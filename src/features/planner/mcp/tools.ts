@@ -74,7 +74,6 @@ import {
 	roomCreateInput,
 	roomUpdateInput,
 	sessionChairInput,
-	sessionCreateInput,
 	sessionSplitInput,
 	sessionUpdateInput,
 	sessionWithPresentationsInput,
@@ -275,11 +274,10 @@ const trackImport = defineTool({
 const sessionCreate = defineTool({
 	name: "program_session_create",
 	title: "Create session",
-	description: `Create a programme session. Pass submissionIds together with slotDurationMin to fill it with presentations right away — every submission must be accepted, presentable and unscheduled. Omit the title to get an auto-numbered one. Set untimedSlots for a poster or lightning block: the session keeps its own start and end, its presentations get no individual times and no capacity limit, and autoplan leaves it alone (slotDurationMin then only seeds a placeholder value). ${ISO_HINT}`,
-	input: sessionCreateInput.extend({
-		slotDurationMin:
-			sessionWithPresentationsInput.shape.slotDurationMin.optional(),
-		submissionIds: sessionWithPresentationsInput.shape.submissionIds.optional(),
+	description: `Create a programme session. Pass submissionIds together with slotDurationMin to fill it with presentations right away — every submission must be accepted, presentable and unscheduled. Omit the title to get an auto-numbered one. Set untimedSlots for a poster or lightning block: the session keeps its own start and end, its presentations get no individual times and no capacity limit, and autoplan leaves it alone (slotDurationMin then only seeds a placeholder value). In a timed session slotDurationMin is remembered as its slot length, also when it starts empty. ${ISO_HINT}`,
+	input: sessionWithPresentationsInput.partial({
+		slotDurationMin: true,
+		submissionIds: true,
 	}),
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
@@ -297,14 +295,14 @@ const sessionCreate = defineTool({
 				submissionIds,
 			});
 		}
-		return createSession(session);
+		return createSession({ ...session, slotMin: slotDurationMin });
 	},
 });
 
 const sessionUpdate = defineTool({
 	name: "program_session_update",
 	title: "Update session",
-	description: `Change a session's title, track, room or times — this is also how a session is moved. Toggle untimedSlots to switch between a timed session and a poster / lightning block. ${ISO_HINT}`,
+	description: `Change a session's title, track, room or times — this is also how a session is moved. Toggle untimedSlots to switch between a timed session and a poster / lightning block. slotMin is the length given to talks scheduled later; it does not change the talks already there. ${ISO_HINT}`,
 	input: sessionUpdateInput,
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
@@ -388,7 +386,7 @@ const presentationCreate = defineTool({
 	name: "program_presentation_create",
 	title: "Schedule a presentation",
 	description:
-		"Put an accepted submission into a session as the next presentation slot. Rejected when the session has no room left for the requested duration.",
+		"Put an accepted submission into a session as the next presentation slot. Omit durationMin to use the slot length of the session, or the conference default when it has none. Rejected when the session has no room left for the requested duration.",
 	input: presentationCreateInput,
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_SCHEDULE_WRITE,

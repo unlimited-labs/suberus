@@ -46,6 +46,14 @@ describe("buildSessionPatch", () => {
 		});
 	});
 
+	it("remembers an edited slot length", () => {
+		expect(patch({ slotMin: 25 })).toEqual({
+			slotMin: 25,
+			startAt: session.startAt,
+			endAt: "2027-06-01T11:15:00.000Z",
+		});
+	});
+
 	it("takes the entered end of an untimed session", () => {
 		const untimed = { ...values, untimedSlots: true };
 		expect(patch({ endLocal: "2027-06-01T12:30" }, untimed)).toEqual({

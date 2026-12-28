@@ -224,6 +224,8 @@ export const trackUpdateInput = z.object({
 	color: trackColorInput,
 });
 
+const slotMinInput = z.number().int().min(1).max(480);
+
 export const sessionCreateInput = z.object({
 	title: z.string().max(300).optional(),
 	trackId: z.uuid().nullable().optional(),
@@ -231,6 +233,7 @@ export const sessionCreateInput = z.object({
 	startAt: zDateString,
 	endAt: zDateString,
 	untimedSlots: z.boolean().optional(),
+	slotMin: slotMinInput.nullable().optional(),
 });
 
 export const sessionUpdateInput = z.object({
@@ -241,6 +244,7 @@ export const sessionUpdateInput = z.object({
 	startAt: zDateString.optional(),
 	endAt: zDateString.optional(),
 	untimedSlots: z.boolean().optional(),
+	slotMin: slotMinInput.nullable().optional(),
 });
 
 export const sessionMoveInput = z.object({
@@ -255,10 +259,12 @@ export const sessionChairInput = z.object({
 	userId: z.uuid(),
 });
 
-export const sessionWithPresentationsInput = sessionCreateInput.extend({
-	slotDurationMin: z.number().int().min(1).max(480),
-	submissionIds: z.array(z.uuid()).min(1).max(MAX_BULK_ITEMS),
-});
+export const sessionWithPresentationsInput = sessionCreateInput
+	.omit({ slotMin: true })
+	.extend({
+		slotDurationMin: slotMinInput,
+		submissionIds: z.array(z.uuid()).min(1).max(MAX_BULK_ITEMS),
+	});
 
 export const sessionIdInput = z.object({ sessionId: z.uuid() });
 
@@ -270,7 +276,7 @@ export const sessionSplitInput = z.object({
 export const presentationCreateInput = z.object({
 	sessionId: z.uuid(),
 	submissionId: z.uuid(),
-	durationMin: z.number().int().positive().max(600),
+	durationMin: z.number().int().positive().max(600).optional(),
 });
 
 const invitedTalkText = {

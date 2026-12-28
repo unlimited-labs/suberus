@@ -7,20 +7,13 @@ import { parseCalendarEventData } from "./parse-calendar-event-data";
 import { useInvalidatePlannerQueries } from "./use-invalidate-planner-queries";
 import { useMutationRun } from "./use-mutation-run";
 
-export function usePlannerMutations(defaultPresentationMin: number) {
+export function usePlannerMutations() {
 	const invalidate = useInvalidatePlannerQueries();
 	const run = useMutationRun(invalidate);
 
 	const handleSubmissionDrop = (sessionId: string, submissionId: string) =>
 		run(
-			() =>
-				createPresentationFn({
-					data: {
-						sessionId,
-						submissionId,
-						durationMin: defaultPresentationMin,
-					},
-				}),
+			() => createPresentationFn({ data: { sessionId, submissionId } }),
 			"Failed to assign",
 		);
 

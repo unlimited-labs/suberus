@@ -9,10 +9,14 @@ export interface SessionPatch {
 	roomId?: string | null;
 	trackId?: string | null;
 	untimedSlots?: boolean;
+	slotMin?: number;
 }
 
 type Session = { startAt: Date | string; endAt: Date | string };
 type IsChanged = (field: keyof SessionEditValues) => boolean;
+
+const slotLengthChosen = (value: SessionEditValues, isChanged: IsChanged) =>
+	!value.untimedSlots && (isChanged("slotMin") || isChanged("untimedSlots"));
 
 function newLengthMin(
 	value: SessionEditValues,
@@ -25,9 +29,7 @@ function newLengthMin(
 			? formatDurationMin(startAt, wallClockToUtc(value.endLocal, tz))
 			: null;
 	}
-	return isChanged("slotCount") ||
-		isChanged("slotMin") ||
-		isChanged("untimedSlots")
+	return isChanged("slotCount") || slotLengthChosen(value, isChanged)
 		? Math.max(1, value.slotCount * value.slotMin)
 		: null;
 }
@@ -66,6 +68,7 @@ export function buildSessionPatch(
 		...(isChanged("roomId") && { roomId: value.roomId }),
 		...(isChanged("trackId") && { trackId: value.trackId }),
 		...(isChanged("untimedSlots") && { untimedSlots: value.untimedSlots }),
+		...(slotLengthChosen(value, isChanged) && { slotMin: value.slotMin }),
 		...timesPatch(value, session, tz, isChanged),
 	};
 }

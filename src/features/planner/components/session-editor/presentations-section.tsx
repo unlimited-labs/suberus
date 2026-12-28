@@ -374,6 +374,7 @@ export function PresentationsSection() {
 					open
 					sessionId={session.id}
 					slotId={invitedTalk.mode === "edit" ? invitedTalk.id : undefined}
+					slotMin={session.slotMin}
 					untimed={untimed}
 				/>
 			)}

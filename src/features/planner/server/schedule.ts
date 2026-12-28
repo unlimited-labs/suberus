@@ -95,6 +95,7 @@ export async function getCapacity(): Promise<CapacityInfo> {
 					startAt: true,
 					endAt: true,
 					untimedSlots: true,
+					slotMin: true,
 					presentations: { select: { durationMin: true } },
 				},
 			}),
@@ -116,7 +117,10 @@ export async function getCapacity(): Promise<CapacityInfo> {
 		sessionMinutes += usage.sessionMin;
 		usedMinutes += usage.usedMin;
 		scheduled += s.presentations.length;
-		freeSlots += freeSlotsFor(usage.freeMin, defaultPresentationMin);
+		freeSlots += freeSlotsFor(
+			usage.freeMin,
+			s.slotMin ?? defaultPresentationMin,
+		);
 	}
 
 	return {

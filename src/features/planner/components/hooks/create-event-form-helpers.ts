@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { EventFormValues } from "@/features/planner/validations";
 import { utcToWallClock } from "@/shared/lib/zoned";
 
+export const MAX_PRESENTATIONS = 20;
+
 const dateBearerSchema = z.object({
 	toDate: z.custom<() => Date>((fn) => fn instanceof Function),
 });
@@ -36,6 +38,54 @@ function resolveResourceId(
 ): string | undefined {
 	const id = primitiveDateSchema.safeParse(rawResourceId);
 	return id.success ? String(id.data) : undefined;
+}
+
+/** Length picked on the grid. "+ New" opens the form with no room and picks none. */
+export function selectedLengthMin(
+	selectedEvent: EventFormProps["selectedEvent"],
+): number | null {
+	if (selectedEvent?.resourceId == null) return null;
+	const start = toDate(selectedEvent.start);
+	const end = toDate(selectedEvent.end);
+	return start && end && isAfter(end, start)
+		? differenceInMinutes(end, start)
+		: null;
+}
+
+type SlotValues = Pick<
+	EventFormValues,
+	"presentationCount" | "minutesPerPresentation"
+>;
+
+function initialSlots(
+	lengthMin: number | null,
+	defaultPresentationMin: number,
+): SlotValues {
+	if (lengthMin === null) {
+		return {
+			presentationCount: 4,
+			minutesPerPresentation: defaultPresentationMin,
+		};
+	}
+	const minutesPerPresentation = Math.min(defaultPresentationMin, lengthMin);
+	const fitting = Math.floor(lengthMin / minutesPerPresentation);
+	return {
+		presentationCount: Math.min(MAX_PRESENTATIONS, fitting),
+		minutesPerPresentation,
+	};
+}
+
+/** The drawn length stands until the organizer changes the slots. */
+export function sessionLengthMin(
+	slots: SlotValues,
+	drawn: { lengthMin: number | null; slots: SlotValues },
+): number {
+	const untouched =
+		slots.presentationCount === drawn.slots.presentationCount &&
+		slots.minutesPerPresentation === drawn.slots.minutesPerPresentation;
+	return untouched && drawn.lengthMin !== null
+		? drawn.lengthMin
+		: slots.presentationCount * slots.minutesPerPresentation;
 }
 
 interface EventFormDefaultsInput {
@@ -73,8 +123,10 @@ export function buildEventFormDefaults(
 		roomId: resourceId ?? input.rooms[0]?.id ?? null,
 		trackId: null,
 		untimedSlots: false,
-		presentationCount: 4,
-		minutesPerPresentation: input.defaultPresentationMin,
+		...initialSlots(
+			selectedLengthMin(input.selectedEvent),
+			input.defaultPresentationMin,
+		),
 		breakDurationMin:
 			clickedDurationMin != null
 				? Math.min(180, Math.max(5, clickedDurationMin))

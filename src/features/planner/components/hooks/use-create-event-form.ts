@@ -5,12 +5,19 @@ import { toast } from "sonner";
 import { createBreakFn } from "@/features/planner/api/breaks";
 import { allRoomsQueryOptions } from "@/features/planner/api/rooms";
 import { createSessionFn } from "@/features/planner/api/sessions";
-import { eventFormSchema } from "@/features/planner/validations";
+import {
+	type EventFormValues,
+	eventFormSchema,
+} from "@/features/planner/validations";
 import { conferenceSettingsQueryOptions } from "@/features/settings/api/settings";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { wallClockToUtc } from "@/shared/lib/zoned";
 import { usePlannerTools } from "../planner-tools-context";
-import { buildEventFormDefaults } from "./create-event-form-helpers";
+import {
+	buildEventFormDefaults,
+	selectedLengthMin,
+	sessionLengthMin,
+} from "./create-event-form-helpers";
 
 interface UseCreateEventFormArgs {
 	selectedEvent: EventFormProps["selectedEvent"];
@@ -35,6 +42,22 @@ export function useCreateEventForm({
 		defaultPresentationMin: settings.defaultPresentationMin,
 	});
 
+	const drawn = {
+		lengthMin: selectedLengthMin(selectedEvent),
+		slots: defaultValues,
+	};
+
+	const sessionSlots = (value: EventFormValues, startDate: Date) => {
+		const endAt = value.untimedSlots
+			? wallClockToUtc(value.endInput, timezone)
+			: addMinutes(startDate, sessionLengthMin(value, drawn));
+		return {
+			endAt: endAt.toISOString(),
+			untimedSlots: value.untimedSlots,
+			slotMin: value.untimedSlots ? null : value.minutesPerPresentation,
+		};
+	};
+
 	const form = useAppForm({
 		defaultValues,
 		validators: {
@@ -46,20 +69,13 @@ export function useCreateEventForm({
 			const trimmed = value.title.trim();
 			try {
 				if (value.type === "session") {
-					const endDate = value.untimedSlots
-						? wallClockToUtc(value.endInput, timezone)
-						: addMinutes(
-								startDate,
-								value.presentationCount * value.minutesPerPresentation,
-							);
 					await createSessionFn({
 						data: {
 							title: trimmed || undefined,
 							roomId: value.roomId,
 							trackId: value.trackId,
 							startAt: startDate.toISOString(),
-							endAt: endDate.toISOString(),
-							untimedSlots: value.untimedSlots,
+							...sessionSlots(value, startDate),
 						},
 					});
 				} else if (value.type === "event") {
@@ -100,5 +116,5 @@ export function useCreateEventForm({
 		onClose();
 	};
 
-	return { form, handleClose };
+	return { form, handleClose, drawn };
 }

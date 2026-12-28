@@ -756,6 +756,8 @@ model ProgramSession {
   endAt        DateTime
   /// Presentations share the session window instead of back-to-back slots (poster / lightning).
   untimedSlots Boolean  @default(false)
+  /// Slot length chosen for the session; null on sessions created before it was stored.
+  slotMin      Int?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

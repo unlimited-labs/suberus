@@ -1,6 +1,11 @@
 import type { EventFormProps } from "@ilamy/calendar";
 import { describe, expect, it } from "vitest";
-import { buildEventFormDefaults, toDate } from "./create-event-form-helpers";
+import {
+	buildEventFormDefaults,
+	selectedLengthMin,
+	sessionLengthMin,
+	toDate,
+} from "./create-event-form-helpers";
 
 type SelectedEvent = EventFormProps["selectedEvent"];
 const selected = (over: Record<string, unknown>): SelectedEvent =>
@@ -67,6 +72,33 @@ describe("buildEventFormDefaults", () => {
 			}),
 		});
 		expect(long.breakDurationMin).toBe(180);
+	});
+
+	it("fits the slots into a range drawn on the grid and keeps its length", () => {
+		const selectedEvent = selected({
+			resourceId: "roomB",
+			start: new Date("2026-04-22T09:00:00Z"),
+			end: new Date("2026-04-22T10:30:00Z"),
+		});
+		const slots = buildEventFormDefaults({ ...base, selectedEvent });
+		expect(slots.presentationCount).toBe(4);
+		expect(slots.minutesPerPresentation).toBe(20);
+
+		const drawn = { lengthMin: selectedLengthMin(selectedEvent), slots };
+		expect(sessionLengthMin(slots, drawn)).toBe(90);
+		expect(
+			sessionLengthMin({ ...slots, minutesPerPresentation: 30 }, drawn),
+		).toBe(120);
+	});
+
+	it("uses the default slots when nothing was drawn", () => {
+		const selectedEvent = selected({
+			start: new Date("2026-04-22T09:00:00Z"),
+			end: new Date("2026-04-22T10:00:00Z"),
+		});
+		const slots = buildEventFormDefaults({ ...base, selectedEvent });
+		expect(selectedLengthMin(selectedEvent)).toBeNull();
+		expect(sessionLengthMin(slots, { lengthMin: null, slots })).toBe(80);
 	});
 
 	it("coerces a numeric resource id to a string", () => {

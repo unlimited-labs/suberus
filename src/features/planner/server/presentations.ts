@@ -38,12 +38,25 @@ export async function reserveSlotOrder(
 	return (last?.order ?? -1) + 1;
 }
 
+async function getSessionSlotMin(sessionId: string): Promise<number> {
+	const session = await prisma.programSession.findUnique({
+		where: { id: sessionId },
+		select: { slotMin: true },
+	});
+	return (
+		session?.slotMin ??
+		(await getSetting("CONFERENCE_DEFAULT_PRESENTATION_MIN"))
+	);
+}
+
 export async function createPresentation(data: {
 	sessionId: string;
 	submissionId: string;
-	durationMin: number;
+	durationMin?: number;
 }): Promise<{ id: string }> {
 	const includedTypes = await getPlannerIncludedTypes();
+	const durationMin =
+		data.durationMin ?? (await getSessionSlotMin(data.sessionId));
 	return prisma.$transaction(async (tx) => {
 		const submission = await tx.submission.findFirst({
 			where: {
@@ -57,17 +70,13 @@ export async function createPresentation(data: {
 			throw new Error("Submission is not accepted or not presentable");
 		}
 
-		const nextOrder = await reserveSlotOrder(
-			tx,
-			data.sessionId,
-			data.durationMin,
-		);
+		const nextOrder = await reserveSlotOrder(tx, data.sessionId, durationMin);
 		const presentation = await tx.presentationSlot.create({
 			data: {
 				sessionId: data.sessionId,
 				submissionId: data.submissionId,
 				order: nextOrder,
-				durationMin: data.durationMin,
+				durationMin,
 			},
 			select: { id: true },
 		});

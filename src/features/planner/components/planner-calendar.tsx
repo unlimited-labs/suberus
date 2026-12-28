@@ -5,6 +5,7 @@ import {
 	type IlamyCalendarProps,
 	type WeekDays,
 } from "@ilamy/calendar";
+import { dragToCreatePlugin } from "@ilamy/calendar/plugins/drag-to-create";
 import { CreateEventDialog } from "./create-event-dialog";
 import { PlannerCalendarHeader } from "./planner-calendar-header";
 import { PlannerEventRenderer } from "./planner-event-renderer";
@@ -54,6 +55,7 @@ const renderEvent: NonNullable<IlamyCalendarProps["renderEvent"]> = (event) => (
 );
 
 const headerComponent = <PlannerCalendarHeader />;
+const plugins = [dragToCreatePlugin()];
 
 export function PlannerCalendar({
 	calendarKey,
@@ -106,6 +108,7 @@ export function PlannerCalendar({
 				onEventUpdate={onEventUpdate}
 				onViewChange={handleViewChange}
 				orientation="vertical"
+				plugins={plugins}
 				renderCurrentTimeIndicator={hideCurrentTimeIndicator}
 				renderEvent={renderEvent}
 				renderEventForm={renderEventForm}

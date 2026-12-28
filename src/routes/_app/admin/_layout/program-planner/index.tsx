@@ -111,7 +111,7 @@ function ProgramPlannerContent() {
 
 	const hiddenWeekdays = computeHiddenWeekdays(confStart, confEnd, tz);
 	const { invalidate, handleSubmissionDrop, handleEventUpdate } =
-		usePlannerMutations(settings.defaultPresentationMin);
+		usePlannerMutations();
 	const {
 		currentDate,
 		setCurrentDate,

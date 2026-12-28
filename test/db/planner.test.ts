@@ -4,8 +4,12 @@ import {
 	loadAutoplanInputs,
 } from "@/features/planner/server/autoplan";
 import type { AutoPlanProposal } from "@/features/planner/server/autoplan-types";
-import { movePresentation } from "@/features/planner/server/presentations";
+import {
+	createPresentation,
+	movePresentation,
+} from "@/features/planner/server/presentations";
 import { publishSchedule } from "@/features/planner/server/schedule";
+import { getDefaultSetting } from "@/features/settings/defaults";
 import { prisma } from "@/shared/server/db.server";
 import { createSession, createSubmission, createUser } from "./fixtures";
 
@@ -42,6 +46,42 @@ const slotWithFavorites = (id: string) =>
 		where: { id },
 		include: { favorites: true },
 	});
+
+describe("slot length", () => {
+	const createHourSession = (slotMin?: number) =>
+		prisma.programSession.create({
+			data: {
+				title: "Session",
+				startAt: new Date("2027-06-01T10:00:00Z"),
+				endAt: new Date("2027-06-01T11:00:00Z"),
+				slotMin,
+			},
+		});
+	const drop = async (sessionId: string) => {
+		const user = await createUser();
+		const talk = await createSubmission(user.id, { status: "ACCEPTED" });
+		const { id } = await createPresentation({
+			sessionId,
+			submissionId: talk.id,
+		});
+		return slotWithFavorites(id);
+	};
+
+	it("gives dropped talks the length chosen for the session", async () => {
+		const session = await createHourSession(10);
+		for (let i = 0; i < 6; i++) {
+			expect((await drop(session.id)).durationMin).toBe(10);
+		}
+		await expect(drop(session.id)).rejects.toThrow("Session is full");
+	});
+
+	it("falls back to the conference default", async () => {
+		const session = await createHourSession();
+		expect((await drop(session.id)).durationMin).toBe(
+			getDefaultSetting("CONFERENCE_DEFAULT_PRESENTATION_MIN"),
+		);
+	});
+});
 
 const createJob = () =>
 	prisma.jobProgress.create({ data: { queue: "autoplan", status: "done" } });

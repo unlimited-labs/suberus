@@ -31,8 +31,10 @@ function sessionFormDefaults(
 		new Date(session.endAt),
 	);
 	const slotMin =
+		session.slotMin ??
 		session.presentations.toSorted((a, b) => a.order - b.order)[0]
-			?.durationMin ?? defaultPresentationMin;
+			?.durationMin ??
+		defaultPresentationMin;
 	return {
 		title: session.title,
 		startLocal: utcToWallClock(new Date(session.startAt), tz),

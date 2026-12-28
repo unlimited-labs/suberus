@@ -75,7 +75,7 @@ The **+ New** button opens a create dialog. Toggle between **Session**,
 | **End** | Event, untimed session | The end date and time (`datetime-local`). Events can run hours (a dinner, a full-day trip). |
 | **Untimed presentations** | Session | Makes it a poster / lightning block — replaces **Presentations** and **Min / talk** with an **End** field. See [Untimed sessions](#untimed-sessions-posters-and-lightning-talks). |
 | **Presentations** | Session | Number of slots (the session's capacity). Hidden when **Untimed presentations** is on. |
-| **Min / talk** | Session | Minutes per slot. Session length = *Presentations × Min / talk*. Hidden when **Untimed presentations** is on. |
+| **Min / talk** | Session | Minutes per slot. Remembered for the session: talks you drop into it later get this length. Session length = *Presentations × Min / talk*. Hidden when **Untimed presentations** is on. |
 | **Duration** | Break | Length of the break in minutes. |
 | **Title** | All | Optional for sessions (auto-named later), **required** for breaks and events. |
 | **Description** | Event | Optional free text shown on the public program. |
@@ -86,8 +86,10 @@ The **+ New** button opens a create dialog. Toggle between **Session**,
 
 <Aside type="tip">
 You can also **drag on an empty area** of the calendar grid to draw a new session
-directly at that time and room — it uses the **default presentation length** from
-**[Setup](/planner/setup/)**.
+directly at that time and room. It keeps the **length you drew** and suggests as many
+talks of the **default presentation length** (**[Setup](/planner/setup/)**) as fit in
+it; changing **Presentations** or **Min / talk** recalculates the length. Clicking an
+empty hour works the same way and gives a one-hour session.
 </Aside>
 
 ## The unscheduled sidebar
@@ -125,7 +127,7 @@ unsaved changes asks you to confirm. Chairs, presentations, **Split**, and
 |---|---|---|
 | **Title** | The session name shown on the grid and public program. | Committed with **Save**. |
 | **Start** | When the session begins. | `datetime-local`, in the conference timezone. A time skipped by a daylight-saving change (e.g. 02:30 on the spring-forward night) moves forward (03:30); a time that occurs twice uses the first occurrence. Committed with **Save**. |
-| **Slots** × **Min / slot** | Capacity and per-talk length. | Session duration = *Slots × Min / slot*. Hidden when **Untimed presentations** is on. Committed with **Save**. |
+| **Slots** × **Min / slot** | Capacity and per-talk length. | **Min / slot** is the length given to talks added later; talks already in the session keep theirs. Changing either field sets the session duration to *Slots × Min / slot*. Hidden when **Untimed presentations** is on. Committed with **Save**. |
 | **Untimed presentations** | Turns the session into a poster / lightning block. | The presentations inside lose their individual times; you set the block's **End** directly. Committed with **Save**. |
 | **Room** | Which room column the session sits in. | Or *No room* (flagged as an issue). |
 | **Track** | The program track (colour tag). | Optional. |
