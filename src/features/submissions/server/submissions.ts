@@ -276,6 +276,7 @@ export interface SubmissionDetail {
 	submission: UserSubmission & {
 		content: string;
 		acknowledgment: string | null;
+		trackId: string | null;
 		authors: UserSubmissionAuthor[];
 		keywords: string[];
 	};
@@ -546,6 +547,7 @@ export async function getSubmissionById(
 			updatedAt: submission.updatedAt,
 			content: submission.currentVersion?.content ?? submission.content,
 			acknowledgment: submission.acknowledgment,
+			trackId: submission.trackId,
 			authors,
 			keywords,
 			role: submission.userId === userId ? "author" : "coauthor",

@@ -128,6 +128,7 @@ function EditSubmissionPage() {
 			isPresenter: a.isPresenter,
 		})),
 		keywords: submission.keywords,
+		trackId: submission.trackId,
 	};
 
 	const saveSubmission = async (
