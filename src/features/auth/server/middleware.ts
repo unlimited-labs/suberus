@@ -2,6 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { auth } from "@/features/auth/server/auth.server";
+import { isStaff } from "@/shared/lib/roles";
 
 async function requireAuth() {
 	const session = await auth.api.getSession({ headers: getRequestHeaders() });
@@ -11,16 +12,9 @@ async function requireAuth() {
 	return session.user;
 }
 
-/** Roles that may reach the admin surface — server functions, API routes, MCP. */
-export const ADMIN_ROLES: readonly string[] = ["ADMIN", "EDITOR"];
-
-export function hasAdminRole(role: string | null | undefined): boolean {
-	return role != null && ADMIN_ROLES.includes(role);
-}
-
 async function requireAdmin() {
 	const user = await requireAuth();
-	if (!hasAdminRole(user.role)) {
+	if (!isStaff(user.role)) {
 		throw new Response("Forbidden", { status: 403 });
 	}
 	return user;
@@ -76,7 +70,7 @@ export const authRouteMiddleware = createMiddleware().server(
 export const adminRouteMiddleware = createMiddleware().server(
 	async ({ next }) => {
 		const user = await requireRouteUser();
-		if (!hasAdminRole(user.role)) {
+		if (!isStaff(user.role)) {
 			throw redirect({ to: "/" });
 		}
 		return next({ context: { user } });

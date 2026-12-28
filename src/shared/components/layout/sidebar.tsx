@@ -8,6 +8,7 @@ import {
 	isNavItemVisible,
 } from "@/shared/components/layout/navigation";
 import { useSession } from "@/shared/hooks/use-session";
+import { isStaff } from "@/shared/lib/roles";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import {
@@ -48,10 +49,9 @@ function SidebarContent({
 	const location = useLocation();
 	const { user } = useSession();
 	const role = user?.role ?? "AUTHOR";
-	const canSeeDraft = role === "ADMIN" || role === "EDITOR";
 	const programVisible =
 		scheduleStatus === "PUBLISHED" ||
-		(scheduleStatus === "DRAFT_PUBLISHED" && canSeeDraft);
+		(scheduleStatus === "DRAFT_PUBLISHED" && isStaff(role));
 	const gates = {
 		programVisible,
 		exhibitorsEnabled,

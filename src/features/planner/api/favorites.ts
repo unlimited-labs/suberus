@@ -11,6 +11,7 @@ import {
 	type PresentationDetail,
 	toggleFavorite,
 } from "@/features/planner/server/favorites";
+import { isStaff } from "@/shared/lib/roles";
 
 export type {
 	PresentationDetail,
@@ -38,8 +39,7 @@ export const getPresentationDetailFn = createServerFn({ method: "GET" })
 	.validator(slotInput)
 	.handler(async ({ data }): Promise<PresentationDetail | null> => {
 		const session = await auth.api.getSession({ headers: getRequestHeaders() });
-		const role = session?.user?.role;
-		const canPreviewDraft = role === "ADMIN" || role === "EDITOR";
+		const canPreviewDraft = isStaff(session?.user?.role);
 		const viewerIsParticipant = session?.user
 			? canPreviewDraft || (await isParticipant(session.user.id))
 			: false;

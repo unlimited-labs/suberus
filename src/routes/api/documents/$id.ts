@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authRequestMiddleware } from "@/features/auth/server/middleware";
+import { isStaff } from "@/shared/lib/roles";
 import { isUuid } from "@/shared/lib/uuid";
 import { prisma } from "@/shared/server/db.server";
 import { contentDispositionAttachment } from "@/shared/server/file-names";
 import { getFileContent } from "@/shared/server/storage";
-
-const ADMIN_ROLES = ["ADMIN", "EDITOR"];
 
 /**
  * Streams a generated document (PDF) through the app — same model as
@@ -29,9 +28,7 @@ export const Route = createFileRoute("/api/documents/$id")({
 				});
 				if (!doc) return new Response("Not found", { status: 404 });
 
-				const isAdmin =
-					!!context.user.role && ADMIN_ROLES.includes(context.user.role);
-				if (!isAdmin && doc.userId !== context.user.id) {
+				if (!isStaff(context.user.role) && doc.userId !== context.user.id) {
 					return new Response("Forbidden", { status: 403 });
 				}
 				if (doc.status !== "READY" || !doc.storageKey) {

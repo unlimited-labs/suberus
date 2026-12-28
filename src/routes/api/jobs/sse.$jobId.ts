@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authRequestMiddleware } from "@/features/auth/server/middleware";
+import { isStaff } from "@/shared/lib/roles";
 import { prisma } from "@/shared/server/db.server.ts";
 
 export const Route = createFileRoute("/api/jobs/sse/$jobId")({
@@ -16,9 +17,11 @@ export const Route = createFileRoute("/api/jobs/sse/$jobId")({
 					where: { id: jobId },
 					select: { createdById: true },
 				});
-				const isStaff =
-					context.user.role === "ADMIN" || context.user.role === "EDITOR";
-				if (owned && !isStaff && owned.createdById !== context.user.id) {
+				if (
+					owned &&
+					!isStaff(context.user.role) &&
+					owned.createdById !== context.user.id
+				) {
 					return new Response("Forbidden", { status: 403 });
 				}
 

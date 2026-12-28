@@ -19,6 +19,7 @@ import { clearOfflineProgramCache } from "@/integrations/tanstack-query/offline"
 import { useTheme } from "@/shared/components/theme-provider";
 import { useSession } from "@/shared/hooks/use-session";
 import { signOut } from "@/shared/lib/auth-client";
+import { isStaff } from "@/shared/lib/roles";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import {
 	DropdownMenu,
@@ -58,7 +59,7 @@ export function UserMenu() {
 	// chunk, which e2e/bundle/admin-code-splitting.spec.ts forbids in this layout.
 	const { data: mcp } = useQuery({
 		...mcpConnectionQueryOptions(),
-		enabled: user?.role === "ADMIN" || user?.role === "EDITOR",
+		enabled: isStaff(user?.role),
 		staleTime: 5 * 60 * 1000,
 	});
 

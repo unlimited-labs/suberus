@@ -1,4 +1,5 @@
 import type { SubmissionType, UserRole } from "@/generated/prisma/enums";
+import { isStaff } from "@/shared/lib/roles";
 import { prisma } from "@/shared/server/db.server";
 import {
 	type FileAuthzSubmission,
@@ -29,7 +30,7 @@ export async function checkFileAccess(
 	} | null;
 	blindAs: BlindAs;
 }> {
-	if (userRole === "EDITOR" || userRole === "ADMIN") {
+	if (isStaff(userRole)) {
 		const file = await prisma.file.findUnique({
 			where: { id: fileId },
 			select: {
