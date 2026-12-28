@@ -33,6 +33,10 @@ test.describe("Confirm Conditions Met", () => {
 		await waitForDialogToClose(page);
 		await page.reload();
 		await expect(page.locator('[data-testid="submission-status"]')).toHaveText(/Accepted/i, { timeout: 10000 });
+
+		await loginAs(page, TEST_USER, { clearCookies: true });
+		const html = await (await page.request.get(`/submissions/${submissionId}`)).text();
+		expect(html).toContain('letterToAuthor:"Author addressed all minor conditions"');
 	});
 
 	test("confirm conditions dialog shows reasoning textarea", async ({

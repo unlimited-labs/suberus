@@ -366,11 +366,11 @@ export interface UserSubmissionReview {
 	createdAt: Date;
 }
 
+/** Author-facing: the editor's internal reasoning must stay out. */
 export interface UserSubmissionDecision {
 	id: string;
 	submissionId: string;
 	decision: EditorDecisionType;
-	reasoning: string | null;
 	letterToAuthor: string | null;
 	revisionsRequired?: string[];
 	conditions?: string[];
@@ -621,7 +621,6 @@ export async function getSubmissionById(
 				id: latestDecision.id,
 				submissionId: latestDecision.submissionId,
 				decision: latestDecision.decision,
-				reasoning: latestDecision.reasoning,
 				letterToAuthor: latestDecision.letterToAuthor,
 				createdAt: latestDecision.createdAt,
 			}

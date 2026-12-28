@@ -31,23 +31,16 @@ function DecisionContent({ decision }: { decision: UserSubmissionDecision }) {
 	const { formatDateTime } = useDateFormat();
 	return (
 		<div className="space-y-4">
-			<div>
-				<p className="text-muted-foreground mb-2 text-sm font-medium">
-					Reasoning:
-				</p>
-				<p className="text-foreground text-sm leading-relaxed">
-					{decision.reasoning}
-				</p>
-			</div>
-
-			<div className="border-t pt-3">
-				<p className="text-muted-foreground mb-2 text-sm font-medium">
-					Letter to Author:
-				</p>
-				<div className="text-foreground bg-background/50 max-h-64 overflow-y-auto rounded-lg border p-4 text-sm leading-relaxed whitespace-pre-line">
-					{decision.letterToAuthor}
+			{decision.letterToAuthor && (
+				<div>
+					<p className="text-muted-foreground mb-2 text-sm font-medium">
+						Letter to Author:
+					</p>
+					<div className="text-foreground bg-background/50 max-h-64 overflow-y-auto rounded-lg border p-4 text-sm leading-relaxed whitespace-pre-line">
+						{decision.letterToAuthor}
+					</div>
 				</div>
-			</div>
+			)}
 
 			{decision.revisionsRequired && decision.revisionsRequired.length > 0 && (
 				<div className="border-t pt-2">

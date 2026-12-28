@@ -21,7 +21,7 @@ export function ConfirmConditionsDialog({
 	return (
 		<ReasoningConfirmDialog
 			confirmLabel="Confirm Accepted"
-			description="This will promote the submission from Conditionally Accepted to Accepted."
+			description="This will promote the submission from Conditionally Accepted to Accepted. The author will see your reasoning."
 			isPending={isTransitioning}
 			onConfirm={onConfirm}
 			onOpenChange={onOpenChange}

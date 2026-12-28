@@ -818,7 +818,7 @@ export async function submitEditorDecision(
 			void sendEmail(emailEvent, presenter.email, {
 				authorName: `${presenter.firstName} ${presenter.lastName}`,
 				submissionTitle: submission.title,
-				letterToAuthor: letterToAuthor ?? reasoning ?? "",
+				letterToAuthor: letterToAuthor ?? "",
 				submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
 			});
 		}
@@ -911,6 +911,7 @@ export async function confirmConditionsMet(
 				round: submission.currentRound,
 				decision: "ACCEPT",
 				reasoning,
+				letterToAuthor: reasoning,
 				basedOnReviews: currentRoundReviews.map((r) => r.id),
 			},
 		});

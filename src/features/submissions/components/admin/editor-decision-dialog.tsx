@@ -249,12 +249,21 @@ export function EditorDecisionDialog({
 							</span>
 						</Label>
 						<Textarea
+							aria-describedby={
+								letterToAuthor.trim() ? undefined : "letter-hint"
+							}
 							id="letter"
 							onChange={(e) => setLetterToAuthor(e.target.value)}
 							placeholder="Compose a message to the author(s)..."
 							rows={4}
 							value={letterToAuthor}
 						/>
+						{!letterToAuthor.trim() && (
+							<p className="text-muted-foreground text-xs" id="letter-hint">
+								Without a letter, the author is told only the decision itself,
+								with no explanation.
+							</p>
+						)}
 					</div>
 				</div>
 

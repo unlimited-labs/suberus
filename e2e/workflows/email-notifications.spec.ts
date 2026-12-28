@@ -230,6 +230,37 @@ test.describe("Workflow Emails", () => {
 		expect(emailDetails!.Text).toMatch(/\/submissions\/[a-f0-9-]+/);
 	});
 
+	test("internal reasoning never reaches the author when no letter is written", async ({ page, testRun, cleanup }) => {
+		test.slow();
+		await clearMailpitForAddress(TEST_USER.email);
+		const reasoning = `INTERNAL-${testRun.testRunId}`;
+		const { submissionId, title } = await createSubmissionWithReview({
+			testRunId: testRun.testRunId,
+			title: "Internal Reasoning Test",
+			authorData: { firstName: "Test", lastName: "User", email: TEST_USER.email },
+		});
+		cleanup.track(submissionId);
+		await loginAs(page, ADMIN_USER, { clearCookies: true });
+		await page.goto(`/admin/submissions/${submissionId}`);
+
+		await page.getByRole("button", { name: /Make Decision/i }).click();
+		await page.getByRole("dialog").waitFor({ state: "visible" });
+		await page.getByRole("button", { name: /Reject.*standards/i }).click();
+		await page.getByLabel(/Internal Reasoning/i).fill(reasoning);
+		await page.getByRole("button", { name: /Submit Decision/i }).click();
+
+		const email = await waitForEmail(TEST_USER.email, "Submission Decision", 30000);
+		expect(email).not.toBeNull();
+		const emailDetails = await getMailpitMessage(email!.ID);
+		expect.soft(emailDetails!.Text).toContain(title);
+		expect.soft(emailDetails!.Text).not.toContain(reasoning);
+
+		await loginAs(page, TEST_USER, { clearCookies: true });
+		const html = await (await page.request.get(`/submissions/${submissionId}`)).text();
+		expect.soft(html).toContain('decision:"REJECT"');
+		expect.soft(html).not.toContain(reasoning);
+	});
+
 	test("decision email sent on desk reject", async ({ page, testRun, cleanup }) => {
 		await clearMailpitForAddress(TEST_USER.email);
 		const { id } = await createSubmission({
