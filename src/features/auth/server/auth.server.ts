@@ -5,10 +5,15 @@ import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError } from "better-auth/api";
+import {
+	APIError,
+	createAuthMiddleware,
+	getSessionFromCtx,
+} from "better-auth/api";
+import { verifyJWT } from "better-auth/crypto";
 import { jwt, lastLoginMethod } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
-import type { z } from "zod";
+import { z } from "zod";
 import { env } from "@/env";
 import { logActivity } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
@@ -63,6 +68,49 @@ function authUserExtras<T extends { email: string }>(
 ): T & AuthUserExtras {
 	// SAFETY: every key is declared in `user.additionalFields` on the config below.
 	return user as T & AuthUserExtras;
+}
+
+const verificationQuerySchema = z.object({ token: z.string() });
+
+/** The mailed link proves who reads the mailbox, not who registered the account,
+ * so it only counts when opened in a session of that account. */
+const requireAccountSession = createAuthMiddleware(async (ctx) => {
+	if (ctx.path !== "/verify-email") return;
+	const query = verificationQuerySchema.safeParse(ctx.query);
+	if (!query.success) return;
+	const { token } = query.data;
+	const payload = await verifyJWT<{ userId?: string }>(
+		token,
+		ctx.context.secret,
+	);
+	// The endpoint itself reports invalid and expired tokens.
+	if (!payload) return;
+
+	const session = await getSessionFromCtx(ctx);
+	if (!session) {
+		throw ctx.redirect(
+			`${env.APP_BASE_URL}/login?${new URLSearchParams({ verifyToken: token })}`,
+		);
+	}
+	if (session.user.id !== payload.userId) {
+		throw ctx.redirect(
+			`${env.APP_BASE_URL}/error?${new URLSearchParams({
+				error: "WRONG_ACCOUNT",
+				error_description:
+					"This confirmation link belongs to a different account. Sign out and open the link again.",
+			})}`,
+		);
+	}
+});
+
+/** Whoever registered an unverified account may not own its address: drop the
+ * sign-in methods they planted that a password reset leaves in place. */
+async function dropPlantedCredentials(userId: string): Promise<void> {
+	await prisma.$transaction([
+		prisma.passkey.deleteMany({ where: { userId } }),
+		prisma.oauthAccessToken.deleteMany({ where: { userId } }),
+		prisma.oauthRefreshToken.deleteMany({ where: { userId } }),
+	]);
 }
 
 const mcpPlugins = env.MCP_ENABLED
@@ -192,10 +240,15 @@ export const auth = betterAuth({
 		window: 60,
 		max: 20,
 	},
+	hooks: { before: requireAccountSession },
 	emailAndPassword: {
 		enabled: true,
 		requireEmailVerification: false, // Soft-block: users can login, but app restricts actions
 		minPasswordLength: 10,
+		revokeSessionsOnPasswordReset: true,
+		onPasswordReset: async ({ user }) => {
+			if (!user.emailVerified) await dropPlantedCredentials(user.id);
+		},
 		sendResetPassword: async ({ user, url }) => {
 			const extUser = authUserExtras(user);
 			await sendEmail("PASSWORD_RESET", user.email, {

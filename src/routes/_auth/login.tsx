@@ -2,6 +2,7 @@ import { IconFingerprint, IconMail } from "@tabler/icons-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { AuthCard } from "@/features/auth/components/auth-card";
 import {
 	oauthResumeSearch,
@@ -11,10 +12,17 @@ import { loginSchema } from "@/features/auth/validations";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { authClient, signIn } from "@/shared/lib/auth-client";
+import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
+
+// Loose: the OAuth provider parks its signed query on this page.
+const searchSchema = z.looseObject({
+	verifyToken: z.string().optional().catch(undefined),
+});
 
 export const Route = createFileRoute("/_auth/login")({
 	staticData: { title: "Sign in" },
+	validateSearch: searchSchema,
 	component: LoginPage,
 });
 
@@ -34,13 +42,16 @@ async function signInWithPasskey(opts?: { autoFill?: boolean }) {
 
 function LoginPage() {
 	const navigate = useNavigate();
+	const { verifyToken } = Route.useSearch();
 	const [promotePasskey, setPromotePasskey] = useState(false);
 
 	const afterSignIn = useCallback(() => {
 		const resume = oauthResumeSearch();
-		if (resume) resumeOAuthAuthorize(resume);
+		if (verifyToken) {
+			window.location.href = `/api/auth/verify-email?${new URLSearchParams({ token: verifyToken, callbackURL: "/" })}`;
+		} else if (resume) resumeOAuthAuthorize(resume);
 		else navigate({ to: "/" });
-	}, [navigate]);
+	}, [navigate, verifyToken]);
 
 	// Conditional UI: offer passkeys in the e-mail field's autofill dropdown.
 	useEffect(() => {
@@ -125,6 +136,14 @@ function LoginPage() {
 				}}
 			>
 				<div className="flex-1 space-y-3">
+					{verifyToken && (
+						<Alert data-testid="verify-sign-in-notice">
+							<AlertDescription>
+								Sign in to confirm your email address. If you did not create
+								this account, use "Forgot password?" to take it over.
+							</AlertDescription>
+						</Alert>
+					)}
 					<form.AppField name="email">
 						{(field) => (
 							<field.IconInputField
