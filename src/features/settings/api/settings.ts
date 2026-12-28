@@ -23,6 +23,7 @@ import {
 	getConferenceSettings,
 	updateConferenceSettings,
 } from "@/features/settings/server/conference";
+import { getRegistrationStatus } from "@/features/settings/server/registration";
 import {
 	getActiveSubmissionTypes,
 	getSetting,
@@ -47,7 +48,6 @@ import {
 	submissionValidationSettingsSchema,
 	tosContentSchema,
 } from "@/features/settings/validations";
-import { isDeadlinePassed } from "@/shared/lib/deadline";
 import { lookup } from "@/shared/lib/lookup";
 import { MAX_BULK_ITEMS } from "@/shared/lib/validations/zod-helpers";
 import { prisma } from "@/shared/server/db.server";
@@ -329,23 +329,11 @@ export const getSubmissionDeadlineFn = createServerFn({ method: "GET" })
 export const getRegistrationStatusFn = createServerFn({
 	method: "GET",
 }).handler(async () => {
-	const [deadline, locked, timezone, contactConsentEnabled] = await Promise.all(
-		[
-			getSetting("REGISTRATION_DEADLINE"),
-			getSetting("REGISTRATION_LOCKED"),
-			getSetting("CONFERENCE_TIMEZONE"),
-			getSetting("PROGRAM_SHOW_AUTHOR_INFO"),
-		],
-	);
-	const deadlinePassed = deadline
-		? isDeadlinePassed(deadline, timezone, new Date())
-		: false;
-	return {
-		closed: locked || deadlinePassed,
-		locked,
-		deadlinePassed,
-		contactConsentEnabled,
-	};
+	const [status, contactConsentEnabled] = await Promise.all([
+		getRegistrationStatus(),
+		getSetting("PROGRAM_SHOW_AUTHOR_INFO"),
+	]);
+	return { ...status, contactConsentEnabled };
 });
 
 export const getBillingDetailsConfigFn = createServerFn({

@@ -28,6 +28,7 @@ import {
 	containsAccountData,
 	isLeakedPassword,
 } from "@/features/auth/server/password-policy";
+import { mayRegister } from "@/features/auth/server/registration-gate";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
@@ -153,6 +154,17 @@ async function passwordBeingSet(
 			? ((await getSessionFromCtx(ctx))?.user ?? null)
 			: await resetTokenOwner(ctx, data.token || ctx.query?.token);
 	return { password: data.newPassword, owner };
+}
+
+async function requireOpenRegistration(ctx: AuthHookContext): Promise<void> {
+	if (ctx.path !== "/sign-up/email") return;
+	const { data } = signUpBodySchema.safeParse(ctx.body);
+	if (data && !(await mayRegister(data.email))) {
+		throw new APIError("FORBIDDEN", {
+			code: "REGISTRATION_CLOSED",
+			message: "Registration is currently closed",
+		});
+	}
 }
 
 async function requireStrongPassword(ctx: AuthHookContext): Promise<void> {
@@ -340,6 +352,7 @@ export const auth = betterAuth({
 	hooks: {
 		before: createAuthMiddleware(async (ctx) => {
 			await requireAccountSession(ctx);
+			await requireOpenRegistration(ctx);
 			await requireStrongPassword(ctx);
 		}),
 		after: createAuthMiddleware(async (ctx) => {
