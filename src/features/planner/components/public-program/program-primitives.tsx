@@ -12,7 +12,7 @@ import { cn } from "@/shared/lib/utils";
 import { formatClockTime } from "@/shared/lib/zoned";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { PresentationBadge } from "./presentation-badge";
-import { useProgramInteraction } from "./program-interaction";
+import { useProgramInteraction } from "./program-interaction-context";
 import { Highlight } from "./themes/shared";
 import {
 	presentationMatches,
