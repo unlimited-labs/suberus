@@ -73,6 +73,7 @@ export function DetailDialogs({
 
 			<EditorDecisionDialog
 				canDecide={canMakeDecision}
+				key={submission.id}
 				onDecisionMade={onInvalidate}
 				onOpenChange={(open) => (open ? onOpen("decision") : onClose())}
 				open={activeDialog === "decision"}

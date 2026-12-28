@@ -19,6 +19,7 @@ import {
 	submitDraftFn,
 	updateDraftSubmissionFn,
 } from "@/features/submissions/api/submissions";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import type { CurrentFile } from "./current-file-card";
 import {
 	SubmissionEditView,
@@ -32,6 +33,9 @@ const { navigate, typeConfig } = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
 	Link: () => null,
 	useNavigate: () => navigate,
+}));
+vi.mock("@/shared/hooks/use-unsaved-guard", () => ({
+	useUnsavedGuard: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/shared/components/layout/page-header", () => ({
@@ -156,6 +160,7 @@ it("an author saves and submits a draft without losing any field", async () => {
 		expect(navigate).toHaveBeenCalledWith({
 			to: "/submissions/$id",
 			params: { id: "s1" },
+			ignoreBlocker: true,
 		}),
 	);
 	expect(updateDraftSubmissionFn).toHaveBeenCalledWith({
@@ -174,6 +179,7 @@ it("an admin edits a submitted work in place, without submitting it again", asyn
 		expect(navigate).toHaveBeenCalledWith({
 			to: "/admin/submissions/$id",
 			params: { id: "s1" },
+			ignoreBlocker: true,
 		}),
 	);
 	expect(adminEditSubmissionFn).toHaveBeenCalledWith({
@@ -256,3 +262,13 @@ it.each<[string, SubmissionTypeConfig["contentFormat"], CurrentFile | null]>([
 		);
 	},
 );
+
+it("asks before leaving only once something was changed", async () => {
+	const asks = () => vi.mocked(useUnsavedGuard).mock.lastCall?.[0]();
+	renderEdit("author", true);
+	const title = await screen.findByDisplayValue("Dendrites");
+	expect(asks()).toBe(false);
+
+	fireEvent.change(title, { target: { value: "Dendrites in melts" } });
+	expect(asks()).toBe(true);
+});

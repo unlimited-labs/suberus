@@ -28,7 +28,11 @@ function NewSubmissionPage() {
 				queryKey: userDashboardQueryOptions().queryKey,
 			}),
 		]);
-		navigate({ to: "/submissions/$id", params: { id: createdId } });
+		navigate({
+			to: "/submissions/$id",
+			params: { id: createdId },
+			ignoreBlocker: true,
+		});
 	};
 
 	return (

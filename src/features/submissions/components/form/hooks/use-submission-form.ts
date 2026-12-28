@@ -92,7 +92,8 @@ export function useSubmissionForm({
 
 	const getAuthors = useCallback(() => form.state.values.authors, [form]);
 	const setAuthors = useCallback(
-		(authors: Author[]) => form.setFieldValue("authors", authors),
+		(authors: Author[]) =>
+			form.setFieldValue("authors", authors, { dontUpdateMeta: true }),
 		[form],
 	);
 	const { markAutoFilled } = useFirstAuthorAutofill({

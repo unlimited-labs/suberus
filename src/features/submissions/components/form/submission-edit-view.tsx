@@ -156,7 +156,11 @@ export function SubmissionEditView({
 	const finish = async (message: string) => {
 		toast.success(message);
 		await invalidate(queryClient, submissionId);
-		navigate({ to: detailRoute, params: { id: submissionId } });
+		navigate({
+			to: detailRoute,
+			params: { id: submissionId },
+			ignoreBlocker: true,
+		});
 	};
 
 	const handleSaveDraft = async (data: SubmissionFormData) => {

@@ -109,7 +109,7 @@ export function EmailTemplateDialog({
 	const busy = isSaving || isSendingTest;
 
 	return (
-		<Dialog onOpenChange={onOpenChange} open={open}>
+		<Dialog disablePointerDismissal onOpenChange={onOpenChange} open={open}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Edit template: {data.name}</DialogTitle>

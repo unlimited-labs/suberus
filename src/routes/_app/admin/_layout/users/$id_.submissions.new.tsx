@@ -39,7 +39,11 @@ function AdminCreateSubmissionPage() {
 		await queryClient.invalidateQueries({
 			queryKey: adminUserDetailQueryOptions(id).queryKey,
 		});
-		navigate({ to: "/admin/users/$id", params: { id } });
+		navigate({
+			to: "/admin/users/$id",
+			params: { id },
+			ignoreBlocker: true,
+		});
 	};
 
 	if (!user) {

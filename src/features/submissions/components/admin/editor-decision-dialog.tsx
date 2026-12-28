@@ -140,17 +140,8 @@ export function EditorDecisionDialog({
 		setIsSubmitting(false);
 	};
 
-	const handleOpenChange = (isOpen: boolean) => {
-		if (!isOpen) {
-			setSelectedDecision(null);
-			setReasoning("");
-			setLetterToAuthor("");
-		}
-		onOpenChange(isOpen);
-	};
-
 	return (
-		<Dialog onOpenChange={handleOpenChange} open={open}>
+		<Dialog disablePointerDismissal onOpenChange={onOpenChange} open={open}>
 			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>Editor Decision</DialogTitle>
@@ -195,13 +186,20 @@ export function EditorDecisionDialog({
 					)}
 
 					<div className="space-y-3">
-						<Label className="text-base">Your Decision</Label>
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+						<Label className="text-base" id="decision-label">
+							Your Decision
+						</Label>
+						<div
+							aria-labelledby="decision-label"
+							className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+							role="group"
+						>
 							{decisionOptions.map((option) => {
 								const Icon = option.icon;
 								const isSelected = selectedDecision === option.value;
 								return (
 									<button
+										aria-pressed={isSelected}
 										className={cn(
 											"flex flex-col gap-2 p-4 rounded-lg border-2 transition-all text-left",
 											isSelected

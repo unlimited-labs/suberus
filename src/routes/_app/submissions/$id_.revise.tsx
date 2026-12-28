@@ -27,6 +27,7 @@ import { Form } from "@/shared/components/composable/form";
 import { FileDropzone } from "@/shared/components/file-dropzone";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useAppForm } from "@/shared/hooks/use-app-form";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import type { FileSummary } from "@/shared/lib/file-summary";
 import type { Author } from "@/shared/types/author";
 import { Button } from "@/shared/ui/button";
@@ -183,6 +184,7 @@ function RevisionForm({
 		validators: { onChange: revisionFormSchema, onSubmit: revisionFormSchema },
 		onSubmit: ({ value }) => onSubmit({ ...value, file }),
 	});
+	useUnsavedGuard(() => form.state.isDirty || !!file);
 
 	const authors = useSelector(form.store, (s) => s.values.authors);
 	const keywords = useSelector(form.store, (s) => s.values.keywords);

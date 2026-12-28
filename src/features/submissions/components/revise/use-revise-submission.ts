@@ -60,7 +60,11 @@ export function useReviseSubmission({
 
 			toast.success("Revision submitted successfully");
 			await invalidateSubmissionCaches(queryClient, id);
-			navigate({ to: "/submissions/$id", params: { id } });
+			navigate({
+				to: "/submissions/$id",
+				params: { id },
+				ignoreBlocker: true,
+			});
 		} catch {
 			notifyResubmitError();
 		}

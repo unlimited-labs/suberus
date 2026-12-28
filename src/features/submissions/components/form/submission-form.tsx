@@ -9,6 +9,7 @@ import { ExtractionOverlay } from "@/features/extraction/components/extraction-o
 import type { AvailableTrack } from "@/features/submissions/types";
 import { Form } from "@/shared/components/composable/form";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import { Button } from "@/shared/ui/button";
 import { Field, FieldError } from "@/shared/ui/field";
 import {
@@ -77,6 +78,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
 		isSavingDraft,
 		saveDraft,
 	} = useSubmissionForm(props);
+	useUnsavedGuard(() => form.state.isDirty);
 
 	return (
 		<div className="mx-auto w-full max-w-7xl">
