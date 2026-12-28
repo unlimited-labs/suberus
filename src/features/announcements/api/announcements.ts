@@ -38,10 +38,9 @@ import {
 	authMiddleware,
 } from "@/features/auth/server/middleware";
 import { sheetMatchInput } from "@/shared/lib/sheet-mapping";
-import { fileToBuffer, getUploadedFile } from "@/shared/server/form-upload";
+import { getUploadedFile } from "@/shared/server/form-upload";
 import { matchSheetRows } from "@/shared/server/sheet-match";
-import { parseSheetBuffer } from "@/shared/server/sheet-parse";
-import { validateUpload } from "@/shared/server/validate-upload";
+import { parseUploadedSheet } from "@/shared/server/sheet-parse";
 
 export const createAnnouncementDraft = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
@@ -94,22 +93,10 @@ export const checkAnnouncementPlaceholders = createServerFn({ method: "POST" })
 	.validator(announcementCheckInput)
 	.handler(async ({ data }) => placeholderIssues(data.id, data.tokens));
 
-// A legacy .xls is a CFB container, which is all file-type can tell us; a
-// non-workbook that reaches parseSheetBuffer is rejected there.
-const SHEET_EXTENSIONS = ["xlsx", "cfb"] as const;
-const MAX_SHEET_BYTES = 5 * 1024 * 1024;
-
 export const parseAnnouncementSheet = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator((data: FormData) => ({ file: getUploadedFile(data) }))
-	.handler(async ({ data }) => {
-		const buffer = await fileToBuffer(data.file);
-		await validateUpload(buffer, {
-			allowedExtensions: SHEET_EXTENSIONS,
-			maxBytes: MAX_SHEET_BYTES,
-		});
-		return parseSheetBuffer(buffer);
-	});
+	.handler(({ data }) => parseUploadedSheet(data.file));
 
 export const matchAnnouncementSheet = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
