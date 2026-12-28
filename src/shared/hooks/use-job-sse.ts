@@ -65,26 +65,30 @@ export function useJobSSE(jobId: string | null): JobSSEState {
 			} catch {}
 		};
 
+		// Carries data when our server reports a failure, none when the connection breaks.
 		es.addEventListener("error", (event: MessageEvent<string>) => {
-			try {
+			if (event.data) {
+				es.close();
 				// SAFETY: this payload is written by us in the matching serializer.
-				const data = JSON.parse(event.data) as { error: string };
+				const { error } = JSON.parse(event.data) as { error: string };
 				setState((prev) => ({
 					...prev,
 					status: "error",
-					error: data.error,
+					error,
 					connected: false,
 				}));
-			} catch {
+			} else if (es.readyState === es.CLOSED) {
+				setState((prev) => ({
+					...prev,
+					status: "error",
+					error: "Lost connection to the server",
+					connected: false,
+				}));
+			} else {
+				// The browser reconnects by itself and the server resends the full state.
 				setState((prev) => ({ ...prev, connected: false }));
 			}
-			es.close();
 		});
-
-		es.onerror = () => {
-			setState((prev) => ({ ...prev, connected: false }));
-			es.close();
-		};
 
 		return () => {
 			es.close();
