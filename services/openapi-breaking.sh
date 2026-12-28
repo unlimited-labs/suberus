@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 base=$1
+git cat-file -e "$base^{commit}" || { echo "base commit '$base' not found, nothing to compare with"; exit 1; }
 tmp=$(mktemp -d)
 for svc in docx-api pdf-api planner-api; do
   spec=services/$svc/openapi.json
