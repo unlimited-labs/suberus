@@ -5,7 +5,6 @@ import { logger } from "@/logger.ts";
 import { clientSafeMessage } from "@/shared/errors/sanitize";
 import { prisma } from "@/shared/server/db.server";
 
-const EMBEDDING_DIM = 2560;
 const MAX_TEXT_CHARS = 3000;
 const EMBEDDING_TIMEOUT_MS = 180_000;
 
@@ -124,11 +123,6 @@ export async function embedSubmissions(
 		.withConcurrency(env.LLM_CONCURRENCY)
 		.process(async (item) => {
 			const v = await callEmbeddingApi(`${item.title}\n\n${item.content}`);
-			if (v.length !== EMBEDDING_DIM) {
-				throw new Error(
-					`Embedding dim mismatch for ${item.id}: got ${v.length}, expected ${EMBEDDING_DIM}`,
-				);
-			}
 			const literal = vectorLiteral(v);
 			await prisma.$executeRaw`
 				INSERT INTO submission_embeddings ("submissionId", embedding, hash, model, "updatedAt")
@@ -150,7 +144,7 @@ export async function embedSubmissions(
 		);
 	}
 
-	return withHashes.map((x) => {
+	const results = withHashes.map((x) => {
 		const c = cacheById.get(x.id);
 		if (c && c.hash === x.hash) {
 			return { id: x.id, embedding: parseVector(c.embedding) };
@@ -159,4 +153,12 @@ export async function embedSubmissions(
 		if (!v) throw new Error(`Missing embedding for ${x.id}`);
 		return { id: x.id, embedding: v };
 	});
+
+	const sizes = new Set(results.map((r) => r.embedding.length));
+	if (sizes.size > 1) {
+		throw new Error(
+			`Embedding sizes differ within one run: ${[...sizes].join(", ")}`,
+		);
+	}
+	return results;
 }
