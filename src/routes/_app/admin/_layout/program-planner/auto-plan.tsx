@@ -11,10 +11,12 @@ import {
 	IconSparkles,
 	IconWand,
 } from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
 import type { ComponentType } from "react";
 import type { getAutoPlanJobFn } from "@/features/planner/api/autoplan";
+import { scheduleStateQueryOptions } from "@/features/planner/api/schedule";
 import { useAutoPlanState } from "@/features/planner/components/hooks/use-auto-plan-state";
 import type { AutoplanStage } from "@/features/planner/server/autoplan-types";
 import { PageHeader } from "@/shared/components/layout/page-header";
@@ -393,6 +395,8 @@ function ResultsView({
 	const changedCount = proposal.sessions.filter(
 		(s) => s.originalTitle !== s.proposedTitle,
 	).length;
+	const { data: schedule } = useQuery(scheduleStateQueryOptions());
+	const isPublished = schedule?.status === "PUBLISHED";
 
 	return (
 		<div className="space-y-6 pb-32">
@@ -435,13 +439,19 @@ function ResultsView({
 			<div className="bg-background/80 fixed inset-x-0 bottom-0 border-t px-8 py-4 backdrop-blur">
 				<div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
 					<span className="text-muted-foreground text-xs">
-						Nothing is saved yet.
+						{isPublished
+							? "Unpublish the program before applying the plan."
+							: "Nothing is saved yet."}
 					</span>
 					<div className="flex gap-2">
 						<Button disabled={applying} onClick={onDiscard} variant="ghost">
 							Discard
 						</Button>
-						<Button className="gap-1.5" disabled={applying} onClick={onApply}>
+						<Button
+							className="gap-1.5"
+							disabled={applying || isPublished}
+							onClick={onApply}
+						>
 							{applying ? (
 								<>
 									<IconLoader2 className="size-4 animate-spin" />

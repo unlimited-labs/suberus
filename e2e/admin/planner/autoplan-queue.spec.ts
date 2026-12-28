@@ -7,7 +7,7 @@
  */
 
 import { test, expect } from "./fixtures";
-import { createSubmission, createProgramSession, createRoom, cleanupPlannerForRun, getPrisma, setAppSetting } from "../../helpers/test-db";
+import { createSubmission, createProgramSession, createRoom, cleanupPlannerForRun, getPrisma, setAppSetting, setSchedulePublished } from "../../helpers/test-db";
 import { SubmissionStatus, SubmissionType } from "../../../src/generated/prisma/enums";
 
 const TEST_PREFIX = "autoplan_e2e";
@@ -25,6 +25,9 @@ test.describe.serial("Autoplan — queue happy path", () => {
 		await setAppSetting("PLANNER_AUTOPLAN_ENABLED", true);
 
 		sharedRoomId = await createRoom(TEST_PREFIX, "MainRoom");
+
+		// Applying is refused on a published program another spec may leave behind.
+		await setSchedulePublished(false);
 
 		const abstracts = [
 			{

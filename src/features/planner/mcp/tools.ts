@@ -615,7 +615,7 @@ const autoplanApply = defineTool({
 	name: "program_autoplan_apply",
 	title: "Apply an automatic plan",
 	description:
-		"Apply a finished autoplan proposal: it renames the affected sessions and REPLACES all their presentation slots. Can only be applied once per job.",
+		"Apply a finished autoplan proposal: it renames the affected sessions and REARRANGES the talks between them; badges, cancellations and favourites stay with each talk. Refused while the programme is PUBLISHED. Can only be applied once per job.",
 	input: jobIdInput,
 	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
