@@ -4,7 +4,7 @@ import { logActivity } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
 import { getSetting } from "@/features/settings/server/settings";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
-import { canAssignReviewer } from "@/features/workflow";
+import { canAssignReviewer, isActiveInRound } from "@/features/workflow/guards";
 import {
 	checkAndTriggerReviewCompletion,
 	executeAssignmentTransition,
@@ -64,9 +64,7 @@ export async function getAvailableReviewers(
 	);
 
 	const assignedReviewerIds = submission.reviewAssignments.flatMap((a) =>
-		a.round === submission.currentRound && a.status !== "CANCELLED"
-			? [a.reviewerId]
-			: [],
+		isActiveInRound(a, submission.currentRound) ? [a.reviewerId] : [],
 	);
 
 	const reviewers = await prisma.user.findMany({
@@ -198,8 +196,8 @@ export async function assignReviewer(
 	const configKey = SUBMISSION_TYPE_TO_KEY[submission.type];
 	const config = await getSetting(configKey);
 
-	const currentCount = submission.reviewAssignments.filter(
-		(a) => a.round === submission.currentRound && a.status !== "CANCELLED",
+	const currentCount = submission.reviewAssignments.filter((a) =>
+		isActiveInRound(a, submission.currentRound),
 	).length;
 	if (!canAssignReviewer(submission.status)) {
 		logger.warn(

@@ -1,6 +1,6 @@
-import { isPast } from "date-fns";
 import type { SubmissionTypeConfig } from "@/features/settings/types";
 import type { getSubmissionForEditor } from "@/features/submissions/server/admin-submissions";
+import { isActiveInRound } from "@/features/workflow/guards";
 import { isNonSubmittable } from "@/features/workflow/submittable";
 
 // Derived from the editor-submission query payload so these stay in sync with
@@ -14,16 +14,6 @@ export type EditorAssignment = EditorSubmissionData["assignments"][number];
 export type EditorReview = EditorSubmissionData["reviews"][number];
 export type EditorVersion = EditorSubmissionData["versions"][number];
 export type EditorActivity = EditorSubmissionData["activityHistory"][number];
-
-export function isOverdue(
-	deadline: Date | string | null,
-	status: string,
-): boolean {
-	if (!deadline || status === "COMPLETED" || status === "CANCELLED") {
-		return false;
-	}
-	return isPast(new Date(deadline));
-}
 
 export interface ActionAvailability {
 	canSubmitDraft: boolean;
@@ -118,8 +108,8 @@ export interface ReviewProgress<T> {
 export function computeReviewProgress<
 	T extends { round: number; status: string },
 >(assignments: T[], currentRound: number): ReviewProgress<T> {
-	const currentRoundAssignments = assignments.filter(
-		(a) => a.round === currentRound && a.status !== "CANCELLED",
+	const currentRoundAssignments = assignments.filter((a) =>
+		isActiveInRound(a, currentRound),
 	);
 	const completedAssignments = currentRoundAssignments.filter(
 		(a) => a.status === "COMPLETED",

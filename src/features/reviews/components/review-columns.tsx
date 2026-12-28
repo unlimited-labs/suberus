@@ -1,10 +1,5 @@
-import {
-	IconAlertTriangle,
-	IconCircleCheck,
-	IconClock,
-} from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
-import { compareAsc, differenceInCalendarDays } from "date-fns";
+import { compareAsc } from "date-fns";
 import type { ReviewerAssignment } from "@/features/reviews/api/assignments";
 import {
 	assignmentStatusFilterOptions,
@@ -19,6 +14,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { DataTableColumnHeader, facetedFilterFn } from "@/shared/ui/data-table";
 import type { AppColumnDef } from "@/shared/ui/data-table/table-features";
+import { DEADLINE_PRESENTATION, getDeadlineDisplay } from "./review-deadline";
 
 function DeadlineCell({
 	deadline,
@@ -34,58 +30,29 @@ function DeadlineCell({
 			<span className="text-muted-foreground text-sm italic">No deadline</span>
 		);
 
-	const daysRemaining = differenceInCalendarDays(deadline, new Date());
-	const isPast = daysRemaining < 0;
-	const isUrgent = daysRemaining <= 3 && daysRemaining >= 0;
-
-	const dateStr = formatDate(deadline);
-
-	if (status === "COMPLETED") {
-		return (
-			<div className="flex items-center gap-2">
-				<IconCircleCheck className="text-primary-ink size-4 shrink-0" />
-				<span className="text-muted-foreground text-sm">{dateStr}</span>
-			</div>
-		);
-	}
-
-	if (isPast || status === "OVERDUE") {
-		return (
-			<div className="flex items-center gap-2">
-				<IconAlertTriangle className="text-destructive size-4 shrink-0" />
-				<div className="flex flex-col">
-					<span className="text-destructive text-sm font-semibold">
-						{Math.abs(daysRemaining)}d overdue
-					</span>
-					<span className="text-muted-foreground text-xs">{dateStr}</span>
-				</div>
-			</div>
-		);
-	}
-
-	if (isUrgent) {
-		return (
-			<div className="flex items-center gap-2">
-				<IconClock className="text-destructive size-4 shrink-0 animate-pulse" />
-				<div className="flex flex-col">
-					<span className="text-destructive text-sm font-semibold">
-						{daysRemaining}d left
-					</span>
-					<span className="text-muted-foreground text-xs">{dateStr}</span>
-				</div>
-			</div>
-		);
-	}
+	const { variant, remaining } = getDeadlineDisplay(status, deadline);
+	const { Icon, iconClassName, textClassName } = DEADLINE_PRESENTATION[variant];
+	const date = formatDate(deadline);
 
 	return (
 		<div className="flex items-center gap-2">
-			<IconClock className="text-muted-foreground size-4 shrink-0" />
-			<div className="flex flex-col">
-				<span className="text-foreground text-sm font-medium">
-					{daysRemaining}d left
-				</span>
-				<span className="text-muted-foreground text-xs">{dateStr}</span>
-			</div>
+			<Icon className={iconClassName} />
+			{remaining ? (
+				<div className="flex flex-col">
+					<span
+						className={
+							variant === "normal"
+								? "text-foreground text-sm font-medium"
+								: textClassName
+						}
+					>
+						{remaining}
+					</span>
+					<span className="text-muted-foreground text-xs">{date}</span>
+				</div>
+			) : (
+				<span className={textClassName}>{date}</span>
+			)}
 		</div>
 	);
 }

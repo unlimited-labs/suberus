@@ -1,13 +1,10 @@
 import { compareAsc } from "date-fns";
+import { isAssignmentOverdue } from "@/features/workflow/guards";
 import type { AssignmentStatus } from "@/generated/prisma/enums";
 
 interface AssignmentUrgency {
 	status: AssignmentStatus;
 	deadline: Date | null;
-}
-
-function isOverdue(a: AssignmentUrgency, now: Date): boolean {
-	return a.status === "OVERDUE" || (a.deadline != null && a.deadline < now);
 }
 
 export function compareAssignmentUrgency(
@@ -19,8 +16,8 @@ export function compareAssignmentUrgency(
 	const bCompleted = b.status === "COMPLETED";
 	if (aCompleted !== bCompleted) return aCompleted ? 1 : -1;
 
-	const aOverdue = isOverdue(a, now);
-	const bOverdue = isOverdue(b, now);
+	const aOverdue = isAssignmentOverdue(a, now);
+	const bOverdue = isAssignmentOverdue(b, now);
 	if (aOverdue !== bOverdue) return aOverdue ? -1 : 1;
 
 	if (!a.deadline && !b.deadline) return 0;

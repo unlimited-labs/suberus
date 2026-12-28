@@ -1,41 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { getDeadlineDisplay } from "./review-deadline";
 
-describe("getDeadlineDisplay", () => {
-	it("marks completed assignments regardless of days remaining", () => {
-		expect(getDeadlineDisplay("COMPLETED", -5, "Jan 1")).toEqual({
-			variant: "completed",
-			label: "Completed on Jan 1",
-		});
-	});
+const deadline = new Date(2030, 2, 10, 12);
+const at = (day: number, hour: number) => new Date(2030, 2, day, hour);
 
-	it("marks a past deadline as overdue with absolute day count", () => {
-		expect(getDeadlineDisplay("PENDING", -3, "Jan 1")).toEqual({
-			variant: "overdue",
-			label: "3d overdue (Jan 1)",
-		});
-	});
-
-	it("marks OVERDUE status as overdue even without a negative day count", () => {
-		expect(getDeadlineDisplay("OVERDUE", null, "Jan 1")).toEqual({
-			variant: "overdue",
-			label: "0d overdue (Jan 1)",
-		});
-	});
-
-	it("marks deadlines within 3 days as urgent", () => {
-		expect(getDeadlineDisplay("PENDING", 2, "Jan 5")).toEqual({
-			variant: "urgent",
-			label: "2d left (Jan 5)",
-		});
-		expect(getDeadlineDisplay("PENDING", 0, "Jan 5").variant).toBe("urgent");
-		expect(getDeadlineDisplay("PENDING", 3, "Jan 5").variant).toBe("urgent");
-	});
-
-	it("marks deadlines further out as normal", () => {
-		expect(getDeadlineDisplay("PENDING", 4, "Jan 9")).toEqual({
-			variant: "normal",
-			label: "4d left (Jan 9)",
-		});
+it.each([
+	["PENDING", at(1, 9), "normal", "9d left"],
+	["PENDING", at(7, 9), "urgent", "3d left"],
+	["PENDING", at(10, 11), "urgent", "0d left"],
+	["PENDING", at(10, 13), "overdue", "0d overdue"],
+	["PENDING", at(13, 9), "overdue", "3d overdue"],
+	["OVERDUE", at(13, 9), "overdue", "3d overdue"],
+	["COMPLETED", at(13, 9), "completed", null],
+	["CANCELLED", at(13, 9), "normal", null],
+])("%s at %s is %s: %s", (status, now, variant, remaining) => {
+	expect(getDeadlineDisplay(status, deadline, now)).toEqual({
+		variant,
+		remaining,
 	});
 });

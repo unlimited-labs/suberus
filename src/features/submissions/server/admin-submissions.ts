@@ -26,7 +26,11 @@ import type {
 	adminSubmissionsListInput,
 	submissionUpdateInput,
 } from "@/features/submissions/validations";
-import { hasMinReviewers } from "@/features/workflow/guards";
+import {
+	hasMinReviewers,
+	isActiveInRound,
+	isAssignmentOverdue,
+} from "@/features/workflow/guards";
 import {
 	refuseUndecidable,
 	submitEditorDecision,
@@ -426,7 +430,6 @@ export async function getAdminSubmissions(
 					select: { firstName: true, lastName: true, email: true },
 				},
 				reviewAssignments: {
-					where: { status: { notIn: ["CANCELLED"] } },
 					select: { status: true, round: true, deadline: true },
 				},
 			},
@@ -452,18 +455,14 @@ export async function getAdminSubmissions(
 
 		const presenterEmail = s.presenterAuthor?.email ?? s.user.email;
 
-		const currentRoundAssignments = s.reviewAssignments.filter(
-			(a) => a.round === s.currentRound,
+		const currentRoundAssignments = s.reviewAssignments.filter((a) =>
+			isActiveInRound(a, s.currentRound),
 		);
 		const completedAssignments = currentRoundAssignments.filter(
 			(a) => a.status === "COMPLETED",
 		);
-		// Overdue = reviewer still owes a review past deadline. A COMPLETED
-		// assignment is done regardless of its (now-passed) deadline.
-		const overdueCount = currentRoundAssignments.filter(
-			(a) =>
-				a.status === "OVERDUE" ||
-				(a.status === "PENDING" && a.deadline !== null && a.deadline < now),
+		const overdueCount = currentRoundAssignments.filter((a) =>
+			isAssignmentOverdue(a, now),
 		).length;
 
 		return {

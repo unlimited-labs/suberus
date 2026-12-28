@@ -15,6 +15,7 @@ import {
 	submissionMachine,
 	type TransitionResult,
 } from "@/features/workflow";
+import { isActiveInRound } from "@/features/workflow/guards";
 import type { Prisma } from "@/generated/prisma/client";
 import type {
 	AssignmentStatus,
@@ -23,6 +24,7 @@ import type {
 	SubmissionType,
 } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
+import { isStaff } from "@/shared/lib/roles";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import { notifySubmissionAuthors } from "./notify-authors";
@@ -75,8 +77,8 @@ async function buildSubmissionContext(
 	const currentRound = submissionWithRelations.currentRound;
 	const submission = {
 		...submissionWithRelations,
-		reviewAssignments: submissionWithRelations.reviewAssignments.filter(
-			(a) => a.round === currentRound && a.status !== "CANCELLED",
+		reviewAssignments: submissionWithRelations.reviewAssignments.filter((a) =>
+			isActiveInRound(a, currentRound),
 		),
 	};
 
@@ -237,10 +239,13 @@ export async function revertToPreReviewIfNoReviewers(
 
 	if (submission.status !== "UNDER_REVIEW") return null;
 
-	const activeThisRound = submission.reviewAssignments.filter(
-		(a) => a.round === submission.currentRound && a.status !== "CANCELLED",
-	).length;
-	if (activeThisRound > 0) return null;
+	if (
+		submission.reviewAssignments.some((a) =>
+			isActiveInRound(a, submission.currentRound),
+		)
+	) {
+		return null;
+	}
 
 	return executeSubmissionTransition(
 		submissionId,
@@ -477,8 +482,8 @@ export async function checkAndTriggerReviewCompletion(
 	const currentRound = submissionWithRelations.currentRound;
 	const submission = {
 		...submissionWithRelations,
-		reviewAssignments: submissionWithRelations.reviewAssignments.filter(
-			(a) => a.round === currentRound && a.status !== "CANCELLED",
+		reviewAssignments: submissionWithRelations.reviewAssignments.filter((a) =>
+			isActiveInRound(a, currentRound),
 		),
 		reviews: submissionWithRelations.reviews.filter(
 			(r) => r.round === currentRound,
@@ -604,10 +609,7 @@ export async function withdrawSubmission(
 		}),
 	]);
 
-	const isOwner = submission.userId === userId;
-	const isAdminOrEditor = user.role === "ADMIN" || user.role === "EDITOR";
-
-	if (!isOwner && !isAdminOrEditor) {
+	if (submission.userId !== userId && !isStaff(user.role)) {
 		return {
 			success: false,
 			fromState: "",
