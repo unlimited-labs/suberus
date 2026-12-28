@@ -11,6 +11,13 @@ test.describe("Login Page", () => {
 		await expect(loginPage.forgotPasswordLink).toBeVisible()
 	})
 
+	test("is where a visitor without a session lands", async ({ loginPage }) => {
+		await loginPage.page.goto("/")
+
+		await expect(loginPage.page).toHaveURL(/\/login/)
+		await expect(loginPage.submitButton).toBeVisible()
+	})
+
 	test("shows error for empty email", async ({ loginPage }) => {
 		await loginPage.goto()
 

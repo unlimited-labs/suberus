@@ -6,10 +6,7 @@ import {
 } from "../../helpers/test-db";
 
 test.describe.serial("Planner — Mobile stacked list", () => {
-	test.beforeEach(async ({}, testInfo) => {
-		if (!testInfo.project.name.includes("mobile")) {
-			test.skip();
-		}
+	test.beforeEach(async () => {
 		await setConferenceDates(
 			isoDay(0, 0).toISOString(),
 			isoDay(30, 23).toISOString(),
