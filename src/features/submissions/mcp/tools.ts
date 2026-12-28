@@ -28,7 +28,7 @@ import {
 import {
 	deskAcceptSubmission,
 	exhibitorGuard,
-} from "@/features/workflow/server/workflow";
+} from "@/features/workflow/server/decisions";
 import { deskDecisionInput } from "@/features/workflow/validations";
 import {
 	ADMIN_AND_EDITOR,

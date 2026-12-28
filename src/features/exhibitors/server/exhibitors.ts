@@ -20,6 +20,8 @@ import {
 import {
 	deskAcceptSubmission,
 	deskRejectSubmission,
+} from "@/features/workflow/server/decisions";
+import {
 	validateSubmissionTransition,
 	withdrawSubmission,
 } from "@/features/workflow/server/workflow";

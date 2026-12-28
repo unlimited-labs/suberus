@@ -1,9 +1,6 @@
 import { createActor } from "xstate";
 import { env } from "@/env";
-import {
-	logActivity,
-	logActivityTx,
-} from "@/features/activity-log/server/activity-log";
+import { logActivityTx } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
 import { getSetting } from "@/features/settings/server/settings";
 import type { SubmissionTypeConfig } from "@/features/settings/types";
@@ -18,6 +15,7 @@ import {
 	submissionMachine,
 	type TransitionResult,
 } from "@/features/workflow";
+import type { Prisma } from "@/generated/prisma/client";
 import type {
 	AssignmentStatus,
 	ReviewDecision,
@@ -27,6 +25,7 @@ import type {
 import { logger } from "@/logger.ts";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
+import { notifySubmissionAuthors } from "./notify-authors";
 import {
 	countCompletedReviews,
 	DECISION_EMAIL_EVENT,
@@ -99,11 +98,23 @@ async function buildSubmissionContext(
 	};
 }
 
+// A talk in one of these no longer belongs in the programme.
+const DROPS_FROM_PROGRAMME: readonly SubmissionStatus[] = [
+	"REJECTED",
+	"REVISE_REQUIRED",
+	"WITHDRAWN",
+];
+
+/** Moves a submission; whatever `within` writes commits or fails with the new status. */
 export async function executeSubmissionTransition(
 	submissionId: string,
 	event: SubmissionEvent,
 	triggeredBy?: string,
 	reason?: string,
+	within?: (
+		tx: Prisma.TransactionClient,
+		submission: { currentRound: number },
+	) => Promise<void>,
 ): Promise<TransitionResult> {
 	const [submission, context] = await Promise.all([
 		prisma.submission.findUniqueOrThrow({ where: { id: submissionId } }),
@@ -140,17 +151,19 @@ export async function executeSubmissionTransition(
 	// SAFETY: the machine's state names are the SubmissionStatus members.
 	const newState = String(nextSnapshot.value) as SubmissionStatus;
 
-	await prisma.$transaction(async (tx) => {
+	const moved = await prisma.$transaction(async (tx) => {
 		const updateData = {
 			status: newState,
 			currentRound:
 				event.type === "RESUBMIT" ? submission.currentRound + 1 : undefined,
 		};
 
-		await tx.submission.update({
-			where: { id: submissionId },
+		// The status was read outside: a concurrent decision must lose, not overwrite.
+		const { count } = await tx.submission.updateMany({
+			where: { id: submissionId, status: submission.status },
 			data: updateData,
 		});
+		if (count === 0) return false;
 
 		const description = getTransitionDescription(
 			submission.status,
@@ -173,9 +186,28 @@ export async function executeSubmissionTransition(
 				reason: reason || description,
 			}),
 		});
+
+		if (DROPS_FROM_PROGRAMME.includes(newState)) {
+			await tx.presentationSlot.updateMany({
+				where: { submissionId },
+				data: { cancelled: true },
+			});
+		}
+		await within?.(tx, submission);
+		return true;
 	});
 
 	actor.stop();
+
+	if (!moved) {
+		return {
+			success: false,
+			fromState: submission.status,
+			toState: submission.status,
+			event: event.type,
+			error: `"${submission.title}" changed in the meantime. Reload the page and try again.`,
+		};
+	}
 
 	logger.info(
 		`[workflow] submission ${submissionId}: ${submission.status} → ${newState} (${event.type})`,
@@ -388,7 +420,6 @@ async function advanceToAwaitingDecision(
 async function applyUnanimousDecision(
 	submissionId: string,
 	decision: ReviewDecision,
-	submissionTitle: string,
 	triggeredBy?: string,
 ): Promise<TransitionResult> {
 	const autoResult = await executeSubmissionTransition(
@@ -400,44 +431,39 @@ async function applyUnanimousDecision(
 
 	if (!autoResult.success) return autoResult;
 
-	const presenter = await prisma.submissionAuthor.findFirst({
-		where: { submissionId, isPresenter: true },
+	await notifySubmissionAuthors(submissionId, DECISION_EMAIL_EVENT[decision], {
+		letterToAuthor: DECISION_LETTER_TEXT[decision],
 	});
 
-	if (presenter) {
-		void sendEmail(DECISION_EMAIL_EVENT[decision], presenter.email, {
-			authorName: `${presenter.firstName} ${presenter.lastName}`,
-			submissionTitle,
-			letterToAuthor: DECISION_LETTER_TEXT[decision],
-			submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-		});
-	}
-
 	return autoResult;
+}
+
+/**
+ * Reviewers can be enough before UNDER_REVIEW: the required number was lowered,
+ * or two assignments were saved at once.
+ */
+async function startStaffedReview(
+	submission: { id: string; status: SubmissionStatus },
+	assigned: number,
+	required: number,
+	triggeredBy?: string,
+): Promise<boolean> {
+	const waiting =
+		submission.status === "SUBMITTED" || submission.status === "RESUBMITTED";
+	if (!waiting || assigned === 0 || assigned < required) return false;
+	const started = await executeSubmissionTransition(
+		submission.id,
+		{ type: "ASSIGN_REVIEWER" },
+		triggeredBy,
+		"The required number of reviewers is already assigned",
+	);
+	return started.success;
 }
 
 export async function checkAndTriggerReviewCompletion(
 	submissionId: string,
 	triggeredBy?: string,
 ): Promise<TransitionResult | null> {
-	// Acquire row lock to prevent duplicate transitions when multiple reviewers submit concurrently
-	const lockedSubmission = await prisma.$transaction(async (tx) => {
-		const [locked] = await tx.$queryRawUnsafe<
-			Array<{ id: string; status: string }>
-		>(
-			'SELECT "id", "status" FROM "submissions" WHERE "id" = $1 FOR UPDATE SKIP LOCKED',
-			submissionId,
-		);
-
-		// Row already locked by another concurrent call — let that one handle the transition
-		if (!locked) return null;
-		if (locked.status !== "UNDER_REVIEW") return null;
-
-		return locked;
-	});
-
-	if (!lockedSubmission) return null;
-
 	const submissionWithRelations = await prisma.submission.findUniqueOrThrow({
 		where: { id: submissionId },
 		include: {
@@ -459,11 +485,18 @@ export async function checkAndTriggerReviewCompletion(
 		),
 	};
 
-	// Re-check status after lock (could have changed between lock release and re-read)
-	if (submission.status !== "UNDER_REVIEW") return null;
-
 	const config = await getSubmissionConfig(submission.type);
 	const counts = countCompletedReviews(submission.reviewAssignments);
+
+	const underReview =
+		submission.status === "UNDER_REVIEW" ||
+		(await startStaffedReview(
+			submission,
+			counts.assigned,
+			config.requiredReviewers,
+			triggeredBy,
+		));
+	if (!underReview) return null;
 
 	if (!isReviewRoundComplete(counts, config.requiredReviewers)) return null;
 
@@ -495,12 +528,7 @@ export async function checkAndTriggerReviewCompletion(
 	}
 
 	if (decisions.length > 0 && !disagree) {
-		return applyUnanimousDecision(
-			submissionId,
-			decisions[0],
-			submission.title,
-			triggeredBy,
-		);
+		return applyUnanimousDecision(submissionId, decisions[0], triggeredBy);
 	}
 
 	if (disagree) {
@@ -594,21 +622,22 @@ export async function withdrawSubmission(
 		{ type: "WITHDRAW" },
 		userId,
 		reason || "Author withdrew submission",
+		async (tx) => {
+			await logActivityTx(tx, {
+				type: "SUBMISSION_WITHDRAWN",
+				submissionId,
+				performedBy: userId,
+				detail: activityDetail("SUBMISSION_WITHDRAWN", { reason }),
+			});
+			await tx.exhibitor.updateMany({
+				where: { submissionId, status: "PENDING" },
+				data: { status: "WITHDRAWN" },
+			});
+		},
 	);
 
 	if (result.success) {
-		await logActivity({
-			type: "SUBMISSION_WITHDRAWN",
-			submissionId,
-			performedBy: userId,
-			detail: activityDetail("SUBMISSION_WITHDRAWN", { reason }),
-		});
-
 		await cancelActiveReviewAssignments(submissionId, userId);
-		await prisma.presentationSlot.updateMany({
-			where: { submissionId },
-			data: { cancelled: true },
-		});
 
 		const wasHandled =
 			result.fromState !== "DRAFT" && result.fromState !== "SUBMITTED";
@@ -620,322 +649,18 @@ export async function withdrawSubmission(
 	return result;
 }
 
-// Exhibitor entries are decided via the exhibitor approval flow, which also
-// updates Exhibitor.status and notifies the exhibitor — block direct desk
-// decisions and overrides at the API and MCP surfaces (the exhibitor flow calls
-// the lib functions directly, so it is unaffected by this guard).
-export async function exhibitorGuard(
-	submissionId: string,
-): Promise<TransitionResult | null> {
-	const submission = await prisma.submission.findUnique({
-		where: { id: submissionId },
-		select: { type: true, status: true },
-	});
-	if (submission?.type !== "EXHIBITOR") return null;
-	return {
-		success: false,
-		fromState: submission.status,
-		toState: submission.status,
-		event: "BLOCKED",
-		error:
-			"Exhibitor entries are decided via the exhibitor approval flow, not desk decisions",
-	};
-}
-
-export async function deskAcceptSubmission(
-	submissionId: string,
-	editorId: string,
-	reason: string,
-): Promise<TransitionResult> {
-	const result = await executeSubmissionTransition(
-		submissionId,
-		{ type: "DESK_ACCEPT", reason },
-		editorId,
-		reason,
-	);
-
-	if (result.success) {
-		const submission = await prisma.submission.findUniqueOrThrow({
-			where: { id: submissionId },
-			include: {
-				authors: { where: { isPresenter: true }, take: 1 },
-			},
-		});
-
-		await prisma.editorDecision.create({
-			data: {
-				submissionId,
-				editorId,
-				round: submission.currentRound,
-				decision: "ACCEPT",
-				reasoning: reason,
-				letterToAuthor: reason,
-				basedOnReviews: [],
-			},
-		});
-
-		const presenter = submission.authors[0];
-		if (presenter) {
-			void sendEmail("DECISION_ACCEPTED", presenter.email, {
-				authorName: `${presenter.firstName} ${presenter.lastName}`,
-				submissionTitle: submission.title,
-				letterToAuthor: reason,
-				submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-			});
-		}
-
-		await logActivity({
-			type: "DECISION_DESK_ACCEPT",
-			submissionId,
-			performedBy: editorId,
-			detail: activityDetail("DECISION_DESK_ACCEPT", { reason }),
-		});
-	}
-
-	return result;
-}
-
-export async function deskRejectSubmission(
-	submissionId: string,
-	editorId: string,
-	reason: string,
-): Promise<TransitionResult> {
-	const result = await executeSubmissionTransition(
-		submissionId,
-		{ type: "DESK_REJECT", reason },
-		editorId,
-		reason,
-	);
-
-	if (result.success) {
-		const submission = await prisma.submission.findUniqueOrThrow({
-			where: { id: submissionId },
-			include: {
-				authors: { where: { isPresenter: true }, take: 1 },
-			},
-		});
-
-		await prisma.editorDecision.create({
-			data: {
-				submissionId,
-				editorId,
-				round: submission.currentRound,
-				decision: "REJECT",
-				reasoning: reason,
-				letterToAuthor: reason,
-				basedOnReviews: [],
-			},
-		});
-
-		const presenter = submission.authors[0];
-		if (presenter) {
-			void sendEmail("DECISION_REJECTED", presenter.email, {
-				authorName: `${presenter.firstName} ${presenter.lastName}`,
-				submissionTitle: submission.title,
-				letterToAuthor: reason,
-				submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-			});
-		}
-
-		await logActivity({
-			type: "DECISION_DESK_REJECT",
-			submissionId,
-			performedBy: editorId,
-			detail: activityDetail("DECISION_DESK_REJECT", { reason }),
-		});
-	}
-
-	return result;
-}
-
-export async function submitEditorDecision(
-	submissionId: string,
-	editorId: string,
-	decision:
-		| "ACCEPT"
-		| "CONDITIONALLY_ACCEPT"
-		| "REVISE_AND_RESUBMIT"
-		| "REJECT",
-	reasoning?: string,
-	letterToAuthor?: string,
-): Promise<TransitionResult> {
-	const submissionWithRelations = await prisma.submission.findUniqueOrThrow({
-		where: { id: submissionId },
-		include: {
-			reviews: true,
+/** Picks up submissions whose reviews were enough before anyone could notice. */
+export async function completeStalledReviews(): Promise<number> {
+	const candidates = await prisma.submission.findMany({
+		where: {
+			status: { in: ["SUBMITTED", "RESUBMITTED"] },
+			reviewAssignments: { some: { status: { not: "CANCELLED" } } },
 		},
+		select: { id: true },
 	});
-
-	const submission = {
-		...submissionWithRelations,
-		reviews: submissionWithRelations.reviews.filter(
-			(r) => r.round === submissionWithRelations.currentRound,
-		),
-	};
-
-	const eventMap = {
-		ACCEPT: "EDITOR_ACCEPT",
-		CONDITIONALLY_ACCEPT: "EDITOR_CONDITIONAL",
-		REVISE_AND_RESUBMIT: "EDITOR_REVISE",
-		REJECT: "EDITOR_REJECT",
-	} as const;
-
-	const event: SubmissionEvent = { type: eventMap[decision] };
-
-	const result = await executeSubmissionTransition(
-		submissionId,
-		event,
-		editorId,
-		reasoning || `Editor decision: ${decision}`,
-	);
-
-	if (result.success) {
-		await prisma.editorDecision.create({
-			data: {
-				submissionId,
-				editorId,
-				round: submission.currentRound,
-				decision,
-				reasoning,
-				letterToAuthor,
-				basedOnReviews: submission.reviews.map((r) => r.id),
-			},
-		});
-
-		const decisionEmailMap = {
-			ACCEPT: "DECISION_ACCEPTED",
-			CONDITIONALLY_ACCEPT: "DECISION_CONDITIONALLY_ACCEPTED",
-			REVISE_AND_RESUBMIT: "DECISION_REVISE_REQUIRED",
-			REJECT: "DECISION_REJECTED",
-		} as const;
-
-		const emailEvent = decisionEmailMap[decision];
-		const presenter = await prisma.submissionAuthor.findFirst({
-			where: { submissionId, isPresenter: true },
-		});
-
-		if (presenter) {
-			void sendEmail(emailEvent, presenter.email, {
-				authorName: `${presenter.firstName} ${presenter.lastName}`,
-				submissionTitle: submission.title,
-				letterToAuthor: letterToAuthor ?? "",
-				submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-			});
-		}
-
-		await logActivity({
-			type: "DECISION_SUBMITTED",
-			submissionId,
-			performedBy: editorId,
-			detail: activityDetail("DECISION_SUBMITTED", {
-				decision,
-				reasoning,
-			}),
-		});
+	let moved = 0;
+	for (const { id } of candidates) {
+		if ((await checkAndTriggerReviewCompletion(id))?.success) moved++;
 	}
-
-	return result;
-}
-
-export async function overrideDecision(
-	submissionId: string,
-	editorId: string,
-	reasoning: string,
-): Promise<TransitionResult> {
-	const result = await executeSubmissionTransition(
-		submissionId,
-		{ type: "EDITOR_OVERRIDE" },
-		editorId,
-		reasoning,
-	);
-
-	if (result.success) {
-		const submission = await prisma.submission.findUniqueOrThrow({
-			where: { id: submissionId },
-			include: {
-				authors: { where: { isPresenter: true }, take: 1 },
-			},
-		});
-
-		const presenter = submission.authors[0];
-		if (presenter) {
-			void sendEmail("DECISION_OVERRIDDEN", presenter.email, {
-				authorName: `${presenter.firstName} ${presenter.lastName}`,
-				submissionTitle: submission.title,
-				previousDecision: result.fromState,
-				submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-			});
-		}
-
-		await logActivity({
-			type: "DECISION_OVERRIDE",
-			submissionId,
-			performedBy: editorId,
-			detail: activityDetail("DECISION_OVERRIDE", { reasoning }),
-		});
-	}
-
-	return result;
-}
-
-export async function confirmConditionsMet(
-	submissionId: string,
-	editorId: string,
-	reasoning: string,
-): Promise<TransitionResult> {
-	const result = await executeSubmissionTransition(
-		submissionId,
-		{ type: "CONFIRM_CONDITIONS_MET" },
-		editorId,
-		reasoning,
-	);
-
-	if (result.success) {
-		const submission = await prisma.submission.findUniqueOrThrow({
-			where: { id: submissionId },
-			include: {
-				authors: { where: { isPresenter: true }, take: 1 },
-				reviews: {
-					orderBy: { createdAt: "desc" },
-				},
-			},
-		});
-
-		const currentRoundReviews = submission.reviews.filter(
-			(r) => r.round === submission.currentRound,
-		);
-		await prisma.editorDecision.create({
-			data: {
-				submissionId,
-				editorId,
-				round: submission.currentRound,
-				decision: "ACCEPT",
-				reasoning,
-				letterToAuthor: reasoning,
-				basedOnReviews: currentRoundReviews.map((r) => r.id),
-			},
-		});
-
-		const presenter = submission.authors[0];
-		if (presenter) {
-			void sendEmail("DECISION_ACCEPTED", presenter.email, {
-				authorName: `${presenter.firstName} ${presenter.lastName}`,
-				submissionTitle: submission.title,
-				letterToAuthor: reasoning,
-				submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-			});
-		}
-
-		await logActivity({
-			type: "DECISION_SUBMITTED",
-			submissionId,
-			performedBy: editorId,
-			detail: activityDetail("DECISION_SUBMITTED", {
-				decision: "ACCEPT",
-				reasoning,
-			}),
-		});
-	}
-
-	return result;
+	return moved;
 }

@@ -5,13 +5,19 @@ import {
 } from "@/features/reviews/server/reviews";
 import { DEFAULT_ORAL_PRESENTATION_CONFIG } from "@/features/settings/defaults";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
+import { bulkChangeStatus } from "@/features/submissions/server/admin-submissions";
+import {
+	overrideDecision,
+	submitEditorDecision,
+} from "@/features/workflow/server/decisions";
 import {
 	checkAndTriggerReviewCompletion,
-	submitEditorDecision,
+	completeStalledReviews,
 } from "@/features/workflow/server/workflow";
 import { prisma } from "@/shared/server/db.server";
 import {
 	addCompletedReview,
+	createSession,
 	createSubmission,
 	createUser,
 	sentEmails,
@@ -103,6 +109,96 @@ describe("the editor decides", () => {
 			}),
 		);
 	});
+});
+
+describe("a decision", () => {
+	const awaiting = async (presenter?: string) => {
+		const owner = await createUser("AUTHOR", "owner@test.local");
+		return createSubmission(
+			owner.id,
+			{ status: "AWAITING_DECISION" },
+			presenter,
+		);
+	};
+	const recipients = () =>
+		sentEmails()
+			.map((m) => m.to)
+			.toSorted();
+
+	it("reaches the submitter as well as the presenter", async () => {
+		const { id } = await awaiting("presenter@test.local");
+		await submitEditorDecision(id, (await createUser("EDITOR")).id, "REJECT");
+		expect(recipients()).toEqual(["owner@test.local", "presenter@test.local"]);
+	});
+
+	it("is mailed once when they are the same person", async () => {
+		const { id } = await awaiting("Owner@test.local");
+		await submitEditorDecision(id, (await createUser("EDITOR")).id, "REJECT");
+		expect(sentEmails()).toHaveLength(1);
+	});
+
+	it("is taken once when two editors decide at the same moment", async () => {
+		const { id } = await awaiting();
+		const [a, b] = [await createUser("EDITOR"), await createUser("EDITOR")];
+
+		const results = await Promise.all([
+			submitEditorDecision(id, a.id, "ACCEPT"),
+			submitEditorDecision(id, b.id, "REJECT"),
+		]);
+
+		expect(results.filter((r) => r.success)).toHaveLength(1);
+		expect(await prisma.editorDecision.count()).toBe(1);
+	});
+
+	it("made in bulk leaves the same record, without a made-up letter", async () => {
+		const { id } = await awaiting();
+		const { reviewer } = await addCompletedReview(id, "REJECT");
+		const review = await prisma.review.findFirstOrThrow({
+			where: { reviewerId: reviewer.id },
+		});
+
+		await bulkChangeStatus([id], "REJECTED", (await createUser("EDITOR")).id);
+
+		expect(await prisma.editorDecision.findFirst()).toMatchObject({
+			decision: "REJECT",
+			basedOnReviews: [review.id],
+		});
+		expect(sentEmails()[0].variables.letterToAuthor).toBe("");
+	});
+
+	it("turning down an accepted talk marks it cancelled in the programme", async () => {
+		const owner = await createUser();
+		const editor = await createUser("EDITOR");
+		const { id } = await createSubmission(owner.id, { status: "ACCEPTED" });
+		const session = await createSession();
+		await prisma.presentationSlot.create({
+			data: {
+				sessionId: session.id,
+				submissionId: id,
+				order: 0,
+				durationMin: 15,
+			},
+		});
+		const slot = () => prisma.presentationSlot.findFirstOrThrow();
+
+		await overrideDecision(id, editor.id, "mistake");
+		expect((await slot()).cancelled).toBe(false);
+		await submitEditorDecision(id, editor.id, "REJECT");
+		expect((await slot()).cancelled).toBe(true);
+	});
+});
+
+it("finishes a review whose required number of reviewers was lowered", async () => {
+	const { id } = await underReview(1);
+	await prisma.submission.update({
+		where: { id },
+		data: { status: "SUBMITTED" },
+	});
+	await addCompletedReview(id, "ACCEPT");
+
+	expect(await completeStalledReviews()).toBe(1);
+
+	expect(await statusOf(id)).toBe("ACCEPTED");
 });
 
 it("keeps a review away from other reviewers", async () => {

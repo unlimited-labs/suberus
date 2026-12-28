@@ -1,5 +1,4 @@
 import type { z } from "zod";
-import { env } from "@/env";
 import {
 	logActivity,
 	logActivityTx,
@@ -24,19 +23,14 @@ import type {
 	adminSubmissionsListInput,
 	submissionUpdateInput,
 } from "@/features/submissions/validations";
-import type { SubmissionEvent } from "@/features/workflow";
 import { hasMinReviewers } from "@/features/workflow/guards";
-import { executeSubmissionTransition } from "@/features/workflow/server/workflow";
+import { submitEditorDecision } from "@/features/workflow/server/decisions";
 import type {
-	EmailEventType,
 	SubmissionStatus,
 	SubmissionType,
 } from "@/generated/prisma/enums";
-import { lookup } from "@/shared/lib/lookup";
 import { prisma } from "@/shared/server/db.server";
-import { sendEmail } from "@/shared/server/email";
 import { deleteFile } from "@/shared/server/storage";
-import { decisionTypeFor } from "./bulk-decision-rules";
 
 export interface SubmissionDeleteWarnings {
 	warnings: string[];
@@ -177,13 +171,6 @@ export async function deleteSubmission(
 
 	return { success: true };
 }
-
-const bulkDecisionEmailMap = {
-	ACCEPTED: "DECISION_ACCEPTED",
-	CONDITIONALLY_ACCEPTED: "DECISION_CONDITIONALLY_ACCEPTED",
-	REVISE_REQUIRED: "DECISION_REVISE_REQUIRED",
-	REJECTED: "DECISION_REJECTED",
-} satisfies Partial<Record<SubmissionStatus, EmailEventType>>;
 
 export async function validateActiveTrack(trackId: string) {
 	const track = await prisma.conferenceTrack.findUnique({
@@ -764,50 +751,6 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 	};
 }
 
-async function recordBulkDecision(
-	submissionId: string,
-	targetStatus: SubmissionStatus,
-	emailEvent: EmailEventType,
-	triggeredBy: string,
-): Promise<void> {
-	const submission = await prisma.submission.findUnique({
-		where: { id: submissionId },
-		select: { title: true, currentRound: true },
-	});
-	const decision = decisionTypeFor(targetStatus);
-	const reasoning = `Bulk status change to ${targetStatus}`;
-
-	await prisma.editorDecision.create({
-		data: {
-			submissionId,
-			editorId: triggeredBy,
-			round: submission?.currentRound ?? 1,
-			decision,
-			reasoning,
-			basedOnReviews: [],
-		},
-	});
-
-	await logActivity({
-		type: "DECISION_SUBMITTED",
-		submissionId,
-		performedBy: triggeredBy,
-		detail: activityDetail("DECISION_SUBMITTED", { decision, reasoning }),
-	});
-
-	const presenter = await prisma.submissionAuthor.findFirst({
-		where: { submissionId, isPresenter: true },
-	});
-	if (presenter) {
-		void sendEmail(emailEvent, presenter.email, {
-			authorName: `${presenter.firstName} ${presenter.lastName}`,
-			submissionTitle: submission?.title ?? "",
-			letterToAuthor: `Bulk decision: ${targetStatus}`,
-			submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-		});
-	}
-}
-
 export async function bulkChangeStatus(
 	submissionIds: string[],
 	targetStatus: SubmissionStatus,
@@ -818,8 +761,6 @@ export async function bulkChangeStatus(
 		return { updated: 0, errors: [`Invalid target status: ${targetStatus}`] };
 	}
 
-	// SAFETY: eventType comes from the bulk-action options, all of which are SubmissionEvent names.
-	const event = { type: option.eventType } as SubmissionEvent;
 	let updated = 0;
 	const errors: string[] = [];
 
@@ -842,14 +783,12 @@ export async function bulkChangeStatus(
 		);
 	}
 
-	const emailEvent = lookup(bulkDecisionEmailMap, targetStatus);
-
 	for (const id of submissionIds) {
 		if (undecidableIds.has(id)) continue;
-		const result = await executeSubmissionTransition(
+		const result = await submitEditorDecision(
 			id,
-			event,
 			triggeredBy,
+			option.decision,
 			`Bulk status change to ${targetStatus}`,
 		);
 
@@ -866,9 +805,6 @@ export async function bulkChangeStatus(
 		}
 
 		updated++;
-		if (emailEvent) {
-			await recordBulkDecision(id, targetStatus, emailEvent, triggeredBy);
-		}
 	}
 
 	return { updated, errors };
