@@ -82,6 +82,30 @@ RESTIC_REPOSITORY="$tmp/repo" RESTIC_PASSWORD=test \
 is "the instance .env is in the backup" "AUTH_SECRET=from-the-lost-server" \
   "$(cat "$(find "$tmp/env" -name instance.env)")"
 
+# A file deleted while pg_dump runs: its record is in the dump, the object is not.
+sql "$SOURCE" "
+  INSERT INTO files (id, \"entityType\", \"entityId\", type, \"storageKey\", \"fileName\", \"originalName\", \"mimeType\", size, \"updatedAt\")
+    SELECT gen_random_uuid(), \"entityType\", \"entityId\", type, 'submissions/gone.pdf', 'gone.pdf', 'gone.pdf', \"mimeType\", size, now() FROM files" >/dev/null
+docker() {
+  command docker "$@" || return
+  [[ "${3:-}" != pg_dump ]] || sql "$SOURCE" "DELETE FROM files WHERE \"storageKey\" = 'submissions/gone.pdf'" >/dev/null
+}
+export SOURCE
+export -f docker sql
+bash scripts/backup/backup.sh >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+unset -f docker
+
+sql postgres "DROP DATABASE $TARGET" >/dev/null
+if bash scripts/backup/restore.sh --target-db "$TARGET" --yes >"$tmp/log" 2>&1; then
+  echo "FAIL a snapshot with a missing file was accepted silently"; exit 1
+fi
+is "a missing file stops the restore and is listed" "submissions/gone.pdf" "$(grep -A1 'dangling keys' "$tmp/log" | tail -1)"
+
+sql postgres "DROP DATABASE $TARGET" >/dev/null
+bash scripts/backup/restore.sh --target-db "$TARGET" --yes --allow-missing-files >"$tmp/log" 2>&1 \
+  || { cat "$tmp/log"; exit 1; }
+is "an accepted missing file loses its record, the others stay" "submissions/old.pdf" \
+  "$(sql "$TARGET" 'SELECT "storageKey" FROM files')"
 is "the operator is told to back up the new database" 1 "$(grep -c "set PG_DB to: $TARGET" "$tmp/log")"
 
 sed -i "s/^PG_DB=.*/PG_DB=$TARGET/" "$BACKUP_ENV"

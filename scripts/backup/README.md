@@ -23,7 +23,8 @@ schedule them again.
 **Consistency is best-effort, not point-in-time.** DB and bucket are two
 systems captured a few seconds apart, so a file deleted in that window can show
 as a dangling reference and fail the run (fails closed — no bad snapshot is
-uploaded). The check compares the storageKey set captured *at dump time*
+uploaded). A file deleted while `pg_dump` itself runs is only noticed by
+`restore.sh` (see `--allow-missing-files`). The check compares the storageKey set captured *at dump time*
 against the mirror, not the live DB. For a fully quiesced backup, pause writes
 during the run.
 
@@ -140,6 +141,12 @@ bash scripts/backup/restore.sh <short-id> --target-db suberus_restored
 
 Drop the old database once the restored instance has been checked. To go back, put
 the old names in both files again.
+
+**When files are missing from the snapshot** the restore stops and lists them. If you
+can give them up, drop the database it filled and repeat with `--allow-missing-files`.
+The restored database then loses its records of the files that are not in the bucket
+either: the submissions stay, without that file. Keep the printed list to know whom
+to ask for a new copy.
 
 **When `PG_USER` is not a Postgres superuser** it may create neither a database nor
 the `vector` extension. Prepare the target as an admin, then pass it with

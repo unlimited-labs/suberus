@@ -4,6 +4,7 @@
 #   VERIFY_PG_DB=N verify-consistency.sh <staging_dir>  # restore: database N vs staging/storage
 #   verify-consistency.sh --live           # post-restore: DB keys vs live bucket
 # Exit non-zero on any dangling ref (DB key without object); orphans only warn.
+# With VERIFY_MISSING_LIST=file the dangling keys are written there and accepted.
 
 LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
@@ -78,8 +79,11 @@ orphan=$(wc -l < "$tmp/orphan.txt" | tr -d ' ')
   fi
 } | tee "${CONSISTENCY_REPORT:-/dev/null}"
 
+[[ -z "${VERIFY_MISSING_LIST:-}" ]] || cp "$tmp/dangling.txt" "$VERIFY_MISSING_LIST"
 if (( dangling > 0 )); then
-  die "$dangling dangling reference(s) — backup is INCONSISTENT"
+  [[ -n "${VERIFY_MISSING_LIST:-}" ]] || die "$dangling dangling reference(s) — backup is INCONSISTENT"
+  warn "$dangling file(s) listed above are missing from storage"
+  exit 0
 fi
 (( orphan > 0 )) && warn "$orphan orphan object(s) present (harmless, not referenced)"
 log "consistency OK"

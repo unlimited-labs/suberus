@@ -3,6 +3,7 @@
 # files to the bucket. The current database is never written to; the operator
 # switches the instance over at the end.
 # Usage: restore.sh [snapshot-id] [--target-db N] [--target-bucket N] [--yes]
+#                   [--allow-missing-files]
 
 LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
@@ -14,12 +15,14 @@ SNAPSHOT="latest"
 TARGET_BUCKET="$GARAGE_BUCKET"
 TARGET_DB="${PG_DB}_restore_$(date -u '+%Y%m%d_%H%M%S')"
 ASSUME_YES=0
+ALLOW_MISSING=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --target-bucket) TARGET_BUCKET="$2"; shift 2;;
     --target-db)     TARGET_DB="$2"; shift 2;;
     --yes|-y)        ASSUME_YES=1; shift;;
+    --allow-missing-files) ALLOW_MISSING=1; shift;;
     -*)              die "unknown flag: $1";;
     *)               SNAPSHOT="$1"; shift;;
   esac
@@ -48,6 +51,8 @@ if target_exists; then require_empty_target; fi
 restore_root="$STAGING_DIR/restore.$$"
 mkdir -p "$restore_root"
 trap 'rm -rf "$restore_root"; rm -f "${RCLONE_CONF_EPHEMERAL:-}"' EXIT
+missing_list="$restore_root/missing.txt"
+[[ "$ALLOW_MISSING" == "1" ]] && export VERIFY_MISSING_LIST="$missing_list"
 ensure_rclone_conf
 
 # 1. restic restore (tolerate benign rc!=0; verify payload presence instead)
@@ -96,7 +101,8 @@ for t in submissions files users; do
 done
 [[ "$rows" != "0" ]] || die "'$TARGET_DB' has no users — not a usable backup; no file was touched"
 VERIFY_PG_DB="$TARGET_DB" bash "$LIB_DIR/verify-consistency.sh" "$data_dir" \
-  || die "'$TARGET_DB' does not match the files in the snapshot; no file was touched, drop that database"
+  || die "'$TARGET_DB' does not match the files in the snapshot; no file was touched. Drop that
+database. If the files listed above can be given up, repeat with --allow-missing-files"
 
 log "releasing work that was waiting in the job queue"
 target_psql < "$LIB_DIR/release-queued-work.sql"
@@ -107,6 +113,13 @@ rclone_cmd copy --checksum "$data_dir/storage" "$RCLONE_REMOTE:$TARGET_BUCKET"
 VERIFY_PG_DB="$TARGET_DB" VERIFY_BUCKET="$TARGET_BUCKET" \
   bash "$LIB_DIR/verify-consistency.sh" --live \
   || die "files are missing from $TARGET_BUCKET — do not switch the app to '$TARGET_DB' yet"
+
+# A record without its file would make every later backup.sh fail.
+if [[ -s "$missing_list" ]]; then
+  log "removing the records of the missing files"
+  target_psql -c 'CREATE TEMP TABLE missing (key text)' -c '\copy missing FROM pstdin' \
+    -c 'DELETE FROM files WHERE "storageKey" IN (SELECT key FROM missing)' < "$missing_list"
+fi
 
 cat >&2 <<TXT
 
