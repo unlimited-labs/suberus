@@ -18,11 +18,12 @@ export function ConfidenceField({ form, readOnly }: ConfidenceFieldProps) {
 				{(field) => {
 					const hasError = isFieldErrorVisible(field.state.meta);
 					return (
-						<Field data-invalid={hasError}>
+						<Field aria-label="Confidence level" data-invalid={hasError}>
 							<div className="space-y-2" data-testid="confidence-field">
 								<div className="flex items-center gap-2">
 									{confidenceLevels.map((level) => (
 										<button
+											aria-pressed={field.state.value === level.value}
 											className={cn(
 												"flex-1 h-12 rounded-lg border-2 transition-all font-medium text-sm",
 												field.state.value === level.value

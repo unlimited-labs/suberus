@@ -42,9 +42,15 @@ export function ScoringCriteriaField({
 											</p>
 										)}
 									</div>
-									<div className="flex shrink-0 items-center gap-1">
+									<div
+										aria-describedby="score-scale"
+										aria-label={criterion.name}
+										className="flex shrink-0 items-center gap-1"
+										role="group"
+									>
 										{[1, 2, 3, 4, 5].map((score) => (
 											<button
+												aria-pressed={currentScore === score}
 												className={cn(
 													"size-9 rounded-md border text-sm font-medium transition-all",
 													currentScore === score
@@ -73,7 +79,7 @@ export function ScoringCriteriaField({
 					</div>
 				)}
 			</form.Field>
-			<p className="text-muted-foreground px-1 text-xs">
+			<p className="text-muted-foreground px-1 text-xs" id="score-scale">
 				1 = Poor &middot; 2 = Below Average &middot; 3 = Average &middot; 4 =
 				Good &middot; 5 = Excellent
 			</p>

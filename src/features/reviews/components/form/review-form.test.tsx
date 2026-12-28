@@ -34,19 +34,25 @@ function renderForm(props: Partial<ComponentProps<typeof ReviewForm>> = {}) {
 const submitButton = () =>
 	screen.getByRole<HTMLButtonElement>("button", { name: "Submit Review" });
 
+function choose(group: string, name: string | RegExp) {
+	const option = within(screen.getByRole("group", { name: group })).getByRole(
+		"button",
+		{ name },
+	);
+	fireEvent.click(option);
+	expect(option.getAttribute("aria-pressed")).toBe("true");
+}
+
 describe("ReviewForm", () => {
 	it("can be sent only after every choice is made", async () => {
 		renderForm();
 		expect(submitButton().disabled).toBe(true);
+		expect(screen.queryAllByRole("button", { pressed: true })).toEqual([]);
 
-		fireEvent.click(screen.getByRole("button", { name: /^Reject/ }));
-		fireEvent.click(
-			within(screen.getByTestId("scoring-criterion")).getByText("4"),
-		);
+		choose("Decision", /^Reject/);
+		choose("Clarity vs. rigour", "4");
 		expect(submitButton().disabled).toBe(true);
-		fireEvent.click(
-			within(screen.getByTestId("confidence-field")).getByText("2"),
-		);
+		choose("Confidence level", "2");
 		expect(submitButton().disabled).toBe(false);
 
 		fireEvent.click(submitButton());

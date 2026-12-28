@@ -18,13 +18,14 @@ export function DecisionField({ form, readOnly }: DecisionFieldProps) {
 				{(field) => {
 					const hasError = isFieldErrorVisible(field.state.meta);
 					return (
-						<Field data-invalid={hasError}>
+						<Field aria-label="Decision" data-invalid={hasError}>
 							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 								{decisionOptions.map((option) => {
 									const Icon = option.icon;
 									const isSelected = field.state.value === option.value;
 									return (
 										<button
+											aria-pressed={isSelected}
 											className={cn(
 												"flex flex-col gap-2 p-4 rounded-lg border-2 transition-all text-left",
 												readOnly && "cursor-default",
