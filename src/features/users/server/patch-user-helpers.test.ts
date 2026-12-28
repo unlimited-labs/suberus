@@ -1,62 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-	extractFeePayment,
 	type PatchUserData,
 	selectFeeType,
 	summarizeUserChanges,
 } from "./patch-user-helpers";
 
 const base: PatchUserData = { id: "u1" };
-
-describe("extractFeePayment", () => {
-	it("returns the payload when all fee fields are present", () => {
-		expect(
-			extractFeePayment({
-				...base,
-				markFeePaid: true,
-				feeType: "regular",
-				feeAmount: 100,
-				feeCurrency: "PLN",
-			}),
-		).toEqual({ feeType: "regular", amount: 100, currency: "PLN" });
-	});
-
-	it("accepts a zero amount", () => {
-		const r = extractFeePayment({
-			...base,
-			markFeePaid: true,
-			feeType: "waived",
-			feeAmount: 0,
-			feeCurrency: "PLN",
-		});
-		expect(r).toEqual({ feeType: "waived", amount: 0, currency: "PLN" });
-	});
-
-	it("returns null when markFeePaid is not set", () => {
-		expect(
-			extractFeePayment({
-				...base,
-				feeType: "regular",
-				feeAmount: 100,
-				feeCurrency: "PLN",
-			}),
-		).toBeNull();
-	});
-
-	it("returns null when any fee field is missing", () => {
-		expect(
-			extractFeePayment({ ...base, markFeePaid: true, feeType: "regular" }),
-		).toBeNull();
-		expect(
-			extractFeePayment({
-				...base,
-				markFeePaid: true,
-				feeAmount: 100,
-				feeCurrency: "PLN",
-			}),
-		).toBeNull();
-	});
-});
 
 describe("summarizeUserChanges", () => {
 	it("is empty when nothing changed", () => {
@@ -115,6 +64,13 @@ describe("selectFeeType", () => {
 		expect(selectFeeType([full, student], "student")).toEqual({
 			error:
 				'Unknown fee type "student". Configured: Full Conference Fee, Student Fee',
+		});
+	});
+
+	it("refuses to guess between two types of the same name", () => {
+		expect(selectFeeType([full, { ...full, amount: 1 }], full.name)).toEqual({
+			error:
+				'Several fee types are named "Full Conference Fee", rename one first',
 		});
 	});
 

@@ -24,8 +24,6 @@ interface PatchPayload {
 	allowLateSubmission?: boolean;
 	markFeePaid?: boolean;
 	feeType?: string;
-	feeAmount?: number;
-	feeCurrency?: string;
 	unmarkFeePaid?: boolean;
 	verifyEmail?: boolean;
 }
@@ -86,8 +84,6 @@ export function useUserDetailMutations(user: AdminUserDetail) {
 		mutation.mutate({
 			markFeePaid: true,
 			feeType: selectedFeeType.name,
-			feeAmount: selectedFeeType.amount,
-			feeCurrency: currency,
 		});
 	};
 

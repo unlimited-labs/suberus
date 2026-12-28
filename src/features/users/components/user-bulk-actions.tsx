@@ -46,8 +46,6 @@ interface BulkActionPayload {
 	action: "mark_fee" | "change_role";
 	userIds: string[];
 	feeType?: string;
-	feeAmount?: number;
-	feeCurrency?: string;
 	role?: AssignableUserRole;
 }
 
@@ -147,8 +145,6 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 			action: "mark_fee",
 			userIds,
 			feeType: selectedFeeType.name,
-			feeAmount: selectedFeeType.amount,
-			feeCurrency: currency,
 		});
 	};
 

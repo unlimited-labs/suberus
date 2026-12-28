@@ -100,8 +100,6 @@ export function UserFeeBadgeCell({
 							id: user.id,
 							markFeePaid: true,
 							feeType: selectedFeeType.name,
-							feeAmount: selectedFeeType.amount,
-							feeCurrency: currency,
 						});
 					}}
 					onFeeTypeChange={setSelectedFeeTypeId}

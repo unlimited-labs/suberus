@@ -46,8 +46,6 @@ export const userPatchInput = userIdInput.extend({
 	allowLateSubmission: z.boolean().optional(),
 	markFeePaid: z.boolean().optional(),
 	feeType: z.string().optional(),
-	feeAmount: z.number().optional(),
-	feeCurrency: z.string().optional(),
 	unmarkFeePaid: z.boolean().optional(),
 	verifyEmail: z.boolean().optional(),
 });
@@ -60,8 +58,6 @@ export const userBulkActionInput = z.object({
 	action: z.enum(["mark_fee", "change_role"]),
 	userIds: z.array(z.string()).min(1, "No users selected").max(MAX_BULK_ITEMS),
 	feeType: z.string().optional(),
-	feeAmount: z.number().optional(),
-	feeCurrency: z.string().optional(),
 	role: userRoleSchema.optional(),
 });
 

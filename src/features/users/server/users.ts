@@ -41,8 +41,6 @@ import { linkCoAuthorsByEmail } from "@/shared/server/link-coauthors";
 import { deleteFile } from "@/shared/server/storage";
 import { billingChangesAfterPayment } from "./billing-after-payment";
 import {
-	extractFeePayment,
-	type FeePayment,
 	type PatchUserData,
 	selectFeeType,
 	summarizeUserChanges,
@@ -407,28 +405,34 @@ export async function getUserById(id: string): Promise<AdminUserDetail | null> {
 	};
 }
 
-export interface BulkMarkFeesPaidInput extends FeePayment {
-	userIds: string[];
-}
-
 export async function bulkMarkFeesPaid(
-	{ userIds, ...payment }: BulkMarkFeesPaidInput,
+	userIds: string[],
+	feeType: string | undefined,
 	performedBy?: string,
 ): Promise<{ success: boolean; updated: number; skipped: number }> {
+	const paid = await configuredPayment(feeType);
 	return prisma.$transaction(async (tx) => {
-		const alreadyPaid = await tx.fee.findMany({
-			where: { userId: { in: userIds }, paid: true },
-			select: { userId: true },
-		});
-		const paidIds = new Set(alreadyPaid.map((fee) => fee.userId));
-		const unpaidIds = userIds.filter((id) => !paidIds.has(id));
-		for (const userId of unpaidIds) {
-			await markFeePaidTx(tx, { userId, ...payment }, performedBy);
+		const select = { userId: true };
+		// The writes decide who is unpaid, so a payment recorded meanwhile stays.
+		const marked = [
+			...(await tx.fee.updateManyAndReturn({
+				where: { userId: { in: userIds }, paid: false },
+				data: paid,
+				select,
+			})),
+			...(await tx.fee.createManyAndReturn({
+				data: userIds.map((userId) => ({ userId, ...paid })),
+				skipDuplicates: true,
+				select,
+			})),
+		];
+		for (const { userId } of marked) {
+			await logFeePaidTx(tx, userId, paid, performedBy);
 		}
 		return {
 			success: true,
-			updated: unpaidIds.length,
-			skipped: userIds.length - unpaidIds.length,
+			updated: marked.length,
+			skipped: userIds.length - marked.length,
 		};
 	});
 }
@@ -634,48 +638,8 @@ export async function toggleUserLateSubmission(
 	return { success: true };
 }
 
-export interface MarkFeePaidInput extends FeePayment {
-	userId: string;
-}
-
-async function markFeePaidTx(
-	tx: Prisma.TransactionClient,
-	{ userId, feeType, amount, currency }: MarkFeePaidInput,
-	performedBy?: string,
-): Promise<void> {
-	const paid = {
-		paid: true,
-		type: feeType,
-		amount,
-		currency,
-		paidAt: new Date(),
-	};
-	await tx.fee.upsert({
-		where: { userId },
-		update: paid,
-		create: { userId, ...paid },
-	});
-	await logActivityTx(tx, {
-		type: "FEE_MARKED_PAID",
-		userId,
-		performedBy,
-		detail: activityDetail("FEE_MARKED_PAID", { feeType, amount, currency }),
-	});
-}
-
-export async function markFeePaid(
-	data: MarkFeePaidInput,
-	performedBy?: string,
-): Promise<{ success: boolean }> {
-	await prisma.$transaction((tx) => markFeePaidTx(tx, data, performedBy));
-	return { success: true };
-}
-
 /** Amount and currency come from the configured types, never from the caller. */
-export async function markConfiguredFeePaid(
-	{ id, feeType }: z.infer<typeof feeMarkPaidInput>,
-	performedBy?: string,
-): Promise<{ success: boolean; feeType: string; amount: number }> {
+async function configuredPayment(feeType?: string) {
 	const [feeTypes, currency] = await Promise.all([
 		getSetting("FEE_TYPES"),
 		getSetting("FEE_CURRENCY"),
@@ -684,19 +648,52 @@ export async function markConfiguredFeePaid(
 	if ("error" in picked) {
 		throw new Response(picked.error, { status: 400 });
 	}
-	const selected = picked.type;
+	const { name, amount } = picked.type;
+	return { paid: true, type: name, amount, currency, paidAt: new Date() };
+}
 
-	await markFeePaid(
-		{
-			userId: id,
-			feeType: selected.name,
-			amount: selected.amount,
-			currency,
-		},
+type FeePayment = Awaited<ReturnType<typeof configuredPayment>>;
+
+function logFeePaidTx(
+	tx: Prisma.TransactionClient,
+	userId: string,
+	{ type, amount, currency }: FeePayment,
+	performedBy?: string,
+) {
+	return logActivityTx(tx, {
+		type: "FEE_MARKED_PAID",
+		userId,
 		performedBy,
-	);
+		detail: activityDetail("FEE_MARKED_PAID", {
+			feeType: type,
+			amount,
+			currency,
+		}),
+	});
+}
 
-	return { success: true, feeType: selected.name, amount: selected.amount };
+async function markFeePaid(
+	userId: string,
+	paid: FeePayment,
+	performedBy?: string,
+) {
+	await prisma.$transaction(async (tx) => {
+		await tx.fee.upsert({
+			where: { userId },
+			update: paid,
+			create: { userId, ...paid },
+		});
+		await logFeePaidTx(tx, userId, paid, performedBy);
+	});
+}
+
+export async function markConfiguredFeePaid(
+	{ id, feeType }: z.infer<typeof feeMarkPaidInput>,
+	performedBy?: string,
+): Promise<{ success: boolean; feeType: string; amount: number }> {
+	const paid = await configuredPayment(feeType);
+	await markFeePaid(id, paid, performedBy);
+	return { success: true, feeType: paid.type, amount: paid.amount };
 }
 
 export async function unmarkFeePaid(
@@ -952,13 +949,9 @@ export async function patchUser(
 
 	// Before any write: the mutations below are sequential and uncoordinated, so
 	// rejecting mid-way would leave the earlier ones committed.
-	const feePayment = extractFeePayment(data);
-	if (data.markFeePaid && !feePayment) {
-		throw new Response(
-			"markFeePaid needs feeType, feeAmount and feeCurrency; to take them from the configured fee types, use the mark-fee-paid action instead",
-			{ status: 400 },
-		);
-	}
+	const feePayment = data.markFeePaid
+		? await configuredPayment(data.feeType)
+		: null;
 
 	// Fee status is bookkeeping, not account access, so editors keep it for admins too.
 	const managesAccount = [
@@ -999,7 +992,7 @@ export async function patchUser(
 	}
 
 	if (feePayment) {
-		await markFeePaid({ userId: data.id, ...feePayment }, performedBy);
+		await markFeePaid(data.id, feePayment, performedBy);
 	}
 
 	if (data.unmarkFeePaid) {
@@ -1023,21 +1016,8 @@ export async function executeBulkAction(
 ): Promise<{ success: boolean; updated: number; skipped?: number }> {
 	const performedBy = performer.id;
 	if (data.action === "mark_fee") {
-		if (!data.feeType || data.feeAmount === undefined || !data.feeCurrency) {
-			throw new Response("Fee type, amount and currency are required", {
-				status: 400,
-			});
-		}
 		logger.info(`[admin] bulk mark_fee for ${data.userIds.length} users`);
-		return bulkMarkFeesPaid(
-			{
-				userIds: data.userIds,
-				feeType: data.feeType,
-				amount: data.feeAmount,
-				currency: data.feeCurrency,
-			},
-			performedBy,
-		);
+		return bulkMarkFeesPaid(data.userIds, data.feeType, performedBy);
 	}
 
 	if (data.action === "change_role") {
