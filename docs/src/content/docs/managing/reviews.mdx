@@ -27,7 +27,7 @@ Each reviewer you assign gets a **review assignment** that moves through these s
 |---|---|
 | **Pending** | Assigned, review not yet submitted. A deadline is set (default from the type's config, or a custom date you choose). |
 | **Completed** | The reviewer submitted their review. |
-| **Overdue** | The deadline passed without a review. Highlighted for you — the system never auto-cancels; you decide what to do. |
+| **Overdue** | The deadline passed without a review. Highlighted for you — the reviewer can still submit, and the system never auto-cancels; you decide what to do. |
 | **Cancelled** | You cancelled the assignment (e.g. to reassign someone else). |
 
 When **all** required assignments are Completed, the submission advances
@@ -44,8 +44,8 @@ automatically to `REVIEWS_COMPLETE`.
    in the **Conference Timezone** (UTC if unset).
 
 3. Repeat until you've met the required number for the type (1 for talks/posters,
-   2+ for papers). The submission moves to `UNDER_REVIEW` and each reviewer is
-   emailed.
+   2+ for papers). Each reviewer is emailed, and the submission moves to
+   `UNDER_REVIEW` once the required number is assigned.
 
 </Steps>
 
@@ -71,9 +71,10 @@ rounds) — so the **desk accept / desk reject** and **assign reviewer** actions
 become available again.
 
 <Aside type="tip" title="Multi-round reviews">
-When an author resubmits after *Revise & resubmit*, the round number increases and
-previous-round reviewers are offered for reassignment — old reviews are kept for
-history.
+When an author resubmits after *Revise & resubmit*, the round number increases and the
+reviewers from the previous round are assigned again automatically, with a new deadline
+and email. Old reviews are kept for history. To bring in someone else, cancel the new
+assignment and assign another reviewer.
 
 A revised version uploaded after *Conditional acceptance* is different: it creates a
 new version **without** incrementing the round or triggering another review — the
@@ -91,7 +92,7 @@ Compare versions page. The Submission Content card is labelled **Text submission
 or **File submission** so it's always clear which elements apply. For a fuller view,
 the **Compare versions** button opens a dedicated comparison page with side-by-side
 panels and pickers to compare any pair of versions (toggle between side-by-side and
-inline). Author names stay hidden under single/double-blind exactly as elsewhere.
+inline). Author names are hidden from reviewers only under **double-blind**.
 
 ![Reviewer Compare versions page, side-by-side](../../../assets/screenshots/39-reviewing-compare.png)
 </Aside>
@@ -112,7 +113,7 @@ When a reviewer submits, they pick one of four decisions. Each is phrased as a
 |---|---|---|
 | **Accept** | The work is ready as-is, no changes needed. | `ACCEPTED`. |
 | **Accept with Minor Revisions** | Conditional acceptance — the author fixes small issues, **no new review round**. | `CONDITIONALLY_ACCEPTED`. The author can upload a revised (camera-ready) version; you then **Confirm conditions met** to finalise as `ACCEPTED`. |
-| **Revise & Resubmit** | Substantial changes are needed before the work can be judged. | `REVISE_REQUIRED`. The author resubmits, the **round increments**, and reviewers are reassigned for another review. |
+| **Revise & Resubmit** | Substantial changes are needed before the work can be judged. | `REVISE_REQUIRED`. The author resubmits, the **round increments**, and the same reviewers are assigned again automatically. |
 | **Reject** | The work cannot be accepted, even after revisions. | `REJECTED`. |
 
 <Aside type="note" title="Recommendation vs. automatic decision">

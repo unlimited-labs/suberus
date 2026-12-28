@@ -21,6 +21,7 @@ history, and every action available for its current state.
 
 | Column | What it shows |
 |---|---|
+| **No.** | The submission number, used in exports and to match camera-ready files. |
 | **Title** | The submission title (searchable). |
 | **Type** | Oral Presentation, Poster, Full Paper, or Exhibitor. |
 | **Status** | Current workflow state (e.g. `SUBMITTED`, `UNDER_REVIEW`, `ACCEPTED`). |
@@ -65,20 +66,20 @@ depend on the current status.
 | Action | When available | What it does |
 |---|---|---|
 | **Submit draft** | `DRAFT` — **Administrators and Editors** (not for **Exhibitor** or **Invited** entries) | Sends a draft the author never finished into review, on their behalf. The presenting author gets the usual submission-received e-mail. Cannot be undone. The per-type submission limit is not enforced. |
-| **Assign reviewer** | `SUBMITTED`, `RESUBMITTED`, or to add/replace reviewers during review (not for **Exhibitor** presentations — they are never peer-reviewed) | Creates a review assignment (with an optional custom deadline) and moves the submission to `UNDER_REVIEW`. The reviewer is emailed. |
-| **Desk accept** | `SUBMITTED` or `RESUBMITTED` (not for **Exhibitor** presentations — approve via the **[Exhibitors](/managing/exhibitors/)** flow instead) | Accepts without review (e.g. invited speakers). Requires a reason; the author is notified. |
-| **Desk reject** | `SUBMITTED` or `RESUBMITTED` (not for **Exhibitor** presentations — reject via the **[Exhibitors](/managing/exhibitors/)** flow instead) | Rejects without review (e.g. out of scope). Requires a reason; the author is notified. |
+| **Assign reviewer** | `SUBMITTED`, `RESUBMITTED`, or to add/replace reviewers during review (not for **Exhibitor** presentations — they are never peer-reviewed) | Creates a review assignment (with an optional custom deadline) and emails the reviewer. Once the type's **Required reviewers** are assigned, the submission moves to `UNDER_REVIEW`. |
+| **Desk accept** | `SUBMITTED` or `RESUBMITTED` (not for **Exhibitor** presentations — approve via the **[Exhibitors](/managing/exhibitors/)** flow instead) | Accepts without review (e.g. invited speakers). Requires a reason, which is **sent to the author** in the decision email and shown on their submission page. |
+| **Desk reject** | `SUBMITTED` or `RESUBMITTED` (not for **Exhibitor** presentations — reject via the **[Exhibitors](/managing/exhibitors/)** flow instead) | Rejects without review (e.g. out of scope). Requires a reason, which is **sent to the author** in the decision email and shown on their submission page. |
 | **Editor decision** | After reviews (`REVIEWS_COMPLETE` / `AWAITING_DECISION`) | Records your decision — **Accept**, **Conditionally accept**, **Revise & resubmit**, or **Reject** — with **Internal Reasoning** (never shown to the author) and an optional **Letter to Author**, which is e-mailed and shown on their submission page for as long as the decision stands: it disappears when you reopen the decision or the author sends the revision. Without a letter, the author is told only the decision itself. An AI assistant built into your browser (WebMCP, experimental) can fill this dialog for you; it is only submitted when you click **Submit Decision**. |
 | **Confirm conditions met** | `CONDITIONALLY_ACCEPTED` | Promotes a conditional acceptance to **Accepted** once the author meets the conditions. Requires reasoning, which is recorded in the audit trail and **sent to the author**. The confirmation dialog tells you whether the author has **uploaded a revised version** since the decision; if not, it warns you so you don't confirm prematurely. Review any uploaded version with the **version selector** on the Content tab. |
-| **Override / reopen** | `ACCEPTED`, `CONDITIONALLY_ACCEPTED`, `REJECTED` (not for **Exhibitor** presentations — exhibitor decisions are final) | Reopens a finalised decision back to `AWAITING_DECISION`. Requires reasoning. |
+| **Override / reopen** | `ACCEPTED`, `CONDITIONALLY_ACCEPTED`, `REJECTED` (not for **Exhibitor** presentations — exhibitor decisions are final) | Reopens a finalised decision back to `AWAITING_DECISION`. Requires reasoning, which stays in the activity log. The author is emailed right away that the previous decision was withdrawn. |
 | **Edit submission** | Any — **Administrators only** (not **Exhibitor** presentations — edit those via the **[Exhibitors](/managing/exhibitors/)** flow) | Opens the submission form to fix title, abstract/content, authors, keywords, track, or the uploaded file (the form shows the current file; choose a new one only to replace it). Saves **in place on the current version — no new version is created** and the status is unchanged. For a `DRAFT` the form offers two buttons: **Save Draft** (keeps it a draft) and **Submit** (saves, then sends it into review exactly as **Submit draft** does). Logged in the activity history as *Edited by admin*. Editors do not see this action. A connected [AI assistant](/managing/ai-assistant/) can make the same edit, and can fetch the uploaded file to check what it says. |
 | **Change submitter** | Any — **Administrators and Editors** (not **Exhibitor** or **Invited** entries) | Hands the submission over to another participant account. The submitter owns the record: it appears among *their* submissions, they upload revisions to it and they receive its reminders. This is separate from the **author list** — correcting who is credited on the abstract is an **Edit submission** job. Only active accounts can be picked. Logged in the activity history as *Submitter changed*, with both names. A connected [AI assistant](/managing/ai-assistant/) can do the same. |
 | **Delete** | Any | Permanently removes the submission with its files, reviews and decisions. The activity log keeps its history. A submission placed in the programme has to be removed from its session first. |
 
 <Aside type="caution" title="Decisions are auditable, not silent">
 Desk actions, decisions, condition confirmations, and overrides all require a
-**reason** and are recorded immutably in the activity log. The author is notified
-by email for decisions.
+**reason** and are recorded in the activity log. Decision emails go to the presenting
+author and to the submitter, once if they are the same person.
 </Aside>
 
 ## Comparing versions
@@ -125,7 +126,8 @@ combined list.
 1. Open a `SUBMITTED` submission.
 
 2. **Assign reviewer(s)** — one for talks/posters, two or more for papers. Set a
-   custom deadline if needed. Status becomes `UNDER_REVIEW`.
+   custom deadline if needed. With the required number assigned, the status becomes
+   `UNDER_REVIEW`.
 
 3. Wait for reviews. When all are in, the status advances automatically
    (`REVIEWS_COMPLETE`).
@@ -133,8 +135,9 @@ combined list.
 4. Make the **Editor decision** (or let the reviewer's recommendation apply
    automatically for talks/posters, depending on the type's configuration).
 
-5. If you chose **Revise & resubmit**, the author resubmits and you reassign
-   reviewers for the next round.
+5. If you chose **Revise & resubmit**, the author resubmits and the reviewers from the
+   previous round are assigned again and emailed automatically, with a new deadline.
+   To change one of them, cancel their new assignment and assign someone else.
 
 6. If the decision is **Conditionally accept**, the author can upload a revised
    version to satisfy the minor conditions — this does **not** start a new review
@@ -154,8 +157,8 @@ substantive changes: it increments the round and goes back through review.
 When an author uploads a revision (either path), they may also update the
 **title**, **author composition**, and **keywords/tags** — not just the document.
 For file-based types, uploading a new document **re-extracts** the title, authors,
-and keywords from it, so a changed line-up is picked up automatically. Each version
-keeps its own frozen snapshot of these, which is what the **Authors** and
+and keywords from it, so a changed line-up is picked up automatically. The limits from **[Settings › Submissions](/settings/submissions/)** (title and text
+length, number of keywords) apply to revisions too. Each version keeps its own frozen snapshot of these, which is what the **Authors** and
 **Keywords** rows of the [version comparison](#comparing-versions) diff against.
 </Aside>
 
@@ -232,7 +235,7 @@ There are two ways to upload, both for **admins and editors**:
 <CardGrid>
 	<LinkCard title="Reviews" href="/managing/reviews/" description="The reviewer assignment lifecycle and reassignment." />
 	<LinkCard title="Submission Types" href="/settings/submission-types/" description="Reviewers required and who decides, per type." />
-	<LinkCard title="Activity log" href="/managing/activity-log/" description="The immutable record of every decision." />
+	<LinkCard title="Activity log" href="/managing/activity-log/" description="The record of every decision." />
 	<LinkCard title="Extraction" href="/managing/extraction/" description="Automatic metadata extraction from uploads." />
 	<LinkCard title="Program Planner" href="/planner/overview/" description="Accepted presentations flow into the schedule." />
 </CardGrid>

@@ -14,7 +14,7 @@ const COPY = {
 		reasonLabel: "Reason for Acceptance",
 		reasonPlaceholder: "e.g., Invited speaker, editorial decision...",
 		reasonHelp:
-			"This reason will be recorded in the audit trail and may be shared with the author.",
+			"This reason will be recorded in the audit trail and sent to the author.",
 		confirm: "Accept Submission",
 		success: "Submission desk accepted",
 		error: "Failed to accept submission",
@@ -28,7 +28,7 @@ const COPY = {
 		reasonPlaceholder:
 			"e.g., Out of scope, incomplete submission, duplicate...",
 		reasonHelp:
-			"This reason will be recorded in the audit trail and may be shared with the author.",
+			"This reason will be recorded in the audit trail and sent to the author.",
 		confirm: "Reject Submission",
 		success: "Submission desk rejected",
 		error: "Failed to reject submission",

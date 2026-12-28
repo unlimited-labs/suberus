@@ -105,12 +105,12 @@ Every field on a submission type, top to bottom.
 | **Required reviewers** | How many completed reviews are needed before the submission can reach a decision. | 1–10. Oral/Poster: usually **1**. Full Paper: **2–3**. |
 | **Review mode** | Who can see whose identity during review. | **Open** (everyone sees names), **Single-blind** (authors don't see reviewers — most common), **Double-blind** (nobody sees the other side). |
 | **Review deadline (days)** | Default number of days a reviewer gets, counted from assignment. | 1–90. You can still override the date per reviewer when assigning. |
-| **Requires editor decision** | **On:** you (the editor) make the final accept/reject call after reviews. **Off:** the reviewer's recommendation is applied automatically. | Off is fast and suits abstracts/posters. On gives you control and suits papers. |
+| **Requires editor decision** | **On:** you (the editor) make the final accept/reject call after reviews. **Off:** the recommendation is applied automatically when all reviewers agree. | Off is fast and suits abstracts/posters. On gives you control and suits papers. |
 | **Enable scoring** | Adds numeric **1–5** criteria to the review form. | Optional. When on, define the criteria below. |
 | **Scoring criteria** | *(Scoring only)* The named dimensions reviewers score, each with an optional description. | Add rows like *Originality*, *Clarity*, *Significance*. Description helps reviewers score consistently. |
 | **Enable confidence level** | Asks reviewers to rate **how confident** they are in their review (1–5). | Useful for papers; helps you weigh conflicting reviews. |
 | **Enable review attachment** | Lets reviewers upload a PDF/DOCX alongside their written review. | Handy when reviewers annotate the manuscript directly. |
-| **Enable acknowledgment** | Adds an optional **Acknowledgment** box to the submission form, where authors credit funding, grants and people. When a DOCX is uploaded and extraction is on, an *Acknowledgments* section found in the document fills the box automatically. | Optional, never required. The text is shown on the submission page, in the public programme and in the CSV export — it is **not** shown to reviewers. |
+| **Enable acknowledgment** | Adds an optional **Acknowledgment** box to the submission form, where authors credit funding, grants and people. When a DOCX is uploaded and extraction is on, an *Acknowledgments* section found in the document fills the box automatically. | Optional, never required. The text is shown on the submission page, in the public programme and in the submissions export — it is **not** shown to reviewers. |
 | **Enable track selection** | *(Oral Presentation only)* Lets authors pick a preferred **track** when submitting. | Only useful if you've set up tracks. See the *Tracks* page. |
 | **Save** | Persists this type's settings. | Per type — save before switching panels. |
 
@@ -130,7 +130,7 @@ after reviews come in:
 |---|---|---|
 | 1 | Off | The single reviewer's recommendation is applied automatically. Fastest. Typical for **Oral / Poster**. |
 | 2–3 | On | The submission waits for **your** decision after all reviews arrive. Typical for **Full Paper**. |
-| 2–3 | Off | All reviews are collected, then the last reviewer's recommendation is applied automatically. Rarely what you want. |
+| 2–3 | Off | All reviews are collected. If the recommendations **agree**, they are applied automatically; if they differ, the submission waits at `REVIEWS_COMPLETE` for **your** decision. |
 
 <Aside type="tip" title="Start simple">
 Enable one type, leave scoring off, set 1 reviewer with *editor decision* off. Get
