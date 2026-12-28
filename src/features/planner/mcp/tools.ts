@@ -137,7 +137,7 @@ const getIssues = defineTool({
 	name: "program_issues",
 	title: "List programme issues",
 	description:
-		"List every scheduling conflict: chairs booked twice, authors or presenters in parallel sessions, double-booked rooms, sessions over their slot budget, sessions without a chair and non-accepted submissions on the programme.",
+		"List every scheduling conflict: chairs booked twice, authors or presenters in parallel sessions, double-booked rooms, sessions over their slot budget, sessions without a chair, non-accepted submissions on the programme, and sessions, breaks or events outside the conference dates.",
 	input: z.object({}),
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_SCHEDULE_READ,

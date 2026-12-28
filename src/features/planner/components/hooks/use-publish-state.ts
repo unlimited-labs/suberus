@@ -19,7 +19,12 @@ export function usePublishState() {
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [busy, setBusy] = useState<PublishMode | "unpublish" | null>(null);
 
-	const { data: issues, isLoading: issuesLoading } = useQuery({
+	const {
+		data: issues,
+		isLoading: issuesLoading,
+		isError: issuesFailed,
+		refetch: retryIssues,
+	} = useQuery({
 		...scheduleIssuesQueryOptions(),
 		enabled: dialogOpen,
 	});
@@ -64,6 +69,8 @@ export function usePublishState() {
 		busy,
 		issues,
 		issuesLoading,
+		issuesFailed,
+		retryIssues,
 		publish,
 		unpublish,
 	};

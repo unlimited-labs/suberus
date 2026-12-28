@@ -1,5 +1,6 @@
 import { IconAlertTriangle, IconCheck, IconLoader2 } from "@tabler/icons-react";
 import type { ScheduleIssue } from "@/features/planner/server/schedule";
+import { Button } from "@/shared/ui/button";
 
 const ISSUE_LABELS = {
 	SESSION_WITHOUT_CHAIR: "Session without chair",
@@ -9,20 +10,24 @@ const ISSUE_LABELS = {
 	AUTHOR_TIME_CLASH: "Co-author double-booked",
 	PRESENTER_PARALLEL_SESSION: "Presenter in parallel sessions",
 	NON_ACCEPTED_SUBMISSION: "Non-accepted submission in program",
-	SESSION_OUT_OF_BOUNDS: "Session outside conference dates",
+	SESSION_OUT_OF_BOUNDS: "Outside conference dates",
 } satisfies Record<string, string>;
 
 interface PublishIssuesPanelProps {
 	issues: ScheduleIssue[] | undefined;
 	issuesLoading: boolean;
+	issuesFailed: boolean;
 	isDraftPublished: boolean;
+	onRetry: () => void;
 	onSelectIssue: (sessionId: string) => void;
 }
 
 export function PublishIssuesPanel({
 	issues,
 	issuesLoading,
+	issuesFailed,
 	isDraftPublished,
+	onRetry,
 	onSelectIssue,
 }: PublishIssuesPanelProps) {
 	return (
@@ -32,6 +37,8 @@ export function PublishIssuesPanel({
 					<IconLoader2 className="animate-spin" size={14} />
 					Checking for issues…
 				</div>
+			) : issuesFailed ? (
+				<CheckFailed onRetry={onRetry} />
 			) : issues && issues.length > 0 ? (
 				<>
 					<p className="text-muted-foreground shrink-0 text-sm">
@@ -98,6 +105,21 @@ export function PublishIssuesPanel({
 					Shared with admins only — not public yet.
 				</div>
 			)}
+		</div>
+	);
+}
+
+function CheckFailed({ onRetry }: { onRetry: () => void }) {
+	return (
+		<div
+			className="border-destructive/40 bg-destructive/5 flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
+			role="alert"
+		>
+			<IconAlertTriangle className="text-destructive shrink-0" size={14} />
+			<span className="flex-1">Could not check the program for issues.</span>
+			<Button onClick={onRetry} size="xs" variant="outline">
+				Try again
+			</Button>
 		</div>
 	);
 }

@@ -33,6 +33,8 @@ interface PublishDialogProps {
 	busy: PublishMode | "unpublish" | null;
 	issues: ScheduleIssue[] | undefined;
 	issuesLoading: boolean;
+	issuesFailed: boolean;
+	onRetryIssues: () => void;
 	onPublish: (mode: PublishMode) => void;
 	onUnpublish: () => void;
 	onSelectIssue: (sessionId: string) => void;
@@ -45,6 +47,8 @@ export function PublishDialog({
 	busy,
 	issues,
 	issuesLoading,
+	issuesFailed,
+	onRetryIssues,
 	onPublish,
 	onUnpublish,
 	onSelectIssue,
@@ -66,14 +70,16 @@ export function PublishDialog({
 					<PublishIssuesPanel
 						isDraftPublished={isDraftPublished}
 						issues={issues}
+						issuesFailed={issuesFailed}
 						issuesLoading={issuesLoading}
+						onRetry={onRetryIssues}
 						onSelectIssue={onSelectIssue}
 					/>
 
 					<PublicPublishGate
 						busy={busy}
 						disabled={busy !== null || issuesLoading}
-						hasIssues={Boolean(issues && issues.length > 0)}
+						hasIssues={issuesFailed || Boolean(issues?.length)}
 						onPublish={onPublish}
 					/>
 

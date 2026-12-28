@@ -19,6 +19,8 @@ export function PublishButton() {
 		busy,
 		issues,
 		issuesLoading,
+		issuesFailed,
+		retryIssues,
 		publish,
 		unpublish,
 	} = usePublishState();
@@ -71,9 +73,11 @@ export function PublishButton() {
 				busy={busy}
 				isDraftPublished={isDraftPublished}
 				issues={issues}
+				issuesFailed={issuesFailed}
 				issuesLoading={issuesLoading}
 				onOpenChange={setDialogOpen}
 				onPublish={publish}
+				onRetryIssues={() => void retryIssues()}
 				onSelectIssue={(sessionId) => {
 					selectSession(sessionId);
 					setDialogOpen(false);

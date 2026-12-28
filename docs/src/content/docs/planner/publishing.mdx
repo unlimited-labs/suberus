@@ -66,7 +66,8 @@ wiped or rearranged in one click.
 ## Pre-publish issue checks
 
 The dialog runs these checks and lists anything it finds. They **warn but never
-block** — *Publish anyway* is always available.
+block** — *Publish anyway* is always available. If the check itself cannot run, the
+dialog says so and offers **Try again**.
 
 | Check | What it means | How to fix |
 |---|---|---|
@@ -77,7 +78,7 @@ block** — *Publish anyway* is always available.
 | **Co-author double-booked** | Two talks that share an author are scheduled within the **[Author conflict buffer](/planner/setup/)** of each other (in different sessions). | Reschedule one talk so their times are further apart. |
 | **Presenter in parallel sessions** | A presenter is presenting in two sessions that run at the same time, so they can't sit through either. | Move one talk to a non-overlapping session. |
 | **Non-accepted submission in program** | A scheduled talk isn't an accepted submission. | Remove it, or finalise its decision. |
-| **Session outside conference dates** | A session falls outside the conference start/end. | Move it within range, or adjust the dates on **[Conference](/settings/conference/)**. |
+| **Outside conference dates** | A session, break, or event starts on a day outside the conference start/end. The public program lists conference days only, so attendees would not see it. | Move it within range, or adjust the dates on **[Conference](/settings/conference/)**. |
 
 ![Publish dialog flagging a co-author double-booked across two parallel sessions](../../../assets/screenshots/54-planner-coauthor-conflict.png)
 

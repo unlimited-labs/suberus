@@ -1,4 +1,8 @@
-import { getSetting, setSetting } from "@/features/settings/server/settings";
+import {
+	getSetting,
+	getSettings,
+	setSetting,
+} from "@/features/settings/server/settings";
 import { prisma } from "@/shared/server/db.server";
 import {
 	detectAuthorTimeClashes,
@@ -6,6 +10,7 @@ import {
 } from "./author-conflicts";
 import { getPlannerIncludedTypes } from "./included-types";
 import {
+	findItemsOutsideConference,
 	findPairwiseOverlapIssues,
 	overlaps,
 	type ScheduleIssue,
@@ -294,6 +299,7 @@ async function loadIssueData() {
 				startAt: true,
 				endAt: true,
 				title: true,
+				kind: true,
 			},
 		}),
 	]);
@@ -375,17 +381,31 @@ function findBreakRoomConflicts(
 }
 
 export async function getScheduleIssues(): Promise<ScheduleIssue[]> {
-	const [{ sessions, breaks }, bufferMin] = await Promise.all([
+	const [{ sessions, breaks }, settings] = await Promise.all([
 		loadIssueData(),
-		getSetting("PLANNER_AUTHOR_BUFFER_MIN"),
+		getSettings([
+			"PLANNER_AUTHOR_BUFFER_MIN",
+			"CONFERENCE_DATE_START",
+			"CONFERENCE_DATE_END",
+			"CONFERENCE_TIMEZONE",
+		]),
 	]);
+	const items = [
+		...sessions.map((s) => ({ ...s, kind: "SESSION" as const })),
+		...breaks,
+	];
 	return [
 		...findSessionsWithoutChair(sessions),
 		...findOverbookedSessions(sessions),
 		...findNonAcceptedSubmissions(sessions),
 		...findPairwiseOverlapIssues(sessions),
-		...detectAuthorTimeClashes(sessions, bufferMin),
+		...detectAuthorTimeClashes(sessions, settings.PLANNER_AUTHOR_BUFFER_MIN),
 		...detectPresenterParallelSessions(sessions),
 		...findBreakRoomConflicts(sessions, breaks),
+		...findItemsOutsideConference(items, {
+			startDate: settings.CONFERENCE_DATE_START,
+			endDate: settings.CONFERENCE_DATE_END,
+			timezone: settings.CONFERENCE_TIMEZONE,
+		}),
 	];
 }

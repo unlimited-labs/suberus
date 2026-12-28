@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	detectChairOverlap,
 	detectRoomDoubleBooking,
+	findItemsOutsideConference,
 	findPairwiseOverlapIssues,
 	type OverlapSession,
 	overlaps,
@@ -47,6 +48,46 @@ describe("overlaps", () => {
 		};
 		expect(overlaps(a, later)).toBe(true);
 		expect(overlaps(a, disjoint)).toBe(false); // half-open: touching ≠ overlap
+	});
+});
+
+describe("findItemsOutsideConference", () => {
+	const conference = {
+		startDate: "2026-09-14",
+		endDate: "2026-09-16",
+		timezone: "Europe/Warsaw",
+	};
+	const item = (startAt: string, kind: "SESSION" | "EVENT" = "SESSION") => ({
+		id: startAt,
+		title: "Workshop",
+		kind,
+		startAt: new Date(startAt),
+	});
+
+	it("compares days in the conference timezone", () => {
+		const issues = findItemsOutsideConference(
+			[
+				item("2026-09-13T21:59:00Z"),
+				item("2026-09-13T22:00:00Z"),
+				item("2026-09-16T21:59:00Z"),
+				item("2026-09-16T22:00:00Z", "EVENT"),
+			],
+			conference,
+		);
+		expect(issues.map((i) => i.sessionIds)).toEqual([
+			["2026-09-13T21:59:00Z"],
+			[],
+		]);
+		expect(issues[1].message).toContain('Event "Workshop" on 2026-09-17');
+	});
+
+	it("stays silent until both dates are set", () => {
+		expect(
+			findItemsOutsideConference([item("2020-01-01T10:00:00Z")], {
+				...conference,
+				endDate: "",
+			}),
+		).toEqual([]);
 	});
 });
 

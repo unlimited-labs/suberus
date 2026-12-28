@@ -1,3 +1,5 @@
+import { calendarDaysBetween, zonedDateString } from "@/shared/lib/zoned";
+
 export type IssueKind =
 	| "CHAIR_OVERLAP"
 	| "AUTHOR_TIME_CLASH"
@@ -52,6 +54,39 @@ export interface OverlapSession {
 			}[];
 		};
 	}[];
+}
+
+interface DatedItem {
+	id: string;
+	title: string;
+	startAt: Date;
+	kind: "SESSION" | "BREAK" | "EVENT";
+}
+
+const ITEM_LABELS = {
+	SESSION: "Session",
+	BREAK: "Break",
+	EVENT: "Event",
+} satisfies Record<DatedItem["kind"], string>;
+
+/** The public program lists conference days only, so anything starting on another day is invisible there. */
+export function findItemsOutsideConference(
+	items: DatedItem[],
+	conference: { startDate: string; endDate: string; timezone: string },
+): ScheduleIssue[] {
+	const { startDate, endDate, timezone } = conference;
+	if (!startDate || !endDate) return [];
+	return items
+		.filter(
+			(item) =>
+				calendarDaysBetween(startDate, item.startAt, timezone) < 0 ||
+				calendarDaysBetween(item.startAt, endDate, timezone) < 0,
+		)
+		.map((item) => ({
+			kind: "SESSION_OUT_OF_BOUNDS",
+			message: `${ITEM_LABELS[item.kind]} "${item.title}" on ${zonedDateString(item.startAt, timezone)} is outside the conference dates and will not appear on the public program`,
+			sessionIds: item.kind === "SESSION" ? [item.id] : [],
+		}));
 }
 
 type ChairSet = Set<string>;
