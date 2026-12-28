@@ -11,12 +11,18 @@ import { TrackSelect } from "../shared/track-select";
 import { useSessionEditor } from "./session-editor-context";
 
 export function SessionEditorHeader() {
-	const { rooms, tracks, form } = useSessionEditor();
+	const { rooms, tracks, form, sessionDurationMin } = useSessionEditor();
 	const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
 	const slotCount = useStore(form.store, (s) => s.values.slotCount);
 	const slotMin = useStore(form.store, (s) => s.values.slotMin);
 	const untimedSlots = useStore(form.store, (s) => s.values.untimedSlots);
-	const computedDuration = slotCount * slotMin;
+	const lengthEdited = useStore(
+		form.store,
+		(s) =>
+			Boolean(s.fieldMeta.slotCount?.isDirty) ||
+			Boolean(s.fieldMeta.slotMin?.isDirty) ||
+			Boolean(s.fieldMeta.untimedSlots?.isDirty),
+	);
 
 	return (
 		<SheetHeader className="gap-3 border-b p-4">
@@ -183,9 +189,11 @@ export function SessionEditorHeader() {
 				<p className="text-muted-foreground text-[11px]">
 					Session duration:{" "}
 					<span className="text-foreground font-medium">
-						{formatDurationShort(computedDuration)}
-					</span>{" "}
-					({slotCount} × {slotMin} min)
+						{formatDurationShort(
+							lengthEdited ? slotCount * slotMin : sessionDurationMin,
+						)}
+					</span>
+					{lengthEdited && ` (${slotCount} × ${slotMin} min)`}
 				</p>
 			)}
 			<div className="grid grid-cols-2 gap-3">

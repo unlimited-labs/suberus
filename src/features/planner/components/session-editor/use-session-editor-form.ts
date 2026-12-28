@@ -1,8 +1,9 @@
-import { addMinutes, formatDurationMin } from "@/features/planner/tz-datetime";
+import { formatDurationMin } from "@/features/planner/tz-datetime";
 import { sessionEditSchema } from "@/features/planner/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { utcToWallClock, wallClockToUtc } from "@/shared/lib/zoned";
+import { utcToWallClock } from "@/shared/lib/zoned";
 import type { PlannerSession } from "../types";
+import { buildSessionPatch } from "./session-patch";
 import type { useSessionEditorMutations } from "./use-session-editor-mutations";
 
 type Mutations = ReturnType<typeof useSessionEditorMutations>;
@@ -53,19 +54,16 @@ export function useSessionEditorForm(
 	const form = useAppForm({
 		defaultValues: sessionFormDefaults(session, tz, defaultPresentationMin),
 		validators: { onChange: sessionEditSchema, onSubmit: sessionEditSchema },
-		onSubmit: async ({ value }) => {
-			const startAt = wallClockToUtc(value.startLocal, tz);
-			const endAt = value.untimedSlots
-				? wallClockToUtc(value.endLocal, tz)
-				: addMinutes(startAt, Math.max(1, value.slotCount * value.slotMin));
-			const result = await mutations.updateHeader({
-				title: value.title,
-				startAt: startAt.toISOString(),
-				endAt: endAt.toISOString(),
-				roomId: value.roomId,
-				trackId: value.trackId,
-				untimedSlots: value.untimedSlots,
-			});
+		onSubmit: async ({ value, formApi }) => {
+			if (!session) return;
+			const result = await mutations.updateHeader(
+				buildSessionPatch(
+					value,
+					session,
+					tz,
+					(field) => formApi.getFieldMeta(field)?.isDirty ?? false,
+				),
+			);
 			if (result !== null) form.reset(value);
 		},
 	});

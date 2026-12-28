@@ -16,15 +16,7 @@ import {
 } from "@/features/planner/api/sessions";
 import { useInvalidatePlannerQueries } from "../hooks/use-invalidate-planner-queries";
 import { useMutationRun } from "../hooks/use-mutation-run";
-
-interface SessionHeaderFields {
-	title: string;
-	startAt: string;
-	endAt: string;
-	roomId: string | null;
-	trackId: string | null;
-	untimedSlots: boolean;
-}
+import type { SessionPatch } from "./session-patch";
 
 export function useSessionEditorMutations(sessionId: string) {
 	const invalidate = useInvalidatePlannerQueries();
@@ -32,7 +24,7 @@ export function useSessionEditorMutations(sessionId: string) {
 
 	return {
 		invalidate,
-		updateHeader: (fields: SessionHeaderFields) =>
+		updateHeader: (fields: SessionPatch) =>
 			run(
 				() => updateSessionFn({ data: { id: sessionId, ...fields } }),
 				"Failed to save",

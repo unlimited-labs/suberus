@@ -89,6 +89,7 @@ export const sessionEditSchema = z
 		message: "End must be after start",
 		path: ["endLocal"],
 	});
+export type SessionEditValues = z.infer<typeof sessionEditSchema>;
 
 export const breakEditSchema = z
 	.object({
