@@ -289,7 +289,7 @@ export const brandingLogoSchema = brandingSchema.pick({
 export type BrandingFormValues = z.infer<typeof brandingSchema>;
 
 export const tosContentSchema = z.object({
-	content: z.string().min(1, "Terms of Service cannot be empty"),
+	content: z.string().trim(),
 });
 
 export const programFooterHtmlSchema = z.object({
