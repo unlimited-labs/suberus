@@ -38,13 +38,14 @@ export function selectDanglingDiffIds<
 }
 
 export function computeLiveKeys(
-	artifacts: { htmlKey: string; figureShas: string[] }[],
+	artifacts: { htmlKey: string; cssKey: string | null; figureShas: string[] }[],
 	diffs: { redlineKey: string }[],
 	figureKey: (sha: string) => string,
 ): Set<string> {
 	const live = new Set<string>();
 	for (const a of artifacts) {
 		live.add(a.htmlKey);
+		if (a.cssKey) live.add(a.cssKey);
 		for (const sha of a.figureShas) live.add(figureKey(sha));
 	}
 	for (const d of diffs) live.add(d.redlineKey);
