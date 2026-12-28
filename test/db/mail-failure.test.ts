@@ -10,7 +10,7 @@ const server = createServer((socket) => {
 	socket.on("error", () => {});
 	const say = (step: string, reply: string) => {
 		const fault = misbehave.get(step);
-		if (fault) fault(socket);
+		if (typeof fault === "function") fault(socket);
 		else socket.write(`${reply}\r\n`);
 	};
 	let inBody = false;
