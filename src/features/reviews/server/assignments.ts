@@ -135,6 +135,43 @@ export async function getSubmissionAssignments(
 	}));
 }
 
+/** Null when the reviewer already has an active assignment in this round. */
+async function openAssignment(data: {
+	submissionId: string;
+	reviewerId: string;
+	round: number;
+	deadline: Date;
+	assignedBy: string | null;
+	orderIndex: number;
+}): Promise<{ id: string } | null> {
+	const { submissionId, reviewerId, round, ...fresh } = data;
+	return prisma.$transaction(async (tx) => {
+		// One row per reviewer and round, so a cancelled one is reused.
+		const [revived] = await tx.reviewAssignment.updateManyAndReturn({
+			where: { submissionId, reviewerId, round, status: "CANCELLED" },
+			data: {
+				...fresh,
+				status: "PENDING",
+				assignedAt: new Date(),
+				startedAt: null,
+				completedAt: null,
+				cancelledAt: null,
+			},
+			select: { id: true },
+		});
+		if (revived) {
+			await tx.sentReminder.deleteMany({ where: { entityId: revived.id } });
+			return revived;
+		}
+		const [created] = await tx.reviewAssignment.createManyAndReturn({
+			data: [data],
+			skipDuplicates: true,
+			select: { id: true },
+		});
+		return created ?? null;
+	});
+}
+
 export async function assignReviewer(
 	submissionId: string,
 	reviewerId: string,
@@ -142,21 +179,11 @@ export async function assignReviewer(
 	assignedBy: string | null,
 	customDeadline?: string,
 ): Promise<{ success: boolean; assignmentId?: string; error?: string }> {
-	const submissionWithRelations = await prisma.submission.findUniqueOrThrow({
+	const submission = await prisma.submission.findUnique({
 		where: { id: submissionId },
-		include: {
-			reviewAssignments: true,
-		},
+		include: { reviewAssignments: true },
 	});
-
-	const submission = {
-		...submissionWithRelations,
-		reviewAssignments: submissionWithRelations.reviewAssignments.filter(
-			(a) =>
-				a.round === submissionWithRelations.currentRound &&
-				a.status !== "CANCELLED",
-		),
-	};
+	if (!submission) return { success: false, error: "Submission not found" };
 
 	if (isNonSubmittable(submission.type)) {
 		logger.warn(
@@ -171,7 +198,9 @@ export async function assignReviewer(
 	const configKey = SUBMISSION_TYPE_TO_KEY[submission.type];
 	const config = await getSetting(configKey);
 
-	const currentCount = submission.reviewAssignments.length;
+	const currentCount = submission.reviewAssignments.filter(
+		(a) => a.round === submission.currentRound && a.status !== "CANCELLED",
+	).length;
 	if (!canAssignReviewer(submission.status)) {
 		logger.warn(
 			`[assignment] cannot assign reviewer to ${submissionId}: invalid status ${submission.status}`,
@@ -182,10 +211,20 @@ export async function assignReviewer(
 		};
 	}
 
-	const existingAssignment = submission.reviewAssignments.find(
-		(a) => a.reviewerId === reviewerId,
-	);
-	if (existingAssignment) {
+	const zone = await getSetting("CONFERENCE_TIMEZONE");
+	const deadlineDay =
+		customDeadline ?? todayInZone(zone, config.reviewDeadlineDays);
+	const deadline = deadlineCutoff(deadlineDay, zone);
+
+	const assignment = await openAssignment({
+		submissionId,
+		reviewerId,
+		round: submission.currentRound,
+		deadline,
+		assignedBy,
+		orderIndex: currentCount,
+	});
+	if (!assignment) {
 		logger.warn(
 			`[assignment] reviewer ${reviewerId} already assigned to ${submissionId}`,
 		);
@@ -194,23 +233,6 @@ export async function assignReviewer(
 			error: "Reviewer already assigned to this submission",
 		};
 	}
-
-	const zone = await getSetting("CONFERENCE_TIMEZONE");
-	const deadlineDay =
-		customDeadline ?? todayInZone(zone, config.reviewDeadlineDays);
-	const deadline = deadlineCutoff(deadlineDay, zone);
-
-	const assignment = await prisma.reviewAssignment.create({
-		data: {
-			submissionId,
-			reviewerId,
-			round: submission.currentRound,
-			status: "PENDING",
-			deadline,
-			assignedBy,
-			orderIndex: currentCount,
-		},
-	});
 
 	const newCount = currentCount + 1;
 	if (
