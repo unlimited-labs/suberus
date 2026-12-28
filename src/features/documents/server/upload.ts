@@ -2,8 +2,8 @@ import { activityDetail } from "@/features/activity-log/types";
 import {
 	DOCUMENT_GENERATE_QUEUE,
 	ENQUEUE_OPTS,
-	uploadedDocumentKey,
 } from "@/features/documents/server/generate";
+import { uploadedDocumentKey } from "@/features/documents/server/storage-keys";
 import type { DocumentDelivery } from "@/features/documents/validations";
 import { prisma } from "@/shared/server/db.server";
 import { ensureQueueAndSend } from "@/shared/server/queue";

@@ -425,7 +425,7 @@ model ActivityLog {
   createdAt    DateTime     @default(now())
 
   user       User?       @relation("ActivityTarget", fields: [userId], references: [id])
-  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
   performer  User?       @relation("ActivityPerformer", fields: [performedBy], references: [id])
 
   @@index([createdAt])

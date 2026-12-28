@@ -2,12 +2,12 @@ import { activityDetail } from "@/features/activity-log/types";
 import {
 	DOCUMENT_GENERATE_QUEUE,
 	ENQUEUE_OPTS,
-	uploadedDocumentKey,
 } from "@/features/documents/server/generate";
 import {
 	displayName,
 	resolvePlaceholdersForUsers,
 } from "@/features/documents/server/resolve";
+import { uploadedDocumentKey } from "@/features/documents/server/storage-keys";
 import { getSigningConfig } from "@/features/settings/server/document-signing";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/db.server";

@@ -3,6 +3,7 @@ import { env } from "@/env";
 import { activityDetail } from "@/features/activity-log/types";
 import { renderDocxToPdf } from "@/features/documents/server/docx-pdf-client";
 import { resolvePlaceholders } from "@/features/documents/server/resolve";
+import { uploadedDocumentKey } from "@/features/documents/server/storage-keys";
 import { loadSigningMaterial } from "@/features/settings/server/document-signing";
 import { getSetting } from "@/features/settings/server/settings";
 import { logger } from "@/logger";
@@ -17,10 +18,6 @@ import {
 import { fileExists, getFileBuffer, uploadFile } from "@/shared/server/storage";
 
 export const DOCUMENT_GENERATE_QUEUE = "document-generate";
-
-export function uploadedDocumentKey(documentId: string): string {
-	return `documents/uploaded/${documentId}.pdf`;
-}
 
 export const ENQUEUE_OPTS = {
 	...SHARED_SERVICE_BATCH_RETRY,

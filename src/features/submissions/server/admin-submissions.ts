@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import {
+	detachSubmissionHistory,
 	logActivity,
 	logActivityTx,
 } from "@/features/activity-log/server/activity-log";
@@ -32,17 +33,30 @@ import type {
 import { prisma } from "@/shared/server/db.server";
 import { deleteFile } from "@/shared/server/storage";
 
-export interface SubmissionDeleteWarnings {
+export interface SubmissionDeleteCheck {
+	/** Must be cleared first; the database would refuse. */
+	blockers: string[];
 	warnings: string[];
+}
+
+function programmeBlockers(
+	slot: { session: { title: string } } | null,
+): string[] {
+	return slot
+		? [
+				`It is in the programme, in the session “${slot.session.title}”. Remove it there first.`,
+			]
+		: [];
 }
 
 export async function checkSubmissionDeleteWarnings(
 	submissionId: string,
-): Promise<SubmissionDeleteWarnings> {
+): Promise<SubmissionDeleteCheck> {
 	const submission = await prisma.submission.findUnique({
 		where: { id: submissionId },
 		select: {
 			status: true,
+			presentationSlot: { select: { session: { select: { title: true } } } },
 			_count: {
 				select: {
 					reviews: true,
@@ -86,7 +100,7 @@ export async function checkSubmissionDeleteWarnings(
 		);
 	}
 
-	return { warnings };
+	return { blockers: programmeBlockers(submission.presentationSlot), warnings };
 }
 
 export async function deleteSubmission(
@@ -100,6 +114,8 @@ export async function deleteSubmission(
 			title: true,
 			sequentialNumber: true,
 			userId: true,
+			cameraReadyFile: { select: { id: true, storageKey: true } },
+			presentationSlot: { select: { session: { select: { title: true } } } },
 			versions: {
 				select: { file: { select: { id: true, storageKey: true } } },
 			},
@@ -113,9 +129,17 @@ export async function deleteSubmission(
 		throw new Response("Submission not found", { status: 404 });
 	}
 
-	const versionFileKeys = submission.versions
-		.map((v) => v.file)
-		.filter((f): f is { id: string; storageKey: string } => f !== null);
+	const [blocker] = programmeBlockers(submission.presentationSlot);
+	if (blocker) {
+		throw new Response(`Cannot delete the submission. ${blocker}`, {
+			status: 409,
+		});
+	}
+
+	const versionFileKeys = [
+		submission.cameraReadyFile,
+		...submission.versions.map((v) => v.file),
+	].filter((f): f is { id: string; storageKey: string } => f !== null);
 
 	const reviewIds = submission.reviews.map((r) => r.id);
 	const reviewFiles =
@@ -148,7 +172,11 @@ export async function deleteSubmission(
 		// Null out self-referential FKs to avoid circular constraint issues
 		await tx.submission.update({
 			where: { id: submissionId },
-			data: { presenterId: null, currentVersionId: null },
+			data: {
+				presenterId: null,
+				currentVersionId: null,
+				cameraReadyFileId: null,
+			},
 		});
 
 		// Unlink files from versions before deleting file records
@@ -162,8 +190,12 @@ export async function deleteSubmission(
 			});
 		}
 
-		// Delete submission (cascade handles: versions, authors, keywords,
-		// assignments, reviews, decisions, activity logs)
+		await detachSubmissionHistory(
+			tx,
+			submissionId,
+			`#${submission.sequentialNumber} ${submission.title}`,
+		);
+		// Cascades to versions, authors, keywords, assignments, reviews and decisions.
 		await tx.submission.delete({ where: { id: submissionId } });
 	});
 

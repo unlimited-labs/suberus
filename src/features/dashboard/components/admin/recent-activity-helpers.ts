@@ -83,6 +83,8 @@ export function resolveActivitySubject(event: ActivityEvent): ActivitySubject {
 		const title = String(event.detail.title);
 		return { kind: "name", name: seq != null ? `#${seq} ${title}` : title };
 	}
+	const deletedSubmission = str(event.detail?.deletedSubmission);
+	if (deletedSubmission) return { kind: "name", name: deletedSubmission };
 	if (event.type.startsWith("MCP_")) {
 		const name = str(event.detail?.clientName) ?? str(event.detail?.clientId);
 		return name ? { kind: "name", name } : { kind: "none" };

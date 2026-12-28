@@ -8,6 +8,7 @@ import { updateUserAuditingBilling } from "@/features/activity-log/server/billin
 import { activityDetail } from "@/features/activity-log/types";
 import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
+import { userDocumentKeys } from "@/features/documents/server/storage-keys";
 import {
 	billingColumnsToDb,
 	type InvoiceState,
@@ -890,13 +891,23 @@ export interface DeletableCheck {
 export async function checkUserDeletable(
 	userId: string,
 ): Promise<DeletableCheck> {
-	const [submissions, invitedTalks, reviews, editorDecisions] =
-		await Promise.all([
-			prisma.submission.count({ where: { userId, ...notInvited } }),
-			prisma.submission.count({ where: { userId, type: "INVITED" } }),
-			prisma.review.count({ where: { reviewerId: userId } }),
-			prisma.editorDecision.count({ where: { editorId: userId } }),
-		]);
+	const [
+		submissions,
+		invitedTalks,
+		reviews,
+		openAssignments,
+		editorDecisions,
+		paidFees,
+	] = await Promise.all([
+		prisma.submission.count({ where: { userId, ...notInvited } }),
+		prisma.submission.count({ where: { userId, type: "INVITED" } }),
+		prisma.review.count({ where: { reviewerId: userId } }),
+		prisma.reviewAssignment.count({
+			where: { reviewerId: userId, status: { in: ["PENDING", "OVERDUE"] } },
+		}),
+		prisma.editorDecision.count({ where: { editorId: userId } }),
+		prisma.fee.count({ where: { userId, paid: true } }),
+	]);
 
 	const reasons: string[] = [];
 	if (submissions > 0) reasons.push(`${submissions} submission(s) as owner`);
@@ -905,8 +916,14 @@ export async function checkUserDeletable(
 			`${invitedTalks} invited talk(s) created in the programme — remove them from their sessions first`,
 		);
 	if (reviews > 0) reasons.push(`${reviews} review(s) as reviewer`);
+	if (openAssignments > 0)
+		reasons.push(
+			`${openAssignments} open review assignment(s) — cancel them first`,
+		);
 	if (editorDecisions > 0)
 		reasons.push(`${editorDecisions} editor decision(s)`);
+	if (paidFees > 0)
+		reasons.push("a paid conference fee — mark it as unpaid to delete anyway");
 
 	return { deletable: reasons.length === 0, reasons };
 }
@@ -937,12 +954,7 @@ export async function deleteUser(
 		});
 	}
 
-	// Generated-document PDFs cascade-delete by row but not in object storage;
-	// collect their keys now so we can purge them after the user is gone.
-	const documentKeys = await prisma.generatedDocument.findMany({
-		where: { userId, storageKey: { not: null } },
-		select: { storageKey: true },
-	});
+	const documentKeys = await userDocumentKeys(userId);
 
 	await prisma.$transaction(async (tx) => {
 		await tx.submissionAuthor.updateMany({
@@ -963,6 +975,9 @@ export async function deleteUser(
 		});
 		await tx.sentReminder.deleteMany({ where: { userId } });
 		await tx.invitation.deleteMany({ where: { createdById: userId } });
+		// What the check let through: a cancelled fee and closed, review-less assignments.
+		await tx.fee.deleteMany({ where: { userId } });
+		await tx.reviewAssignment.deleteMany({ where: { reviewerId: userId } });
 
 		const userToDelete = await tx.user.findUniqueOrThrow({
 			where: { id: userId },
@@ -983,11 +998,7 @@ export async function deleteUser(
 		await tx.user.delete({ where: { id: userId } });
 	});
 
-	await Promise.all(
-		documentKeys.flatMap(({ storageKey }) =>
-			storageKey ? [deleteFile(storageKey).catch(() => {})] : [],
-		),
-	);
+	await Promise.all(documentKeys.map((key) => deleteFile(key).catch(() => {})));
 
 	return { success: true };
 }
