@@ -205,7 +205,7 @@ export async function executeSubmissionTransition(
 			fromState: submission.status,
 			toState: submission.status,
 			event: event.type,
-			error: `"${submission.title}" changed in the meantime. Reload the page and try again.`,
+			error: "It changed in the meantime. Reload the page and try again.",
 		};
 	}
 

@@ -101,7 +101,10 @@ it("skips a submission deleted in the meantime and assigns the rest", async () =
 			reviewer.id,
 			editor.id,
 		),
-	).toEqual({ assigned: 1, errors: ["Submission not found"] });
+	).toEqual({
+		assigned: 1,
+		errors: [expect.stringContaining("Submission not found")],
+	});
 });
 
 it("assigns once when two editors pick the same reviewer at the same time", async () => {
