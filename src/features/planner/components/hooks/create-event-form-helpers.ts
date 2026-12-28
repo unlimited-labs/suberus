@@ -1,7 +1,7 @@
 import type { EventFormProps } from "@ilamy/calendar";
 import { addMinutes, differenceInMinutes } from "date-fns";
 import type { EventFormValues } from "@/features/planner/validations";
-import { utcToWallClock } from "@/shared/lib/zoned";
+import { utcToWallClock, wallClockToUtc } from "@/shared/lib/zoned";
 
 export const MAX_PRESENTATIONS = 20;
 
@@ -64,11 +64,25 @@ interface EventFormDefaultsInput {
 	defaultPresentationMin: number;
 }
 
+/** The all-day row says which day, not when. */
+function suggestedStart({
+	selectedEvent,
+	defaultStartAt,
+	timezone,
+}: EventFormDefaultsInput): Date {
+	if (selectedEvent?.resourceId == null || !selectedEvent.allDay) {
+		return defaultStartAt;
+	}
+	const day = utcToWallClock(selectedEvent.start.toDate(), timezone);
+	const time = utcToWallClock(defaultStartAt, timezone);
+	return wallClockToUtc(`${day.slice(0, 10)}${time.slice(10)}`, timezone);
+}
+
 export function buildEventFormDefaults(
 	input: EventFormDefaultsInput,
 ): EventFormValues {
 	const picked = pickedRange(input.selectedEvent);
-	const start = picked?.start ?? input.defaultStartAt;
+	const start = picked?.start ?? suggestedStart(input);
 	const resourceId = input.selectedEvent?.resourceId;
 
 	return {

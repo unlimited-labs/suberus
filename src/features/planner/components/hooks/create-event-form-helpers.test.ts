@@ -88,6 +88,19 @@ describe("buildEventFormDefaults", () => {
 		expect(slots.startInput).toBe("2026-04-22T09:00");
 	});
 
+	it("keeps the day clicked in the all-day row", () => {
+		const { startInput } = buildEventFormDefaults({
+			...base,
+			selectedEvent: selected({
+				resourceId: "roomB",
+				allDay: true,
+				start: dayjs("2026-04-24T00:00:00Z"),
+				end: dayjs("2026-04-25T00:00:00Z"),
+			}),
+		});
+		expect(startInput).toBe("2026-04-24T09:00");
+	});
+
 	it("coerces a numeric resource id to a string", () => {
 		const v = buildEventFormDefaults({
 			...base,
