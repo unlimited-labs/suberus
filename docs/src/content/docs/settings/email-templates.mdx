@@ -49,7 +49,7 @@ event happens. Turn it off only if you deliberately don't want that notification
 
 | Field | What it does | What to enter / Notes |
 |---|---|---|
-| **Footer text** | Appended to the bottom of **every** outgoing email. | Leave empty to disable. Use `{{conferenceName}}` to insert the conference name. |
+| **Footer text** | Appended to the bottom of every **automatic** email. [Email campaigns](/managing/bulk-email/) go out without it. | Leave empty to disable. Use `{{conferenceName}}` to insert the conference name. |
 | **Save Footer** | Saves the footer. | Separate from individual templates. |
 
 ## Template editor
@@ -70,30 +70,35 @@ Each email opens in an editor with these fields:
 
 | Email | Sent to | When |
 |---|---|---|
-| **Submission Received** | Author | After a successful submission |
+| **Submission Received** | Presenting author | After a successful submission |
 | **Submission Withdrawn** | Handling editor and all active administrators | When an author withdraws a handled submission (any status after `SUBMITTED`, including accepted) |
-| **Reviewer Assigned** | Reviewer | When assigned a review |
+| **Reviewer Assigned** | Reviewer | When assigned a review, also when assigned again automatically after a revision |
 | **Reviewer Reminder** | Reviewer | Before the review deadline |
 | **Review Submitted** | Assigning editor | When a reviewer submits |
 | **All Reviews Complete** | Assigning editor | When the last review arrives |
-| **Decision – Accepted** | Author | On acceptance |
-| **Decision – Conditionally Accepted** | Author | On conditional acceptance |
-| **Decision – Revision Required** | Author | When revisions are requested |
-| **Decision – Rejected** | Author | On rejection |
-| **Decision Overridden** | Author | When an editor changes a prior decision |
-| **Revision Reminder** | Author | Before a revision deadline |
+| **Decision – Accepted** | Presenting author and submitter | On acceptance |
+| **Decision – Conditionally Accepted** | Presenting author and submitter | On conditional acceptance |
+| **Decision – Revision Required** | Presenting author and submitter | When revisions are requested |
+| **Decision – Rejected** | Presenting author and submitter | On rejection |
+| **Decision Overridden** | Presenting author and submitter | When an editor reopens a prior decision |
+| **Revision Reminder** | Submitter | At a set interval after revisions were requested, until the revision arrives or the limit is reached |
 | **Revision Received** | Handling editor | When an author resubmits |
-| **Deadline Approaching** | Reviewer / Author | Generic deadline warning |
+| **Deadline Approaching** | Submitter | Before the submission deadline, for an unsubmitted draft or an outstanding revision |
 | **Account Created** | User | When an account is created |
 | **Account Created by Organizer** | User | When an organizer creates the account from **[Users](/managing/users/)** — carries the set-password link (`setPasswordUrl`) |
 | **Password Reset** | User | On a reset request |
 | **Account Security Notice** | User, at the address used before the change | When the password is changed or reset, an e-mail change is requested or made by an organizer, or a passkey is added or removed (`change` says which). Keep it enabled: it is how the owner learns that someone else is using the account |
 | **Email Verification** | User | To verify an email address. The link works only for someone signed in to that account; anyone else is asked to sign in first |
 | **Invitation** | Invited user | When invited to join |
-| **New Registration (Admin)** | Admins | When someone registers |
-| **New Submission (Admin)** | Admins | When a new submission arrives |
+| **New Registration (Admin)** | The **[Contact Email](/settings/conference/)**; nobody if it is blank | When someone registers |
+| **New Submission (Admin)** | The **[Contact Email](/settings/conference/)**; nobody if it is blank | When a new submission, or an exhibitor's presentation, arrives |
 | **Exhibitor Approved** | Exhibitor | When their application is approved (see **[Exhibitors](/managing/exhibitors/)**) |
 | **Exhibitor Rejected** | Exhibitor | When their application is rejected |
+| **Document Generated** | Participant | When a [document](/managing/documents/) is ready for them, unless you turned the notification off |
+
+The **handling** (or assigning) **editor** is whoever last assigned a reviewer to the
+submission. If the presenting author and the submitter are the same person, they get one
+email.
 
 ## When the mail server is down
 
