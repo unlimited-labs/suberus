@@ -407,7 +407,16 @@ export async function getSubmissionById(
 							size: true,
 						},
 					},
-					authorsSnapshot: { orderBy: { orderIndex: "asc" } },
+					authorsSnapshot: {
+						select: {
+							firstName: true,
+							lastName: true,
+							email: true,
+							affiliation: true,
+							isPresenter: true,
+						},
+						orderBy: { orderIndex: "asc" },
+					},
 					keywordsSnapshot: true,
 				},
 				orderBy: { version: "asc" },
@@ -536,29 +545,12 @@ export async function getSubmissionById(
 		content: v.content,
 		comment: v.comment,
 		// Per-version frozen snapshot; fall back to current for legacy rows
-		authors:
-			v.authorsSnapshot.length > 0
-				? v.authorsSnapshot.map((a) => ({
-						firstName: a.firstName,
-						lastName: a.lastName,
-						email: a.email,
-						affiliation: a.affiliation,
-						isPresenter: a.isPresenter,
-					}))
-				: authors,
+		authors: v.authorsSnapshot.length > 0 ? v.authorsSnapshot : authors,
 		keywords:
 			v.keywordsSnapshot.length > 0
 				? v.keywordsSnapshot.map((k) => k.name)
 				: keywords,
-		file: v.file
-			? {
-					id: v.file.id,
-					fileName: v.file.fileName,
-					originalName: v.file.originalName,
-					mimeType: v.file.mimeType,
-					size: v.file.size,
-				}
-			: null,
+		file: v.file,
 		createdAt: v.createdAt,
 	}));
 
@@ -735,12 +727,23 @@ export async function checkSubmissionLimit(
 		: null;
 }
 
+/** What binds an author but not an organizer acting for one. */
+async function checkAuthorMaySubmit(
+	userId: string,
+	type: SubmissionType,
+): Promise<string | null> {
+	const { isActive } = await getSetting(SUBMISSION_TYPE_TO_KEY[type]);
+	return isActive
+		? checkSubmissionLimit(userId, type)
+		: "This submission type no longer accepts new submissions. Change the type or contact the organizers.";
+}
+
 export async function submitDraft(
 	submissionId: string,
 	userId: string,
-	options: { enforceLimit?: boolean; performedById?: string } = {},
+	options: { onBehalf?: boolean; performedById?: string } = {},
 ): Promise<{ success: boolean; error?: string }> {
-	const { enforceLimit = true, performedById = userId } = options;
+	const { onBehalf = false, performedById = userId } = options;
 	const submission = await prisma.submission.findFirst({
 		where: { id: submissionId, userId },
 		include: {
@@ -761,11 +764,9 @@ export async function submitDraft(
 		return { success: false, error: "Submission is not a draft" };
 	}
 
-	if (enforceLimit) {
-		const limitError = await checkSubmissionLimit(userId, submission.type);
-		if (limitError) {
-			return { success: false, error: limitError };
-		}
+	if (!onBehalf) {
+		const refusal = await checkAuthorMaySubmit(userId, submission.type);
+		if (refusal) return { success: false, error: refusal };
 	}
 
 	// FILE submissions must have a file attached before they can be submitted.

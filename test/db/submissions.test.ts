@@ -3,8 +3,10 @@ import { saveExhibitorApplication } from "@/features/exhibitors/server/exhibitor
 import {
 	DEFAULT_EXHIBITOR_CONFIG,
 	DEFAULT_FULL_PAPER_CONFIG,
+	DEFAULT_ORAL_PRESENTATION_CONFIG,
 } from "@/features/settings/defaults";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
+import { submitDraftOnBehalf } from "@/features/submissions/server/create-for-user";
 import { createSubmissionOfFormat } from "@/features/submissions/server/create-submission";
 import { submitRevision } from "@/features/submissions/server/revisions";
 import {
@@ -37,6 +39,7 @@ const content = {
 	keywords: ["one", "two", "three"],
 };
 const pdf = () => new File(["%PDF-1.4\n%%EOF"], "paper.pdf");
+const activeType = { ...DEFAULT_ORAL_PRESENTATION_CONFIG, isActive: true };
 const filePaper = {
 	...DEFAULT_FULL_PAPER_CONFIG,
 	contentFormat: "FILE",
@@ -49,6 +52,7 @@ const configure = (type: SubmissionType, value: object) =>
 
 describe("submitting a draft", () => {
 	it("refuses one the organizer's rules would not accept", async () => {
+		await configure("ABSTRACT", activeType);
 		const user = await createUser();
 		const { id } = await createSubmission(user.id, {
 			status: "DRAFT",
@@ -60,6 +64,25 @@ describe("submitting a draft", () => {
 		expect(result.error).toContain("Content must be at least 500 characters");
 		expect(result.error).toContain("keywords are required");
 		expect(await statusOf(id)).toBe("DRAFT");
+	});
+
+	it("of a switched-off type is left to an organizer", async () => {
+		await configure("ABSTRACT", { ...activeType, isActive: false });
+		const [owner, admin] = [await createUser(), await createUser("ADMIN")];
+		const result = await createSubmissionOfFormat(
+			{ ...content, type: "ABSTRACT", contentFormat: "TEXT", isDraft: true },
+			owner.id,
+		);
+		if (!result.success) throw new Error(result.error);
+
+		expect((await submitDraft(result.id, owner.id)).error).toContain(
+			"no longer accepts new submissions",
+		);
+		expect(await statusOf(result.id)).toBe("DRAFT");
+
+		expect(await submitDraftOnBehalf(result.id, admin.id)).toEqual({
+			success: true,
+		});
 	});
 
 	it("lets an organizer add a file past the author's limit", async () => {

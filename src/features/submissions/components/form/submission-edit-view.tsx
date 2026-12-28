@@ -12,6 +12,7 @@ import {
 	submissionGuidelinesQueryOptions,
 	submissionValidationQueryOptions,
 } from "@/features/settings/api/settings";
+import type { SubmissionTypeConfig } from "@/features/settings/types";
 import {
 	adminEditSubmissionFn,
 	adminSubmitDraftFn,
@@ -26,6 +27,7 @@ import {
 } from "@/features/submissions/api/submissions";
 import type { AvailableTrack } from "@/features/submissions/types";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { typeLabels } from "@/shared/lib/labels/submission";
 import {
 	extractZodIssueMessage,
 	logClientError,
@@ -91,6 +93,8 @@ interface SubmissionEditViewProps {
 	/** Required in full: saving writes every field back, so one left out here would be erased. */
 	initialData: Omit<EditedFields, "contentFormat">;
 	availableTracks: AvailableTrack[];
+	/** Lets an admin edit a submission of a type that was switched off. */
+	typeConfig?: SubmissionTypeConfig;
 }
 
 export function SubmissionEditView({
@@ -101,10 +105,11 @@ export function SubmissionEditView({
 	currentFile,
 	initialData,
 	availableTracks,
+	typeConfig,
 }: SubmissionEditViewProps) {
 	const { title, detailRoute, save, upload, submitDraft, invalidate } =
 		MODES[mode];
-	const { data: typeConfigs } = useSuspenseQuery(
+	const { data: activeTypes } = useSuspenseQuery(
 		activeSubmissionTypesQueryOptions(),
 	);
 	const { data: validationSettings } = useSuspenseQuery(
@@ -118,6 +123,12 @@ export function SubmissionEditView({
 	);
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+
+	const { type } = initialData;
+	const typeConfigs =
+		!typeConfig || activeTypes.some((t) => t.type === type)
+			? activeTypes
+			: [{ type, label: typeLabels[type], config: typeConfig }, ...activeTypes];
 
 	const saveWithFile = async (
 		{ file, ...fields }: SubmissionFormData,

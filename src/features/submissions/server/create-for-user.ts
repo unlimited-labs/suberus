@@ -137,7 +137,7 @@ export async function submitDraftOnBehalf(
 	}
 
 	return submitDraft(submissionId, submission.userId, {
-		enforceLimit: false,
+		onBehalf: true,
 		performedById,
 	});
 }

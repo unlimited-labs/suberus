@@ -75,6 +75,7 @@ function AdminEditSubmissionPage() {
 			isDraft={submission.status === "DRAFT"}
 			mode="admin"
 			submissionId={id}
+			typeConfig={data.typeConfig}
 			versionNumber={submission.currentVersionNumber}
 		/>
 	);

@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DEFAULT_FULL_PAPER_CONFIG } from "@/features/settings/defaults";
+import type { SubmissionTypeConfig } from "@/features/settings/types";
 import {
 	adminEditSubmissionFn,
 	adminSubmitDraftFn,
@@ -94,6 +96,7 @@ function renderEdit(
 	mode: SubmissionEditMode,
 	isDraft: boolean,
 	currentFile: CurrentFile | null = null,
+	switchedOffType?: SubmissionTypeConfig,
 ) {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
@@ -101,7 +104,7 @@ function renderEdit(
 				availableTracks={[]}
 				currentFile={currentFile}
 				initialData={{
-					type: "ABSTRACT",
+					type: switchedOffType ? "FULL_PAPER" : "ABSTRACT",
 					title: "Dendrites",
 					content: "Growth",
 					acknowledgment: "",
@@ -121,6 +124,7 @@ function renderEdit(
 				isDraft={isDraft}
 				mode={mode}
 				submissionId="s1"
+				typeConfig={switchedOffType}
 				versionNumber={1}
 			/>
 		</QueryClientProvider>,
@@ -230,3 +234,25 @@ it("names the current file and does not ask for it again", async () => {
 	await click("Submit");
 	await waitFor(() => expect(submitDraftFn).toHaveBeenCalledOnce());
 });
+
+it.each<[string, SubmissionTypeConfig["contentFormat"], CurrentFile | null]>([
+	["written", "TEXT", null],
+	["uploaded", "FILE", { id: "f1", originalName: "Presenter_P.pdf" }],
+])(
+	"an admin edits a %s work whose type was switched off",
+	async (_, contentFormat, currentFile) => {
+		typeConfig.contentFormat = contentFormat === "TEXT" ? "FILE" : "TEXT";
+		renderEdit("admin", false, currentFile, {
+			...DEFAULT_FULL_PAPER_CONFIG,
+			isActive: false,
+			contentFormat,
+		});
+		await click("Submit");
+
+		await waitFor(() =>
+			expect(adminEditSubmissionFn).toHaveBeenCalledWith({
+				data: expect.objectContaining({ type: "FULL_PAPER", contentFormat }),
+			}),
+		);
+	},
+);

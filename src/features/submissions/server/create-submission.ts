@@ -128,8 +128,7 @@ export async function createFileSubmission(
 	}
 	if (!data.isDraft) {
 		const submitted = await submitDraft(submission.id, userId, {
-			// An organizer adding the entry is not held to the author's limit.
-			enforceLimit: performedById === userId,
+			onBehalf: performedById !== userId,
 			performedById,
 		});
 		if (!submitted.success) {

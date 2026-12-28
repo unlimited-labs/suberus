@@ -10,7 +10,10 @@ import {
 	getSetting,
 	getSubmissionTypeConfigs,
 } from "@/features/settings/server/settings";
-import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
+import {
+	SUBMISSION_TYPE_TO_KEY,
+	type SubmissionTypeConfig,
+} from "@/features/settings/types";
 import {
 	type SubmissionTodo,
 	statusChangeOptions,
@@ -508,6 +511,8 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 			size: number;
 		} | null;
 	};
+	/** Of the submission's own type, active or not. */
+	typeConfig: SubmissionTypeConfig;
 	versions: Array<{
 		id: string;
 		version: number;
@@ -604,7 +609,16 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 							size: true,
 						},
 					},
-					authorsSnapshot: { orderBy: { orderIndex: "asc" } },
+					authorsSnapshot: {
+						select: {
+							firstName: true,
+							lastName: true,
+							email: true,
+							affiliation: true,
+							isPresenter: true,
+						},
+						orderBy: { orderIndex: "asc" },
+					},
 					keywordsSnapshot: true,
 				},
 				orderBy: { version: "asc" },
@@ -679,6 +693,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 			createdAt: submission.createdAt,
 			file: submission.currentVersion?.file ?? null,
 		},
+		typeConfig: await getSetting(SUBMISSION_TYPE_TO_KEY[submission.type]),
 		versions: submission.versions.map((v) => ({
 			id: v.id,
 			version: v.version,
@@ -687,13 +702,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 			comment: v.comment,
 			createdAt: v.createdAt,
 			file: v.file,
-			authors: v.authorsSnapshot.map((a) => ({
-				firstName: a.firstName,
-				lastName: a.lastName,
-				email: a.email,
-				affiliation: a.affiliation,
-				isPresenter: a.isPresenter,
-			})),
+			authors: v.authorsSnapshot,
 			keywords: v.keywordsSnapshot.map((k) => k.name),
 		})),
 		submitter: {
