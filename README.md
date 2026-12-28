@@ -9,7 +9,7 @@
 ### **Abstract & peer-review management for scientific conferences**
 
 [![TanStack Start](https://img.shields.io/badge/TanStack-Start-EF4444?logo=react&logoColor=white)](https://tanstack.com/start)
-[![Node.js](https://img.shields.io/badge/Node.js-22+-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-26+-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18+-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io)
@@ -46,17 +46,21 @@ Suberus runs the full lifecycle of a conference call for submissions: authors su
 ```bash
 # 1. Install dependencies
 pnpm install
-# 2. Start infrastructure (PostgreSQL, S3-compatible storage, Mailpit)
-docker compose up -d
-# 3. Configure environment
-cp .env.example .env   # then fill in DB, storage, and SMTP values
-# 4. Set up the database
+# 2. Configure environment (the defaults match docker-compose.yml)
+cp .env.example .env
+# 3. Start infrastructure (PostgreSQL, S3-compatible storage, Mailpit)
+docker compose up -d --wait postgres minio mailpit
+# 4. Create the bucket for uploaded files
+docker compose exec minio sh -c 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing local/suberus-files'
+# 5. Set up the database
 pnpm db:update
-# 5. Run the dev server
+# 6. Run the dev server
 pnpm dev
 ```
 
-The app is served at **http://localhost:3001**.
+The app is served at **http://localhost:3001**; the first visit opens `/install`, which creates the administrator. Mail sent by the app lands in Mailpit at http://localhost:8025.
+
+The optional services (document extraction, DOCX comparison and PDF generation, autoplan) start with `docker compose up -d`, which builds large images. Then uncomment their `*_API_URL` lines in `.env`.
 
 ## Trusted by
 
