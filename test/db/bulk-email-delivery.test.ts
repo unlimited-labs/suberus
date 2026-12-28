@@ -21,7 +21,7 @@ const DOWN = smtpError("ESOCKET");
 const REFUSED = smtpError("EENVELOPE", true);
 const PUT_OFF = smtpError("EENVELOPE", false);
 const UNCONFIRMED = Object.assign(smtpError("ETIMEDOUT"), {
-	timeoutType: "SOCKET_TIMEOUT",
+	bodyStarted: true,
 });
 
 /** The mail server fails for these addresses only. */

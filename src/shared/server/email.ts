@@ -1,5 +1,9 @@
 import { convert } from "html-to-text";
-import nodemailer, { type NodemailerError } from "nodemailer";
+import nodemailer, {
+	type NodemailerError,
+	type SendMailOptions,
+	type Transporter,
+} from "nodemailer";
 import { z } from "zod";
 import { env } from "@/env.ts";
 import type { EmailEventType } from "@/generated/prisma/enums";
@@ -59,20 +63,33 @@ const transporter = nodemailer.createTransport({
 	pool: true,
 	maxConnections: 5,
 });
+reportBodyStart(transporter);
 
 function textAlternative(html: string): string {
 	return convert(html, { wordwrap: false });
 }
 
-/** The open connection went silent or dropped, so the server may have taken the mail. */
-function lostAfterConnecting(error: Partial<NodemailerError>): boolean {
-	if (error.responseCode) return false;
-	return (
-		error.timeoutType === "SOCKET_TIMEOUT" ||
-		(error.code === "ECONNECTION" && error.command === "CONN") ||
-		error.syscall === "read" ||
-		error.syscall === "write"
-	);
+interface TrackedMail extends SendMailOptions {
+	progress?: { started: boolean };
+}
+
+/** The body starts flowing only once the server has accepted the recipient and DATA. */
+function reportBodyStart(transport: Pick<Transporter, "use">): void {
+	transport.use("stream", (mail, done) => {
+		// SAFETY: set by `deliver`, passed through sendMail's options.
+		const { progress } = mail.data as TrackedMail;
+		mail.message.processFunc((body) =>
+			body.once("resume", () => {
+				if (progress) progress.started = true;
+			}),
+		);
+		done();
+	});
+}
+
+interface MailError extends NodemailerError {
+	/** The text was already on its way, so the server may have taken the mail. */
+	bodyStarted?: boolean;
 }
 
 /** `refused`: this mail will never be taken. `deferred`: this one may be taken later. `uncertain`: it may be out, never repeat it unasked. `unavailable`: it did not go out, the server cannot be used now. */
@@ -80,11 +97,12 @@ export type MailFailure = "refused" | "deferred" | "uncertain" | "unavailable";
 
 export function classifyMailFailure(cause: unknown): MailFailure {
 	// SAFETY: probing for nodemailer's markers, all of which may be absent.
-	const error = cause as Partial<NodemailerError>;
+	const error = cause as Partial<MailError>;
 	if (error.code === "EENVELOPE" || error.code === "EMESSAGE") {
 		return error.permanent === false ? "deferred" : "refused";
 	}
-	return lostAfterConnecting(error) ? "uncertain" : "unavailable";
+	if (error.responseCode) return "unavailable";
+	return error.bodyStarted ? "uncertain" : "unavailable";
 }
 
 export function describeMailFailure(cause: unknown): string {
@@ -96,6 +114,22 @@ export function describeMailFailure(cause: unknown): string {
 		(cause instanceof Error && cause.message) ||
 		"The mail server did not answer"
 	);
+}
+
+async function deliver(
+	transport: Pick<Transporter, "sendMail">,
+	mail: SendMailOptions,
+): Promise<void> {
+	const progress = { started: false };
+	const tracked: TrackedMail = { ...mail, progress };
+	try {
+		await transport.sendMail(tracked);
+	} catch (error) {
+		if (progress.started && error instanceof Error) {
+			Object.assign(error, { bodyStarted: true });
+		}
+		throw error;
+	}
 }
 
 async function sendWithRetry<T>(send: () => Promise<T>): Promise<void> {
@@ -140,7 +174,7 @@ export async function sendRawEmail(mail: RawEmail): Promise<void> {
 	const text =
 		mail.text ?? (mail.html ? textAlternative(mail.html) : undefined);
 	const replyTo = mail.replyTo || (await resolveReplyTo());
-	await transporter.sendMail({
+	await deliver(transporter, {
 		from: SENDER,
 		to: mail.to,
 		cc: mail.cc?.length ? mail.cc : undefined,
@@ -234,7 +268,8 @@ async function queueEmail(data: EmailJobData): Promise<boolean> {
 
 /** Never throws (most callers are fire-and-forget notifications); returns
  * whether the mail was queued or, for the {@link SENT_DIRECTLY} events, reached
- * the transport, for callers that report to a user. */
+ * the server, for callers that report to a user. An unconfirmed mail counts as
+ * sent, so that nobody repeats it. */
 export async function sendEmail(
 	eventType: EmailEventType,
 	to: string,
@@ -253,7 +288,7 @@ export async function sendEmail(
 		return true;
 	} catch (error) {
 		logger.error(`Failed to send email (${eventType}):`, error);
-		return false;
+		return classifyMailFailure(error) === "uncertain";
 	}
 }
 
@@ -322,8 +357,9 @@ export async function sendTestEmail(
 	// to avoid contention with the pooled connection
 	const send = async () => {
 		const direct = nodemailer.createTransport(SMTP_OPTIONS);
+		reportBodyStart(direct);
 		try {
-			await direct.sendMail(mailOptions);
+			await deliver(direct, mailOptions);
 		} finally {
 			direct.close();
 		}

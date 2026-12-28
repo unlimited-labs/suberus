@@ -68,7 +68,9 @@ beforeEach(() => {
 it.each([
 	["never confirms the mail it took", { BODY: silent }, "uncertain"],
 	["hangs up instead of confirming", { BODY: hangUp }, "uncertain"],
-	["goes silent over one address", { RCPT: silent }, "uncertain"],
+	["goes silent over one address", { RCPT: silent }, "unavailable"],
+	["hangs up at the hello", { EHLO: hangUp }, "unavailable"],
+	["hangs up at the sender", { MAIL: hangUp }, "unavailable"],
 	["never greets", { CONNECT: silent }, "unavailable"],
 	["hangs up before greeting", { CONNECT: hangUp }, "unavailable"],
 	[

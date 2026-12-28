@@ -268,7 +268,7 @@ export async function getCampaign(id: string) {
 				},
 				// Whoever has no mail comes first, and FAILED, the last of the enum, before PENDING.
 				orderBy: [
-					{ sentAt: { sort: "desc", nulls: "first" } },
+					{ sentAt: { sort: "asc", nulls: "first" } },
 					{ status: "desc" },
 					{ email: "asc" },
 					{ id: "asc" },

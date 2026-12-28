@@ -7,7 +7,10 @@ import type { EmailJobData } from "@/shared/server/email";
 import { ensureQueueAndSend } from "@/shared/server/queue";
 import { DEFAULT_EMAIL_TEMPLATES } from "../../prisma/default-email-templates";
 
-const smtp = vi.hoisted(() => ({ sendMail: vi.fn(async () => ({})) }));
+const smtp = vi.hoisted(() => ({
+	use: vi.fn(),
+	sendMail: vi.fn(async (_mail: { progress: { started: boolean } }) => ({})),
+}));
 vi.mock("nodemailer", () => ({ default: { createTransport: () => smtp } }));
 vi.unmock("@/shared/server/email");
 const { sendEmail } = await import("@/shared/server/email");
@@ -122,7 +125,7 @@ describe("the e-mail worker", () => {
 		smtp.sendMail.mockRejectedValueOnce(
 			Object.assign(new Error("Timeout"), {
 				code: "ETIMEDOUT",
-				timeoutType: "SOCKET_TIMEOUT",
+				bodyStarted: true,
 			}),
 		);
 
@@ -146,5 +149,20 @@ describe("the e-mail worker", () => {
 
 		await handleEmail([job(0)]);
 		expect(await failures()).toHaveLength(1);
+	});
+
+	it("counts an unconfirmed reminder as sent, so it is not repeated daily", async () => {
+		const remind = () => sendEmail("DEADLINE_APPROACHING", "pat@x.org", {});
+
+		smtp.sendMail.mockImplementationOnce(async ({ progress }) => {
+			progress.started = true;
+			throw new Error("Timeout");
+		});
+		expect(await remind()).toBe(true);
+
+		smtp.sendMail.mockRejectedValueOnce(
+			Object.assign(new Error("no such user"), { code: "EENVELOPE" }),
+		);
+		expect(await remind()).toBe(false);
 	});
 });
