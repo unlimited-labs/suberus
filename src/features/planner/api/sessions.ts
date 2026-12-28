@@ -7,7 +7,7 @@ import {
 import {
 	assignChair,
 	continueSeries,
-	createSession,
+	createProgramSession,
 	createSessionWithPresentations,
 	deleteSession,
 	listSessions,
@@ -49,7 +49,7 @@ export const createSessionFn = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(sessionCreateInput)
 	.handler(async ({ data }) => {
-		return createSession(data);
+		return createProgramSession(data);
 	});
 
 export const updateSessionFn = createServerFn({ method: "POST" })

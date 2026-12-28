@@ -41,7 +41,7 @@ import {
 import {
 	assignChair,
 	continueSeries,
-	createSession,
+	createProgramSession,
 	createSessionWithPresentations,
 	deleteSession,
 	listSessions,
@@ -295,7 +295,7 @@ const sessionCreate = defineTool({
 				submissionIds,
 			});
 		}
-		return createSession({ ...session, slotMin: slotDurationMin });
+		return createProgramSession({ ...session, slotMin: slotDurationMin });
 	},
 });
 

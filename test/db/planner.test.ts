@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	applyAutoPlan,
 	loadAutoplanInputs,
@@ -6,11 +6,14 @@ import {
 import type { AutoPlanProposal } from "@/features/planner/server/autoplan-types";
 import {
 	createPresentation,
+	deletePresentation,
 	movePresentation,
 } from "@/features/planner/server/presentations";
-import { publishSchedule } from "@/features/planner/server/schedule";
+import { clearPlan, publishSchedule } from "@/features/planner/server/schedule";
+import { deleteSession } from "@/features/planner/server/sessions";
 import { getDefaultSetting } from "@/features/settings/defaults";
 import { prisma } from "@/shared/server/db.server";
+import { deleteFile } from "@/shared/server/storage";
 import { createSession, createSubmission, createUser } from "./fixtures";
 
 async function createSlot(
@@ -235,5 +238,56 @@ describe("movePresentation", () => {
 			"Session is full",
 		);
 		expect((await slotWithFavorites(slot.id)).sessionId).toBe(from.id);
+	});
+});
+
+describe("deleting an invited talk", () => {
+	const createTalk = async (
+		sessionId: string,
+		type: "INVITED" | "ABSTRACT",
+		order: number,
+	) => {
+		const slot = await createSlot(sessionId, { order }, { type });
+		const file = await prisma.file.create({
+			data: {
+				entityType: "SUBMISSION",
+				entityId: slot.submissionId,
+				type: "CAMERA_READY",
+				storageKey: `camera-ready/${type}.pdf`,
+				fileName: "talk.pdf",
+				originalName: "talk.pdf",
+				mimeType: "application/pdf",
+				size: 1,
+			},
+		});
+		await prisma.submission.update({
+			where: { id: slot.submissionId },
+			data: { cameraReadyFileId: file.id },
+		});
+		return slot;
+	};
+
+	it.each<[string, (slot: { id: string; sessionId: string }) => Promise<void>]>(
+		[
+			["on its own", (slot) => deletePresentation(slot.id)],
+			["with its session", (slot) => deleteSession(slot.sessionId)],
+			["with the whole plan", () => clearPlan()],
+		],
+	)("removes its camera-ready file %s", async (_name, remove) => {
+		const session = await createSession();
+		const abstract = await createTalk(session.id, "ABSTRACT", 0);
+		const invited = await createTalk(session.id, "INVITED", 1);
+
+		await remove(invited);
+
+		expect(await prisma.submission.findMany({ select: { id: true } })).toEqual([
+			{ id: abstract.submissionId },
+		]);
+		expect(
+			await prisma.file.findMany({ select: { storageKey: true } }),
+		).toEqual([{ storageKey: "camera-ready/ABSTRACT.pdf" }]);
+		expect(vi.mocked(deleteFile).mock.calls).toEqual([
+			["camera-ready/INVITED.pdf"],
+		]);
 	});
 });

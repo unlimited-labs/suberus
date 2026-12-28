@@ -4,6 +4,7 @@ import {
 	differenceInMilliseconds,
 } from "date-fns";
 import { prisma } from "@/shared/server/db.server";
+import { deleteSlots } from "./delete-slots";
 import { getPlannerIncludedTypes } from "./included-types";
 import { assertOrderedTimes, overlapWhere, type TimeRange } from "./time-range";
 import { parseSeries } from "./tracks";
@@ -104,7 +105,7 @@ async function defaultSessionTitle(): Promise<string> {
 	return `Session ${count + 1}`;
 }
 
-export async function createSession(data: {
+export async function createProgramSession(data: {
 	title?: string | null;
 	trackId?: string | null;
 	roomId?: string | null;
@@ -146,18 +147,8 @@ export async function updateSession(
 }
 
 export async function deleteSession(id: string): Promise<void> {
-	await prisma.$transaction(async (tx) => {
-		// Slots cascade with the session; their INVITED placeholders would not.
-		const invited = await tx.presentationSlot.findMany({
-			where: { sessionId: id, submission: { type: "INVITED" } },
-			select: { submissionId: true },
-		});
+	await deleteSlots({ sessionId: id }, async (tx) => {
 		await tx.programSession.delete({ where: { id } });
-		if (invited.length > 0) {
-			await tx.submission.deleteMany({
-				where: { id: { in: invited.map((p) => p.submissionId) } },
-			});
-		}
 	});
 }
 

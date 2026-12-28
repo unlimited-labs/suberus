@@ -8,6 +8,7 @@ import {
 	detectAuthorTimeClashes,
 	detectPresenterParallelSessions,
 } from "./author-conflicts";
+import { deleteSlots } from "./delete-slots";
 import { getPlannerIncludedTypes } from "./included-types";
 import {
 	findItemsOutsideConference,
@@ -54,19 +55,9 @@ export async function clearPlan(): Promise<void> {
 	if (state.status === "PUBLISHED") {
 		throw new Error("Unpublish the program before clearing the plan");
 	}
-	await prisma.$transaction(async (tx) => {
-		// Slots cascade with their session; their INVITED placeholders would not.
-		const invited = await tx.presentationSlot.findMany({
-			where: { submission: { type: "INVITED" } },
-			select: { submissionId: true },
-		});
+	await deleteSlots({}, async (tx) => {
 		await tx.programSession.deleteMany({});
 		await tx.scheduleBreak.deleteMany({});
-		if (invited.length > 0) {
-			await tx.submission.deleteMany({
-				where: { id: { in: invited.map((p) => p.submissionId) } },
-			});
-		}
 	});
 }
 

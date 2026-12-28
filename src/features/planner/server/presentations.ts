@@ -2,6 +2,7 @@ import { getSetting, setSetting } from "@/features/settings/server/settings";
 import type { ProgramBadge } from "@/features/settings/types";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/db.server";
+import { deleteSlots } from "./delete-slots";
 import { getPlannerIncludedTypes } from "./included-types";
 import { computeSessionUsage } from "./session-usage";
 
@@ -172,25 +173,10 @@ export async function movePresentation(
 	});
 }
 
-/**
- * An INVITED placeholder exists only to back its slot, so it dies with it.
- * The gap left in `order` stays: closing it trips the per-row unique check.
- */
+/** The gap left in `order` stays: closing it trips the per-row unique check. */
 export async function deletePresentation(id: string): Promise<void> {
-	const presentation = await prisma.presentationSlot.findUnique({
-		where: { id },
-		select: {
-			submissionId: true,
-			submission: { select: { type: true } },
-		},
-	});
-	if (!presentation) return;
-
-	await prisma.$transaction(async (tx) => {
-		await tx.presentationSlot.delete({ where: { id } });
-		if (presentation.submission.type === "INVITED") {
-			await tx.submission.delete({ where: { id: presentation.submissionId } });
-		}
+	await deleteSlots({ id }, async (tx) => {
+		await tx.presentationSlot.deleteMany({ where: { id } });
 	});
 }
 
