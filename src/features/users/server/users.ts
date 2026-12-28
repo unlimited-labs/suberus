@@ -821,16 +821,18 @@ export async function updateUserProfile(
 		country: emptyToNull(data.country),
 	};
 
-	if (data.email !== undefined && data.email !== currentUser.email) {
-		const existing = await prisma.user.findUnique({
-			where: { email: data.email },
-		});
+	// better-auth looks accounts up by the lowercased address.
+	const email = data.email?.trim().toLowerCase();
+	const addressChanged =
+		email !== undefined && email !== currentUser.email.toLowerCase();
+	if (addressChanged) {
+		const existing = await prisma.user.findUnique({ where: { email } });
 		if (existing) {
 			throw new Response("Email already in use", { status: 409 });
 		}
-		updateData.email = data.email;
 		updateData.emailVerified = false;
 	}
+	if (email !== currentUser.email) updateData.email = email;
 
 	if (data.affiliation) {
 		const affiliation = await upsertAffiliation(data.affiliation);
@@ -848,7 +850,7 @@ export async function updateUserProfile(
 		},
 	);
 	if (after.vatId !== before.vatId) checkVatIdInBackground(after.vatId);
-	if (updateData.email) {
+	if (addressChanged) {
 		sendSecurityNotice(
 			currentUser,
 			"An organizer changed the account's e-mail address. This address can no longer be used to sign in.",

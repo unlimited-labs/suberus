@@ -112,6 +112,27 @@ describe("updateUserProfile (PATCH)", () => {
 		).rejects.toMatchObject({ status: 400 });
 	});
 
+	it("stores the e-mail lowercased, as sign-in looks it up", async () => {
+		prismaMock.user.findUnique
+			.mockResolvedValueOnce({ email: "old@x.com" })
+			.mockResolvedValueOnce(null);
+		await updateUserProfile("u1", { email: " New@X.com " }, "admin");
+
+		expect(prismaMock.user.findUnique).toHaveBeenLastCalledWith({
+			where: { email: "new@x.com" },
+		});
+		expect(savedData()).toEqual({ email: "new@x.com", emailVerified: false });
+		expect(sendSecurityNotice).toHaveBeenCalled();
+	});
+
+	it("repairs a stored mixed-case address without treating it as a change", async () => {
+		prismaMock.user.findUnique.mockResolvedValue({ email: "Old@x.com" });
+		await updateUserProfile("u1", { email: "Old@x.com" }, "admin");
+
+		expect(savedData()).toEqual({ email: "old@x.com" });
+		expect(sendSecurityNotice).not.toHaveBeenCalled();
+	});
+
 	it("re-checks the VAT ID only when it changed", async () => {
 		prismaMock.user.findUniqueOrThrow.mockResolvedValue({
 			fee: null,
