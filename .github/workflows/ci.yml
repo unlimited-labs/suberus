@@ -97,6 +97,12 @@ jobs:
       - working-directory: services/pdf-api
         run: uv run --frozen --with pytest pytest -q
 
+      # The ignored files need the image: exact Pandoc output and LibreOffice (run-tests.sh).
+      - working-directory: services/docx-api
+        run: >-
+          uv run --frozen --extra test pytest -q
+          --ignore test_baseline.py --ignore test_diff_baseline.py --ignore test_render_pdf.py
+
       - name: OpenAPI snapshots match the code
         run: |
           services/openapi-snapshot.sh
