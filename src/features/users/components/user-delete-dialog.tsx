@@ -84,7 +84,8 @@ export function UserDeleteDialog({
 					<span className="text-muted-foreground">({user.email})</span>
 				</p>
 				<p className="text-muted-foreground text-sm">
-					This action cannot be undone. All account data will be removed.
+					This action cannot be undone. All account data will be removed. Links
+					in unused invitations this person sent will stop working.
 				</p>
 			</div>
 		</DeleteConfirmDialog>
