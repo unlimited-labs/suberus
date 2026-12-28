@@ -1,35 +1,14 @@
-import { SUPPORTED_FILE_EXTENSIONS } from "@/features/settings/file-types";
-import {
-	getActiveSubmissionTypes,
-	getSetting,
-	getSettings,
-} from "@/features/settings/server/settings";
+import { getSetting } from "@/features/settings/server/settings";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
-import { enqueueRevisionNormalize } from "@/features/submission-diff/server/enqueue-revision";
 import {
 	createNewSubmission,
 	submitDraft,
 } from "@/features/submissions/server/submissions";
-import {
-	createDynamicSubmissionSchema,
-	DEFAULT_VALIDATION_LIMITS,
-	type SubmissionCreateInput,
-	type ValidationLimits,
-} from "@/features/submissions/validations";
-import { logger } from "@/logger";
+import type { SubmissionCreateInput } from "@/features/submissions/validations";
 import { isDeadlinePassed } from "@/shared/lib/deadline";
 import { prisma } from "@/shared/server/db.server";
-import { generateAuthorFileName } from "@/shared/server/file-names";
-import { fileToBuffer } from "@/shared/server/form-upload";
-import {
-	deleteFile,
-	generateSubmissionFileKey,
-	uploadFile,
-} from "@/shared/server/storage";
-import {
-	UploadValidationError,
-	validateUpload,
-} from "@/shared/server/validate-upload";
+import type { SubmissionFailure } from "./submission-validation";
+import { attachFileToVersion, checkUpload } from "./version-file";
 
 export function isPrismaKnownError(cause: unknown): cause is { code: string } {
 	return (
@@ -39,12 +18,6 @@ export function isPrismaKnownError(cause: unknown): cause is { code: string } {
 		// SAFETY: probing for a Prisma error code on a value that may not have one.
 		typeof (cause as { code: unknown }).code === "string"
 	);
-}
-
-export interface SubmissionFailure {
-	success: false;
-	error: string;
-	issues?: Array<{ path: string[]; message: string }>;
 }
 
 export type SubmissionResult =
@@ -66,36 +39,6 @@ export function toSubmissionError(
 		success: false,
 		error: `Server error while ${verb}. Please try again.`,
 	};
-}
-
-export async function getValidationLimits(): Promise<ValidationLimits> {
-	try {
-		const settings = await getSettings([
-			"MIN_TITLE_LENGTH",
-			"MAX_TITLE_LENGTH",
-			"MIN_ABSTRACT_LENGTH",
-			"MAX_ABSTRACT_LENGTH",
-			"MIN_KEYWORDS",
-			"MAX_KEYWORDS",
-			"ENABLE_KEYWORDS",
-		]);
-		return {
-			minTitleLength: settings.MIN_TITLE_LENGTH,
-			maxTitleLength: settings.MAX_TITLE_LENGTH,
-			minAbstractLength: settings.MIN_ABSTRACT_LENGTH,
-			maxAbstractLength: settings.MAX_ABSTRACT_LENGTH,
-			minKeywords: settings.MIN_KEYWORDS,
-			maxKeywords: settings.MAX_KEYWORDS,
-			enableKeywords: settings.ENABLE_KEYWORDS,
-		};
-	} catch (err) {
-		// submissions_requirements reports these to an agent as conference policy,
-		// so a silent fallback would look authoritative.
-		logger.error("[getValidationLimits] settings unreadable, using defaults", {
-			err,
-		});
-		return DEFAULT_VALIDATION_LIMITS;
-	}
 }
 
 /**
@@ -143,22 +86,6 @@ export async function checkEmailVerified(
 	return "You need to verify your email address before working on submissions";
 }
 
-export async function validateSubmissionInput(
-	data: SubmissionCreateInput,
-): Promise<SubmissionFailure | null> {
-	const limits = await getValidationLimits();
-	const result = createDynamicSubmissionSchema(limits).safeParse(data);
-	if (result.success) return null;
-	return {
-		success: false,
-		error: "Validation failed",
-		issues: result.error.issues.map((issue) => ({
-			path: issue.path.map(String),
-			message: issue.message,
-		})),
-	};
-}
-
 /**
  * Create a FILE-format submission. FILE submissions must carry a file before
  * they can be submitted, so we create as a draft, attach the file, then submit —
@@ -179,7 +106,7 @@ export async function createFileSubmission(
 	// Validate the file upfront so an invalid upload never creates a record.
 	if (data.file) {
 		const config = await getSetting(SUBMISSION_TYPE_TO_KEY[data.type]);
-		const valid = await validateUploadFile(data.file, config);
+		const valid = await checkUpload(data.file, config);
 		if (!valid.ok) return { success: false, error: valid.error };
 	}
 	const submission = await createNewSubmission(
@@ -200,7 +127,11 @@ export async function createFileSubmission(
 		}
 	}
 	if (!data.isDraft) {
-		const submitted = await submitDraft(submission.id, userId);
+		const submitted = await submitDraft(submission.id, userId, {
+			// An organizer adding the entry is not held to the author's limit.
+			enforceLimit: performedById === userId,
+			performedById,
+		});
 		if (!submitted.success) {
 			return {
 				success: false,
@@ -216,7 +147,8 @@ export async function createSubmissionOfFormat(
 	ownerId: string,
 	performedById: string = ownerId,
 ): Promise<SubmissionResult> {
-	if (data.contentFormat === "FILE") {
+	const { contentFormat } = await getSetting(SUBMISSION_TYPE_TO_KEY[data.type]);
+	if (contentFormat === "FILE") {
 		return createFileSubmission(data, ownerId, performedById);
 	}
 	const submission = await createNewSubmission(
@@ -226,178 +158,4 @@ export async function createSubmissionOfFormat(
 		performedById,
 	);
 	return { success: true, id: submission.id };
-}
-
-/**
- * Best-effort kick-off of version-diff normalization for a diffable revision
- * (DOCX or PDF, v2+). Normalizes the new version AND its predecessor so the lazy
- * redline has both sides; a v1 / single-version submission is never normalized
- * (no diff to make). Kept out of the upload handler so it stays under the
- * complexity threshold; never throws (the worker is idempotent + content-addressed).
- */
-async function maybeEnqueueDiffNormalize(
-	ext: string,
-	input: {
-		submissionId: string;
-		currentVersionNumber: number;
-		storageKey: string;
-		fileName: string;
-		fileId: string;
-	},
-): Promise<void> {
-	if ((ext !== "docx" && ext !== "pdf") || input.currentVersionNumber <= 1) {
-		return;
-	}
-	await enqueueRevisionNormalize({
-		submissionId: input.submissionId,
-		currentVersionNumber: input.currentVersionNumber,
-		current: {
-			storageKey: input.storageKey,
-			fileName: input.fileName,
-			fileId: input.fileId,
-		},
-	}).catch(() => {});
-}
-
-/**
- * Magic-number validation of an uploaded file against a submission type's config.
- * Use it to reject before mutating any record; `attachFileToVersion` revalidates
- * on the actual upload path.
- */
-export async function validateUploadFile(
-	file: File,
-	config: { allowedExtensions: string[]; maxFileSizeMb?: number },
-): Promise<{ ok: true } | { ok: false; error: string }> {
-	const allowedExtensions =
-		config.allowedExtensions.length > 0
-			? config.allowedExtensions
-			: SUPPORTED_FILE_EXTENSIONS;
-	const maxBytes = (config.maxFileSizeMb ?? 10) * 1024 * 1024;
-	try {
-		await validateUpload(await fileToBuffer(file), {
-			allowedExtensions,
-			maxBytes,
-		});
-		return { ok: true };
-	} catch (error) {
-		if (error instanceof UploadValidationError) {
-			return { ok: false, error: error.message };
-		}
-		throw error;
-	}
-}
-
-// fallow-ignore-next-line complexity -- single owner of the upload pipeline; extracted from uploadSubmissionFile
-export async function attachFileToVersion(params: {
-	submissionId: string;
-	versionNumber: number;
-	file: File;
-	userId: string;
-	/** Admins edit any submission; skip the owner check. */
-	enforceOwnership?: boolean;
-}): Promise<SubmissionResult> {
-	const { submissionId, versionNumber, file, userId } = params;
-	const enforceOwnership = params.enforceOwnership ?? true;
-
-	const submission = await prisma.submission.findFirst({
-		where: { id: submissionId, userId: enforceOwnership ? userId : undefined },
-		include: {
-			currentVersion: true,
-			authors: {
-				select: { firstName: true, lastName: true },
-				orderBy: { orderIndex: "asc" },
-			},
-		},
-	});
-
-	if (!submission) {
-		return { success: false, error: "Submission not found" };
-	}
-
-	const fileName = file.name;
-	// Validate the real file type by magic number against the allowed
-	// extensions for this submission's type — never trust the client mime.
-	const [buffer, activeTypes] = await Promise.all([
-		fileToBuffer(file),
-		getActiveSubmissionTypes(),
-	]);
-	const typeConfig = activeTypes.find(
-		(t) => t.type === submission.type,
-	)?.config;
-	const allowedExtensions =
-		typeConfig && typeConfig.allowedExtensions.length > 0
-			? typeConfig.allowedExtensions
-			: SUPPORTED_FILE_EXTENSIONS;
-	const maxBytes = (typeConfig?.maxFileSizeMb ?? 10) * 1024 * 1024;
-
-	let detected: { ext: string; mime: string };
-	try {
-		detected = await validateUpload(buffer, { allowedExtensions, maxBytes });
-	} catch (error) {
-		if (error instanceof UploadValidationError) {
-			return { success: false, error: error.message };
-		}
-		throw error;
-	}
-
-	// Display name shown in the system reflects the authors, not the uploaded
-	// file name. The S3 key and fileName keep the real uploaded name.
-	const dotIndex = fileName.lastIndexOf(".");
-	const uploadedExt =
-		dotIndex >= 0 ? fileName.slice(dotIndex + 1) : detected.ext;
-	const displayName =
-		submission.authors.length > 0
-			? generateAuthorFileName(submission.authors, uploadedExt)
-			: fileName;
-
-	const storageKey = generateSubmissionFileKey(
-		submissionId,
-		versionNumber,
-		fileName,
-	);
-
-	await uploadFile(buffer, storageKey, detected.mime);
-
-	const fileRecord = await prisma.file.create({
-		data: {
-			entityType: "SUBMISSION_VERSION",
-			entityId: submission.currentVersion?.id ?? submission.id,
-			type: "SUBMISSION_MAIN",
-			storageKey,
-			fileName,
-			originalName: displayName,
-			mimeType: detected.mime,
-			size: buffer.length,
-			uploadedById: userId,
-		},
-	});
-
-	if (submission.currentVersion) {
-		if (submission.currentVersion.fileId) {
-			const oldFile = await prisma.file.findUnique({
-				where: { id: submission.currentVersion.fileId },
-				select: { storageKey: true },
-			});
-			if (oldFile) {
-				await deleteFile(oldFile.storageKey).catch(() => {});
-				await prisma.file.delete({
-					where: { id: submission.currentVersion.fileId },
-				});
-			}
-		}
-		await prisma.submissionVersion.update({
-			where: { id: submission.currentVersion.id },
-			data: { fileId: fileRecord.id },
-		});
-
-		await maybeEnqueueDiffNormalize(detected.ext, {
-			submissionId,
-			currentVersionNumber: submission.currentVersion.version,
-			storageKey,
-			fileName,
-			fileId: fileRecord.id,
-		});
-	}
-
-	return { success: true, id: fileRecord.id };
 }

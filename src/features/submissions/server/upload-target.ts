@@ -1,7 +1,7 @@
 import { getSetting } from "@/features/settings/server/settings";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
-import { attachFileToVersion } from "@/features/submissions/server/create-submission";
 import { readUploadToken } from "@/features/submissions/server/upload-link";
+import { attachFileToVersion } from "@/features/submissions/server/version-file";
 import { prisma } from "@/shared/server/db.server";
 
 /**

@@ -6,7 +6,7 @@ vi.mock("@/shared/server/db.server", () => ({ prisma: prismaMock }));
 vi.mock("@/features/settings/server/settings", () => ({
 	getSetting: vi.fn(),
 }));
-vi.mock("@/features/submissions/server/create-submission", () => ({
+vi.mock("@/features/submissions/server/version-file", () => ({
 	attachFileToVersion: vi.fn(),
 }));
 vi.mock("@/features/submissions/server/upload-link", () => ({

@@ -16,8 +16,8 @@ import {
 	issueUploadLinkForDraft,
 	submitDraftForUser,
 } from "@/features/submissions/server/create-for-user";
-import { getValidationLimits } from "@/features/submissions/server/create-submission";
 import { issueDownloadLink } from "@/features/submissions/server/download-link";
+import { getValidationLimits } from "@/features/submissions/server/submission-validation";
 import {
 	adminSubmissionsListInput,
 	submissionChangeSubmitterInput,

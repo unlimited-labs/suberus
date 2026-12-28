@@ -21,6 +21,7 @@ import {
 	deskAcceptSubmission,
 	deskRejectSubmission,
 } from "@/features/workflow/server/decisions";
+import { replaceSubmissionAuthors } from "@/features/workflow/server/submission-authors";
 import {
 	validateSubmissionTransition,
 	withdrawSubmission,
@@ -82,49 +83,6 @@ export async function getOwnExhibitor(userId: string) {
 	});
 }
 
-async function createSubmissionAuthors(
-	tx: Tx,
-	submissionId: string,
-	authors: ExhibitorPresentationInput["authors"],
-): Promise<void> {
-	// Sequential affiliation upserts avoid intra-transaction race on the unique constraint
-	const affiliationIds: string[] = [];
-	for (const author of authors) {
-		if (author.affiliationId) {
-			affiliationIds.push(author.affiliationId);
-			continue;
-		}
-		const affiliation = await tx.affiliation.upsert({
-			where: { name: author.affiliationName },
-			update: {},
-			create: { name: author.affiliationName },
-		});
-		affiliationIds.push(affiliation.id);
-	}
-
-	const created = await Promise.all(
-		authors.map((author, index) =>
-			tx.submissionAuthor.create({
-				data: {
-					submissionId,
-					firstName: author.firstName,
-					lastName: author.lastName,
-					email: author.email,
-					affiliationId: affiliationIds[index],
-					orderIndex: index,
-					isPresenter: author.isPresenter,
-				},
-			}),
-		),
-	);
-
-	const presenter = created.find((a) => a.isPresenter);
-	await tx.submission.update({
-		where: { id: submissionId },
-		data: { presenterId: presenter?.id ?? null },
-	});
-}
-
 async function createPresentationSubmission(
 	tx: Tx,
 	userId: string,
@@ -154,7 +112,7 @@ async function createPresentationSubmission(
 		data: { currentVersionId: version.id },
 	});
 
-	await createSubmissionAuthors(tx, submission.id, presentation.authors);
+	await replaceSubmissionAuthors(tx, submission.id, presentation.authors);
 
 	return submission.id;
 }
@@ -174,14 +132,7 @@ async function updatePresentationSubmission(
 		data: { title: presentation.title, content: presentation.content },
 	});
 
-	// Clear presenter reference before deleting authors (FK constraint)
-	await tx.submission.update({
-		where: { id: submissionId },
-		data: { presenterId: null },
-	});
-	await tx.submissionAuthor.deleteMany({ where: { submissionId } });
-
-	await createSubmissionAuthors(tx, submissionId, presentation.authors);
+	await replaceSubmissionAuthors(tx, submissionId, presentation.authors);
 }
 
 export async function saveExhibitorApplication(

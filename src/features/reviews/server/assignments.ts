@@ -138,7 +138,8 @@ export async function getSubmissionAssignments(
 export async function assignReviewer(
 	submissionId: string,
 	reviewerId: string,
-	assignedBy: string,
+	/** Null when the editor who first assigned them is gone. */
+	assignedBy: string | null,
 	customDeadline?: string,
 ): Promise<{ success: boolean; assignmentId?: string; error?: string }> {
 	const submissionWithRelations = await prisma.submission.findUniqueOrThrow({
@@ -219,7 +220,7 @@ export async function assignReviewer(
 		await executeSubmissionTransition(
 			submissionId,
 			{ type: "ASSIGN_REVIEWER" },
-			assignedBy,
+			assignedBy ?? undefined,
 			`Assigned reviewer (${newCount}/${config.requiredReviewers} required)`,
 		);
 	}
@@ -249,7 +250,7 @@ export async function assignReviewer(
 		type: "REVIEW_ASSIGNED",
 		submissionId,
 		userId: reviewerId,
-		performedBy: assignedBy,
+		performedBy: assignedBy ?? undefined,
 		detail: activityDetail("REVIEW_ASSIGNED", {
 			assignmentId: assignment.id,
 			deadline: customDeadline,
