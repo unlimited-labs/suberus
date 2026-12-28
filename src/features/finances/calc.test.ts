@@ -248,6 +248,15 @@ describe("expenseStats", () => {
 		expect(stats.unpaid).toEqual({ count: 2, sum: 250 });
 		expect(stats.overdue).toEqual({ count: 1, sum: 200 });
 	});
+
+	it("adds up to the same total as sumGross", () => {
+		const net = row({ amountExpr: "10.10", vatRate: 23, amountIsGross: false });
+		const rows = [net, net, net];
+		expect(expenseStats(rows, "2026-07-03").all.sum).toBeCloseTo(
+			sumGross(rows),
+			6,
+		);
+	});
 });
 
 describe("sortExpenses", () => {

@@ -129,7 +129,7 @@ export function expenseStats(rows: FinanceRow[], today: string) {
 		paid: { count: 0, sum: 0 },
 	};
 	for (const row of rows) {
-		const gross = grossAmount(row);
+		const gross = sumGross([row]);
 		stats.all.count++;
 		stats.all.sum += gross;
 		if (row.paid) {
