@@ -8,9 +8,7 @@ import { EmailEventType } from "@/generated/prisma/enums";
 import {
 	EMAIL_EVENT_PLACEHOLDERS,
 	EMAIL_PLACEHOLDERS,
-	unknownEmailPlaceholders,
 } from "@/shared/lib/email-placeholders";
-import { refuseUnknownPlaceholders } from "@/shared/lib/placeholder-issues";
 import { MAX_BULK_ITEMS } from "@/shared/lib/validations/zod-helpers";
 import { sendTestEmail } from "@/shared/server/email";
 import {
@@ -46,9 +44,6 @@ export const updateEmailTemplateFn = createServerFn({ method: "POST" })
 	)
 	.handler(async ({ data }) => {
 		const { eventType, ...updateData } = data;
-		refuseUnknownPlaceholders(
-			unknownEmailPlaceholders(eventType, `${data.subject}\n${data.body}`),
-		);
 		return updateEmailTemplate(eventType, updateData);
 	});
 
