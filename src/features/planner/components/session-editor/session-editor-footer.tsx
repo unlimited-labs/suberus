@@ -85,14 +85,14 @@ export function SessionEditorFooter() {
 							Split after presentation
 						</DropdownMenuSubTrigger>
 						<DropdownMenuSubContent className="max-h-64 w-72 overflow-y-auto">
-							{presentations.slice(0, -1).map((p) => (
+							{presentations.slice(0, -1).map((p, index) => (
 								<DropdownMenuItem
 									className="text-xs"
 									key={p.id}
 									onClick={() => mutations.split(p.order)}
 								>
 									<span className="text-muted-foreground mr-1 font-mono">
-										{p.order + 1}.
+										{index + 1}.
 									</span>
 									<span className="line-clamp-1">{p.submissionTitle}</span>
 								</DropdownMenuItem>

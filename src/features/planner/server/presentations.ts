@@ -143,13 +143,14 @@ export async function setPresentationBadge(
 	await prisma.presentationSlot.update({ where: { id }, data: { badgeId } });
 }
 
-/** An INVITED placeholder exists only to back its slot, so it dies with it. */
+/**
+ * An INVITED placeholder exists only to back its slot, so it dies with it.
+ * The gap left in `order` stays: closing it trips the per-row unique check.
+ */
 export async function deletePresentation(id: string): Promise<void> {
 	const presentation = await prisma.presentationSlot.findUnique({
 		where: { id },
 		select: {
-			sessionId: true,
-			order: true,
 			submissionId: true,
 			submission: { select: { type: true } },
 		},
@@ -158,11 +159,6 @@ export async function deletePresentation(id: string): Promise<void> {
 
 	await prisma.$transaction(async (tx) => {
 		await tx.presentationSlot.delete({ where: { id } });
-		await tx.$executeRaw`
-			UPDATE presentation_slots
-			SET "order" = "order" - 1
-			WHERE "sessionId" = ${presentation.sessionId}::uuid AND "order" > ${presentation.order}
-		`;
 		if (presentation.submission.type === "INVITED") {
 			await tx.submission.delete({ where: { id: presentation.submissionId } });
 		}
