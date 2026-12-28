@@ -1,18 +1,21 @@
-import type { ReviewFormData } from "@/features/reviews/validations";
+import type {
+	ReviewFormData,
+	ReviewFormValues,
+} from "@/features/reviews/validations";
 
 export function buildReviewDefaults(
 	initialData: Partial<ReviewFormData> | undefined,
 	scoringCriteria: { name: string }[],
-): ReviewFormData {
+): ReviewFormValues {
 	const scores: Record<string, number> = {};
 	for (const c of scoringCriteria) {
-		scores[c.name] = initialData?.scores?.[c.name] ?? 3;
+		scores[c.name] = initialData?.scores?.[c.name] ?? 0;
 	}
 
 	return {
-		decision: initialData?.decision || "ACCEPT",
+		decision: initialData?.decision ?? null,
 		scores,
-		confidenceLevel: initialData?.confidenceLevel || 3,
+		confidenceLevel: initialData?.confidenceLevel ?? 0,
 		comments: initialData?.comments || "",
 		privateNotes: initialData?.privateNotes || "",
 	};
@@ -27,7 +30,7 @@ export interface ReviewProgress {
 }
 
 export function computeReviewProgress(
-	values: ReviewFormData,
+	values: ReviewFormValues,
 	scoringCriteria: { name: string }[],
 	enableConfidenceLevel: boolean,
 ): ReviewProgress {

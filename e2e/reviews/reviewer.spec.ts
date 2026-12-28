@@ -343,6 +343,7 @@ test.describe("Reviewer - Attachment", () => {
 		await reviewerAssignmentsPage.openReviewForm(title);
 
 		await reviewFormPage.selectDecision("Accept");
+		await reviewFormPage.rateAll(4);
 
 		await reviewFormPage.submit();
 		await page.waitForURL("/reviews");
@@ -362,6 +363,7 @@ test.describe("Reviewer - Attachment", () => {
 		await expect(page.getByText("document.pdf")).toBeVisible();
 
 		await reviewFormPage.selectDecision("Accept");
+		await reviewFormPage.rateAll(4);
 		await reviewFormPage.submit();
 
 		await page.waitForURL("/reviews");

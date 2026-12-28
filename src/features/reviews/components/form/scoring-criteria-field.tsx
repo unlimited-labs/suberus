@@ -20,16 +20,17 @@ export function ScoringCriteriaField({
 			icon={IconStar}
 			title="Evaluation Criteria"
 		>
-			<div className="border-border divide-border divide-y rounded-lg border">
-				{scoringCriteria.map((criterion) => (
-					<form.Field key={criterion.name} name={`scores.${criterion.name}`}>
-						{(field) => {
-							// SAFETY: this field is registered with a numeric score value.
-							const currentScore = (field.state.value as number) ?? 0;
+			{/* One field for the whole map: a criterion name may contain ".", which a field path would split. */}
+			<form.Field name="scores">
+				{(field) => (
+					<div className="border-border divide-border divide-y rounded-lg border">
+						{scoringCriteria.map((criterion) => {
+							const currentScore = field.state.value[criterion.name];
 							return (
 								<div
 									className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
 									data-testid="scoring-criterion"
+									key={criterion.name}
 								>
 									<div className="min-w-0 flex-1">
 										<p className="text-foreground text-sm font-medium">
@@ -54,8 +55,12 @@ export function ScoringCriteriaField({
 												)}
 												disabled={readOnly}
 												key={score}
-												// SAFETY: TanStack Form's generic field value is unresolved here; the field holds a number.
-												onClick={() => field.handleChange(score as never)}
+												onClick={() =>
+													field.handleChange((scores) => ({
+														...scores,
+														[criterion.name]: score,
+													}))
+												}
 												type="button"
 											>
 												{score}
@@ -64,10 +69,10 @@ export function ScoringCriteriaField({
 									</div>
 								</div>
 							);
-						}}
-					</form.Field>
-				))}
-			</div>
+						})}
+					</div>
+				)}
+			</form.Field>
 			<p className="text-muted-foreground px-1 text-xs">
 				1 = Poor &middot; 2 = Below Average &middot; 3 = Average &middot; 4 =
 				Good &middot; 5 = Excellent

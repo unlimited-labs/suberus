@@ -34,7 +34,7 @@ export function useReviewForm({
 			onSubmit: reviewSchema,
 		},
 		onSubmit: async ({ value }) => {
-			await onSubmit(value);
+			await onSubmit(reviewSchema.parse(value));
 		},
 	});
 
