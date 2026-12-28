@@ -169,7 +169,7 @@ export class UserDetailPage {
 		this.actionsMenuButton = page.getByRole("button", { name: "Actions menu" })
 		this.changeRoleButton = page.getByRole("menuitem", { name: "Change Role" })
 		this.deactivateButton = page.getByRole("menuitem", { name: "Deactivate" })
-		this.activateButton = page.getByRole("menuitem", { name: "Activate" })
+		this.activateButton = page.getByRole("menuitem", { name: "Activate", exact: true })
 		this.markAsPaidButton = page.getByRole("button", { name: "Mark as Paid" })
 		this.feeStatusPaid = page.getByText("Fee Paid")
 		this.feeSummary = page.getByTestId("fee-summary")
