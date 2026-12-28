@@ -1,14 +1,12 @@
 import { IconFileText } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
 	adminSettingQueryOptions,
 	updateTosContentFn,
 } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { CodeArea } from "@/shared/ui/code-area";
 import { Label } from "@/shared/ui/label";
 import { Markdown, MarkdownHint } from "@/shared/ui/markdown";
@@ -19,20 +17,17 @@ interface TosContentTabProps {
 }
 
 export function TosContentTab({ initialContent }: TosContentTabProps) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([
+		adminSettingQueryOptions("TOS_CONTENT").queryKey,
+	]);
 
 	const form = useAppForm({
 		defaultValues: { content: initialContent },
 		onSubmit: async ({ value }) => {
-			try {
-				await updateTosContentFn({ data: value });
-				await queryClient.invalidateQueries({
-					queryKey: adminSettingQueryOptions("TOS_CONTENT").queryKey,
-				});
-				toast.success("Terms of Service saved");
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save Terms of Service"));
-			}
+			await save(
+				() => updateTosContentFn({ data: value }),
+				"Terms of Service saved",
+			);
 		},
 	});
 

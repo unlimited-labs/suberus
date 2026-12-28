@@ -1,5 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
 	adminSettingQueryOptions,
 	billingDetailsConfigQueryOptions,
@@ -9,11 +7,14 @@ import {
 	type BillingDetailsSettings,
 	billingDetailsSettingsSchema,
 } from "@/features/settings/billing-details-schema";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 export function useBillingDetailsSettings(initialData: BillingDetailsSettings) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([
+		adminSettingQueryOptions("BILLING_DETAILS").queryKey,
+		billingDetailsConfigQueryOptions().queryKey,
+	]);
 
 	return useAppForm({
 		defaultValues: initialData,
@@ -22,23 +23,16 @@ export function useBillingDetailsSettings(initialData: BillingDetailsSettings) {
 			onSubmit: billingDetailsSettingsSchema,
 		},
 		onSubmit: async ({ value }) => {
-			try {
-				await setSettingFn({
-					data: {
-						key: "BILLING_DETAILS",
-						value: billingDetailsSettingsSchema.parse(value),
-					},
-				});
-				await Promise.all([
-					queryClient.invalidateQueries(
-						adminSettingQueryOptions("BILLING_DETAILS"),
-					),
-					queryClient.invalidateQueries(billingDetailsConfigQueryOptions()),
-				]);
-				toast.success("Billing details saved");
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save settings"));
-			}
+			await save(
+				() =>
+					setSettingFn({
+						data: {
+							key: "BILLING_DETAILS",
+							value: billingDetailsSettingsSchema.parse(value),
+						},
+					}),
+				"Billing details saved",
+			);
 		},
 	});
 }

@@ -1,6 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	type ExtractionSettings,
 	extractionAdminSettingsQueryOptions,
@@ -15,12 +13,12 @@ import {
 	updateSubmissionGuidelinesFn,
 	updateSubmissionValidationSettingsFn,
 } from "@/features/settings/api/settings";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import {
 	type SubmissionValidationFormValues,
 	submissionValidationFormSchema,
 } from "@/features/settings/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface UseSubmissionSettingsArgs {
 	initialData: SubmissionValidationSettings;
@@ -49,7 +47,12 @@ export function useSubmissionSettings({
 	initialReviewGuidelines,
 	initialExtraction,
 }: UseSubmissionSettingsArgs) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([
+		submissionValidationQueryOptions().queryKey,
+		submissionGuidelinesQueryOptions().queryKey,
+		reviewGuidelinesQueryOptions().queryKey,
+		extractionAdminSettingsQueryOptions().queryKey,
+	]);
 	const [submissionGuidelines, setSubmissionGuidelines] = useState(
 		initialSubmissionGuidelines,
 	);
@@ -72,41 +75,26 @@ export function useSubmissionSettings({
 		},
 		onSubmit: async ({ value }) => {
 			const validation = submissionValidationFormSchema.parse(value);
-			try {
-				await Promise.all([
-					updateSubmissionValidationSettingsFn({ data: validation }),
-					updateSubmissionGuidelinesFn({
-						data: { value: submissionGuidelines },
-					}),
-					updateReviewGuidelinesFn({
-						data: { value: reviewGuidelines },
-					}),
-					updateExtractionSettingsFn({
-						data: {
-							enabled: extractionEnabled,
-							heuristic: extractionHeuristic,
-							ai: extractionAi,
-						},
-					}),
-				]);
-				await Promise.all([
-					queryClient.invalidateQueries({
-						queryKey: submissionValidationQueryOptions().queryKey,
-					}),
-					queryClient.invalidateQueries({
-						queryKey: submissionGuidelinesQueryOptions().queryKey,
-					}),
-					queryClient.invalidateQueries({
-						queryKey: reviewGuidelinesQueryOptions().queryKey,
-					}),
-					queryClient.invalidateQueries({
-						queryKey: extractionAdminSettingsQueryOptions().queryKey,
-					}),
-				]);
-				toast.success("Submission settings saved");
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save settings"));
-			}
+			await save(
+				() =>
+					Promise.all([
+						updateSubmissionValidationSettingsFn({ data: validation }),
+						updateSubmissionGuidelinesFn({
+							data: { value: submissionGuidelines },
+						}),
+						updateReviewGuidelinesFn({
+							data: { value: reviewGuidelines },
+						}),
+						updateExtractionSettingsFn({
+							data: {
+								enabled: extractionEnabled,
+								heuristic: extractionHeuristic,
+								ai: extractionAi,
+							},
+						}),
+					]),
+				"Submission settings saved",
+			);
 		},
 	});
 

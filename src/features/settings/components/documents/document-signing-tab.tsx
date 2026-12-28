@@ -6,7 +6,7 @@ import {
 	IconShieldCheck,
 	IconUpload,
 } from "@tabler/icons-react";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import {
 	uploadSigningCertFn,
 } from "@/features/settings/api/document-signing";
 import { SettingsSection } from "@/features/settings/components/settings-section";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import type { SafeSigningConfig } from "@/features/settings/types";
 import {
 	type SigningCertFormValues,
@@ -50,13 +51,8 @@ interface Props {
 }
 
 export function DocumentSigningTab({ conferenceName }: Props) {
-	const queryClient = useQueryClient();
 	const { formatDate } = useDateFormat();
 	const { data: cfg } = useSuspenseQuery(documentSigningQueryOptions());
-	const invalidate = () =>
-		queryClient.invalidateQueries({
-			queryKey: documentSigningQueryOptions().queryKey,
-		});
 
 	return (
 		<div className="space-y-6">
@@ -64,16 +60,19 @@ export function DocumentSigningTab({ conferenceName }: Props) {
 				cfg={cfg}
 				conferenceName={conferenceName}
 				formatDate={formatDate}
-				onChanged={invalidate}
 			/>
 			{cfg && (
 				<>
-					<AppearanceSection cfg={cfg} onChanged={invalidate} />
-					<TimestampSection cfg={cfg} onChanged={invalidate} />
+					<AppearanceSection cfg={cfg} />
+					<TimestampSection cfg={cfg} />
 				</>
 			)}
 		</div>
 	);
+}
+
+function useSigningSave() {
+	return useSettingsSave([documentSigningQueryOptions().queryKey]);
 }
 
 function daysUntil(iso: string): number {
@@ -84,12 +83,7 @@ const resignAfterRotation = async () => {
 	try {
 		const res = await fetch("/api/documents/resign", { method: "POST" });
 		if (!res.ok) {
-			toast.error(
-				getErrorMessage(
-					new Error(String(res.status)),
-					"Certificate rotated, but re-signing failed to start",
-				),
-			);
+			toast.error("Certificate rotated, but re-signing failed to start");
 			return;
 		}
 		// SAFETY: shape is the service's documented response contract; a mismatch surfaces on first field read.
@@ -118,13 +112,12 @@ function CertificateSection({
 	cfg,
 	conferenceName,
 	formatDate,
-	onChanged,
 }: {
 	cfg: SafeSigningConfig | null;
 	conferenceName: string;
 	formatDate: (d: Date) => string;
-	onChanged: () => Promise<void>;
 }) {
+	const save = useSigningSave();
 	const certForm = useAppForm({
 		defaultValues: {
 			commonName: conferenceName,
@@ -138,20 +131,18 @@ function CertificateSection({
 		onSubmit: async ({ value }) => {
 			const parsed = signingCertFormSchema.parse(value);
 			const wasRotation = Boolean(cfg);
-			try {
-				await generateSigningCertFn({
-					data: {
-						commonName: parsed.commonName,
-						org: parsed.org,
-						validDays: parsed.validYears * 365,
-					},
-				});
-				await onChanged();
-				toast.success("Certificate generated");
-				if (wasRotation) await resignAfterRotation();
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to generate certificate"));
-			}
+			const saved = await save(
+				() =>
+					generateSigningCertFn({
+						data: {
+							commonName: parsed.commonName,
+							org: parsed.org,
+							validDays: parsed.validYears * 365,
+						},
+					}),
+				"Certificate generated",
+			);
+			if (saved && wasRotation) await resignAfterRotation();
 			setConfirm(null);
 		},
 	});
@@ -166,18 +157,17 @@ function CertificateSection({
 		onSubmit: async ({ value }) => {
 			if (!value.file) return;
 			const wasRotation = Boolean(cfg);
-			try {
-				const body = new FormData();
-				body.append("p12", value.file);
-				body.append("password", value.password);
-				await uploadSigningCertFn({ data: body });
-				await onChanged();
-				toast.success("Certificate uploaded");
+			const body = new FormData();
+			body.append("p12", value.file);
+			body.append("password", value.password);
+			const saved = await save(
+				() => uploadSigningCertFn({ data: body }),
+				"Certificate uploaded",
+			);
+			if (saved) {
 				uploadForm.reset();
 				if (fileRef.current) fileRef.current.value = "";
 				if (wasRotation) await resignAfterRotation();
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to upload certificate"));
 			}
 			setConfirm(null);
 		},
@@ -211,12 +201,7 @@ function CertificateSection({
 
 	const toggleEnabled = async (enabled: boolean) => {
 		setBusy(true);
-		try {
-			await setSigningEnabledFn({ data: { enabled } });
-			await onChanged();
-		} catch (e) {
-			toast.error(getErrorMessage(e, "Failed to update"));
-		}
+		await save(() => setSigningEnabledFn({ data: { enabled } }));
 		setBusy(false);
 	};
 	return (
@@ -451,13 +436,8 @@ function CertificateSection({
 	);
 }
 
-function AppearanceSection({
-	cfg,
-	onChanged,
-}: {
-	cfg: SafeSigningConfig;
-	onChanged: () => Promise<void>;
-}) {
+function AppearanceSection({ cfg }: { cfg: SafeSigningConfig }) {
+	const save = useSigningSave();
 	const form = useAppForm({
 		defaultValues: {
 			sealReason: cfg.sealReason,
@@ -470,13 +450,10 @@ function AppearanceSection({
 			onSubmit: signingAppearanceSchema,
 		},
 		onSubmit: async ({ value }) => {
-			try {
-				await setSigningAppearanceFn({ data: value });
-				await onChanged();
-				toast.success("Appearance saved");
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to save"));
-			}
+			await save(
+				() => setSigningAppearanceFn({ data: value }),
+				"Appearance saved",
+			);
 		},
 	});
 
@@ -531,13 +508,8 @@ function AppearanceSection({
 	);
 }
 
-function TimestampSection({
-	cfg,
-	onChanged,
-}: {
-	cfg: SafeSigningConfig;
-	onChanged: () => Promise<void>;
-}) {
+function TimestampSection({ cfg }: { cfg: SafeSigningConfig }) {
+	const save = useSigningSave();
 	const form = useAppForm({
 		defaultValues: {
 			enabled: cfg.timestampEnabled,
@@ -548,13 +520,10 @@ function TimestampSection({
 			onSubmit: signingTimestampSchema,
 		},
 		onSubmit: async ({ value }) => {
-			try {
-				await setSigningTimestampFn({ data: value });
-				await onChanged();
-				toast.success("Timestamp settings saved");
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to save"));
-			}
+			await save(
+				() => setSigningTimestampFn({ data: value }),
+				"Timestamp settings saved",
+			);
 		},
 	});
 

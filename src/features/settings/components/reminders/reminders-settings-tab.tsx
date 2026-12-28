@@ -1,19 +1,17 @@
 import { IconBell } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
 	type ReminderSettings,
 	reminderSettingsQueryOptions,
 	updateReminderSettingsFn,
 } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import {
 	type ReminderFormValues,
 	reminderFormSchema,
 } from "@/features/settings/validations";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface RemindersSettingsTabProps {
 	initialData: ReminderSettings;
@@ -26,7 +24,7 @@ function formatDaysBefore(days: number[]): string {
 export function RemindersSettingsTab({
 	initialData,
 }: RemindersSettingsTabProps) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([reminderSettingsQueryOptions().queryKey]);
 
 	const defaultValues: ReminderFormValues = {
 		"reviewer-enabled": initialData.reviewer.enabled,
@@ -43,31 +41,27 @@ export function RemindersSettingsTab({
 		validators: { onChange: reminderFormSchema, onSubmit: reminderFormSchema },
 		onSubmit: async ({ value }) => {
 			const parsed = reminderFormSchema.parse(value);
-			try {
-				await updateReminderSettingsFn({
-					data: {
-						reviewer: {
-							enabled: parsed["reviewer-enabled"],
-							daysBefore: parsed["reviewer-days"],
+			await save(
+				() =>
+					updateReminderSettingsFn({
+						data: {
+							reviewer: {
+								enabled: parsed["reviewer-enabled"],
+								daysBefore: parsed["reviewer-days"],
+							},
+							revision: {
+								enabled: parsed["revision-enabled"],
+								intervalDays: parsed["revision-interval"],
+								maxCount: parsed["revision-max"],
+							},
+							deadline: {
+								enabled: parsed["deadline-enabled"],
+								daysBefore: parsed["deadline-days"],
+							},
 						},
-						revision: {
-							enabled: parsed["revision-enabled"],
-							intervalDays: parsed["revision-interval"],
-							maxCount: parsed["revision-max"],
-						},
-						deadline: {
-							enabled: parsed["deadline-enabled"],
-							daysBefore: parsed["deadline-days"],
-						},
-					},
-				});
-				await queryClient.invalidateQueries({
-					queryKey: reminderSettingsQueryOptions().queryKey,
-				});
-				toast.success("Reminder settings saved");
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save"));
-			}
+					}),
+				"Reminder settings saved",
+			);
 		},
 	});
 

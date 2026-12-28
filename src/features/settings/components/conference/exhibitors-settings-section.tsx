@@ -1,15 +1,13 @@
 import { IconBuildingStore, IconLoader2 } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { exhibitorSignupAvailableQueryOptions } from "@/features/exhibitors/api/exhibitors";
 import {
 	submissionTypesConfigQueryOptions,
 	updateSubmissionTypeConfigFn,
 } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import type { SubmissionTypeConfig } from "@/features/settings/types";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
@@ -23,7 +21,10 @@ export function ExhibitorsSettingsSection({
 	initialConfig,
 	delay,
 }: ExhibitorsSettingsSectionProps) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([
+		submissionTypesConfigQueryOptions().queryKey,
+		exhibitorSignupAvailableQueryOptions().queryKey,
+	]);
 	const [config, setConfig] = useState(initialConfig);
 	const [isSaving, setIsSaving] = useState(false);
 
@@ -36,22 +37,13 @@ export function ExhibitorsSettingsSection({
 
 	const handleSave = async () => {
 		setIsSaving(true);
-		try {
-			await updateSubmissionTypeConfigFn({
-				data: { type: "SUBMISSION_TYPE_EXHIBITOR", config },
-			});
-			await Promise.all([
-				queryClient.invalidateQueries({
-					queryKey: submissionTypesConfigQueryOptions().queryKey,
+		await save(
+			() =>
+				updateSubmissionTypeConfigFn({
+					data: { type: "SUBMISSION_TYPE_EXHIBITOR", config },
 				}),
-				queryClient.invalidateQueries({
-					queryKey: exhibitorSignupAvailableQueryOptions().queryKey,
-				}),
-			]);
-			toast.success("Exhibitor settings saved");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to save"));
-		}
+			"Exhibitor settings saved",
+		);
 		setIsSaving(false);
 	};
 

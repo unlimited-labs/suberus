@@ -1,36 +1,28 @@
 import type { StandardSchemaV1 } from "@tanstack/react-form";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { toast } from "sonner";
 import type { ConferenceSettings } from "@/features/settings/api/settings";
 import {
 	conferenceSettingsQueryOptions,
 	updateConferenceSettingsFn,
 } from "@/features/settings/api/settings";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import {
 	conferenceBasicSchema,
 	conferenceDatesSchema,
 	conferenceFormatSchema,
 } from "@/features/settings/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 function useSectionSave() {
-	const queryClient = useQueryClient();
 	const router = useRouter();
+	const save = useSettingsSave([conferenceSettingsQueryOptions().queryKey]);
 
 	return async (patch: Partial<ConferenceSettings>) => {
-		try {
-			await updateConferenceSettingsFn({ data: patch });
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to save"));
-			return;
-		}
-		await queryClient.invalidateQueries({
-			queryKey: conferenceSettingsQueryOptions().queryKey,
-		});
-		await router.invalidate();
-		toast.success("Conference settings saved");
+		const saved = await save(
+			() => updateConferenceSettingsFn({ data: patch }),
+			"Conference settings saved",
+		);
+		if (saved) await router.invalidate();
 	};
 }
 

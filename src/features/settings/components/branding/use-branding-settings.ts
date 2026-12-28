@@ -1,5 +1,4 @@
 import type { StandardSchemaV1 } from "@tanstack/react-form";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +13,7 @@ import {
 	uploadBrandingFaviconFn,
 	uploadBrandingLogoFn,
 } from "@/features/settings/api/settings";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import {
 	type BrandingFormValues,
 	brandingColorsSchema,
@@ -22,7 +22,6 @@ import {
 	brandingOverlaySchema,
 } from "@/features/settings/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_BG_SIZE_MB = 5;
@@ -49,7 +48,7 @@ function useImageUpload(
 	uploadFn: UploadFn,
 	deleteFn: DeleteFn,
 	onUrl: (url: string) => void,
-	onChanged: () => Promise<void>,
+	save: Save,
 ) {
 	const [uploading, setUploading] = useState(false);
 	const [removing, setRemoving] = useState(false);
@@ -60,75 +59,58 @@ function useImageUpload(
 		if (!isValidImageFile(file)) return;
 
 		setUploading(true);
-		try {
+		await save(async () => {
 			const formData = new FormData();
 			formData.append("file", file);
 			const { url } = await uploadFn({ data: formData });
 			onUrl(url);
-			await onChanged();
-			toast.success(`${label} uploaded`);
-		} catch {
-			toast.error(`Failed to upload ${label.toLowerCase()}`);
-		}
+		}, `${label} uploaded`);
 		setUploading(false);
 		if (inputRef.current) inputRef.current.value = "";
 	};
 
 	const onRemove = async () => {
 		setRemoving(true);
-		try {
+		await save(async () => {
 			await deleteFn();
 			onUrl("");
-			await onChanged();
-			toast.success(`${label} removed`);
-		} catch {
-			toast.error(`Failed to remove ${label.toLowerCase()}`);
-		}
+		}, `${label} removed`);
 		setRemoving(false);
 	};
 
 	return { uploading, removing, inputRef, onUpload, onRemove };
 }
 
+type Save = <T>(action: () => Promise<T>, done: string) => Promise<void>;
+
 function useBrandingSave() {
-	const queryClient = useQueryClient();
 	const router = useRouter();
+	const save = useSettingsSave([brandingSettingsQueryOptions().queryKey]);
 
-	const refresh = async () => {
-		await queryClient.invalidateQueries({
-			queryKey: brandingSettingsQueryOptions().queryKey,
-		});
-		await router.invalidate();
+	const saveAndReload: Save = async (action, done) => {
+		if (await save(action, done)) await router.invalidate();
 	};
-
-	const save = async (patch: Partial<BrandingFormValues>) => {
-		try {
-			await updateBrandingSettingsFn({ data: patch });
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to save branding settings"));
-			return;
-		}
-		await refresh();
-		toast.success("Branding settings saved");
-	};
-
-	return { refresh, save };
+	return saveAndReload;
 }
 
 function useSectionForm<T extends Partial<BrandingFormValues>>(
 	defaultValues: T,
 	schema: StandardSchemaV1<T>,
-	save: (patch: T) => Promise<void>,
+	save: Save,
 ) {
 	return useAppForm({
 		defaultValues,
 		validators: { onChange: schema, onSubmit: schema },
-		onSubmit: ({ value }) => save(value),
+		onSubmit: ({ value }) =>
+			save(
+				() => updateBrandingSettingsFn({ data: value }),
+				"Branding settings saved",
+			),
 	});
 }
 
 export function useBrandingFooterForm(initialData: BrandingSettings) {
-	const { save } = useBrandingSave();
+	const save = useBrandingSave();
 	return useSectionForm(
 		{ footerText: initialData.footerText },
 		brandingFooterSchema,
@@ -137,7 +119,7 @@ export function useBrandingFooterForm(initialData: BrandingSettings) {
 }
 
 export function useBrandingColorsForm(initialData: BrandingSettings) {
-	const { save } = useBrandingSave();
+	const save = useBrandingSave();
 	return useSectionForm(
 		{
 			primaryColor: initialData.primaryColor,
@@ -149,7 +131,7 @@ export function useBrandingColorsForm(initialData: BrandingSettings) {
 }
 
 export function useAuthBackgroundSection(initialData: BrandingSettings) {
-	const { refresh, save } = useBrandingSave();
+	const save = useBrandingSave();
 	const [authBackgroundUrl, setAuthBackgroundUrl] = useState(
 		initialData.authBackgroundUrl,
 	);
@@ -163,13 +145,13 @@ export function useAuthBackgroundSection(initialData: BrandingSettings) {
 		uploadAuthBackgroundFn,
 		deleteAuthBackgroundFn,
 		setAuthBackgroundUrl,
-		refresh,
+		save,
 	);
 	return { form, authBackgroundUrl, upload };
 }
 
 export function useLogoGraphicsSection(initialData: BrandingSettings) {
-	const { refresh, save } = useBrandingSave();
+	const save = useBrandingSave();
 	const [logoUploadUrl, setLogoUploadUrl] = useState(initialData.logoUploadUrl);
 	const [faviconUploadUrl, setFaviconUploadUrl] = useState(
 		initialData.faviconUploadUrl,
@@ -188,14 +170,14 @@ export function useLogoGraphicsSection(initialData: BrandingSettings) {
 		uploadBrandingLogoFn,
 		deleteBrandingLogoFn,
 		setLogoUploadUrl,
-		refresh,
+		save,
 	);
 	const favicon = useImageUpload(
 		"Favicon",
 		uploadBrandingFaviconFn,
 		deleteBrandingFaviconFn,
 		setFaviconUploadUrl,
-		refresh,
+		save,
 	);
 	return { form, logoUploadUrl, faviconUploadUrl, logo, favicon };
 }
