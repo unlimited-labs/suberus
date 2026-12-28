@@ -57,6 +57,18 @@ describe("buildReviewDefaults", () => {
 		});
 	});
 
+	it("leaves what an older review was not asked for unset", () => {
+		const d = buildReviewDefaults(
+			{ decision: "REJECT", scores: null, confidenceLevel: null },
+			criteria,
+		);
+		expect(d).toMatchObject({
+			decision: "REJECT",
+			scores: { novelty: 0, clarity: 0 },
+			confidenceLevel: 0,
+		});
+	});
+
 	it("produces an empty scores map for zero criteria", () => {
 		expect(buildReviewDefaults(undefined, []).scores).toEqual({});
 	});

@@ -1,5 +1,8 @@
 import { IconLock, IconMessageCircle } from "@tabler/icons-react";
-import type { ReviewFormData } from "@/features/reviews/validations";
+import type {
+	ReviewFormData,
+	SavedReview,
+} from "@/features/reviews/validations";
 import type { ContentFormat } from "@/features/settings/types";
 import type { SubmissionType } from "@/generated/prisma/enums";
 import { Form } from "@/shared/components/composable/form";
@@ -26,7 +29,7 @@ interface SubmissionAuthor {
 
 interface ReviewFormProps {
 	onSubmit: (data: ReviewFormData) => Promise<void>;
-	initialData?: Partial<ReviewFormData>;
+	initialData?: SavedReview;
 	assignmentId: string;
 	submission: {
 		title: string;
@@ -61,6 +64,9 @@ interface ReviewFormProps {
 	enableConfidenceLevel?: boolean;
 	enableReviewAttachment?: boolean;
 	onAttachmentChange?: (file: File | null) => void;
+	/** Adds the file to a review that is already submitted. */
+	onAttachmentUpload?: (file: File) => void;
+	isUploading?: boolean;
 	existingAttachment?: {
 		id: string;
 		fileName: string;
@@ -82,6 +88,8 @@ export function ReviewForm({
 	enableConfidenceLevel = true,
 	enableReviewAttachment = false,
 	onAttachmentChange,
+	onAttachmentUpload,
+	isUploading,
 	existingAttachment,
 	readOnly = false,
 }: ReviewFormProps) {
@@ -150,7 +158,9 @@ export function ReviewForm({
 						{enableReviewAttachment && (
 							<AttachmentSection
 								existingAttachment={existingAttachment}
+								isUploading={isUploading}
 								onAttachmentChange={onAttachmentChange}
+								onUpload={onAttachmentUpload}
 								readOnly={readOnly}
 							/>
 						)}

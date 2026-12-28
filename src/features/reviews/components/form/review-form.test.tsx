@@ -66,4 +66,21 @@ describe("ReviewForm", () => {
 			}),
 		);
 	});
+
+	it("lets a submitted review without an attachment still get one", () => {
+		const onAttachmentUpload = vi.fn();
+		renderForm({
+			readOnly: true,
+			enableReviewAttachment: true,
+			onAttachmentUpload,
+		});
+		const file = new File(["notes"], "notes.pdf");
+
+		fireEvent.change(screen.getByLabelText("Upload file"), {
+			target: { files: [file] },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Upload attachment" }));
+
+		expect(onAttachmentUpload).toHaveBeenCalledWith(file);
+	});
 });

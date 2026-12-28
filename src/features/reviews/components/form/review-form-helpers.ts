@@ -1,10 +1,10 @@
 import type {
-	ReviewFormData,
 	ReviewFormValues,
+	SavedReview,
 } from "@/features/reviews/validations";
 
 export function buildReviewDefaults(
-	initialData: Partial<ReviewFormData> | undefined,
+	initialData: SavedReview | undefined,
 	scoringCriteria: { name: string }[],
 ): ReviewFormValues {
 	const scores: Record<string, number> = {};

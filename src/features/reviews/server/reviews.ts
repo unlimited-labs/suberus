@@ -151,6 +151,7 @@ export async function getAssignmentForReview(
 		enableReviewAttachment: boolean;
 	};
 	existingReview?: {
+		id: string;
 		decision: ReviewDecision;
 		comments: string | null;
 		privateNotes: string | null;
@@ -292,6 +293,7 @@ export async function getAssignmentForReview(
 		},
 		existingReview: assignment.review
 			? {
+					id: assignment.review.id,
 					decision: assignment.review.decision,
 					comments: assignment.review.comments,
 					privateNotes: assignment.review.privateNotes,

@@ -32,6 +32,11 @@ export function createReviewSchema(options: ReviewSchemaOptions) {
 
 export type ReviewFormData = z.infer<ReturnType<typeof createReviewSchema>>;
 
+/** A stored review, where what was not asked for is null. */
+export type SavedReview = {
+	[K in keyof ReviewFormData]?: ReviewFormData[K] | null;
+};
+
 /** The form before validation: null decision and 0 scores mean "not chosen yet". */
 export type ReviewFormValues = Omit<ReviewFormData, "decision"> & {
 	decision: ReviewFormData["decision"] | null;

@@ -10,6 +10,9 @@ import { SectionCard } from "@/shared/ui/section-card";
 interface AttachmentSectionProps {
 	readOnly: boolean;
 	onAttachmentChange?: (file: File | null) => void;
+	/** Lets a read-only review without an attachment still get one. */
+	onUpload?: (file: File) => void;
+	isUploading?: boolean;
 	existingAttachment?: {
 		id: string;
 		fileName: string;
@@ -21,6 +24,8 @@ interface AttachmentSectionProps {
 export function AttachmentSection({
 	readOnly,
 	onAttachmentChange,
+	onUpload,
+	isUploading = false,
 	existingAttachment,
 }: AttachmentSectionProps) {
 	const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
@@ -58,6 +63,26 @@ export function AttachmentSection({
 							</p>
 						</div>
 					</div>
+				) : onUpload ? (
+					<>
+						<p className="text-muted-foreground text-sm">
+							No attachment. You can still add a PDF or DOCX file with your
+							review notes.
+						</p>
+						<FileDropzone
+							accept={FILE_ACCEPT_ATTRIBUTE}
+							maxSize={10}
+							onChange={setAttachmentFile}
+							value={attachmentFile}
+						/>
+						<Button
+							disabled={!attachmentFile || isUploading}
+							onClick={() => attachmentFile && onUpload(attachmentFile)}
+							type="button"
+						>
+							{isUploading ? "Uploading..." : "Upload attachment"}
+						</Button>
+					</>
 				) : (
 					<p className="text-muted-foreground text-sm italic">No attachment</p>
 				)
