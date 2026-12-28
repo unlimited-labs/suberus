@@ -14,7 +14,7 @@ import {
 import type { CreateSubmissionInput } from "@/features/submissions/validations";
 import { replaceSubmissionAuthors } from "@/features/workflow/server/submission-authors";
 import { executeSubmissionTransition } from "@/features/workflow/server/workflow";
-import type { Prisma } from "@/generated/prisma/client";
+import type { EditorDecision, Prisma } from "@/generated/prisma/client";
 import type {
 	EditorDecisionType,
 	SubmissionType,
@@ -327,6 +327,34 @@ export async function getSubmissionsForUser(
 	}));
 }
 
+const STATUS_AFTER_DECISION = {
+	ACCEPT: "ACCEPTED",
+	CONDITIONALLY_ACCEPT: "CONDITIONALLY_ACCEPTED",
+	REVISE_AND_RESUBMIT: "REVISE_REQUIRED",
+	REJECT: "REJECTED",
+} satisfies Record<EditorDecisionType, SubmissionStatus>;
+
+/** An override or a later decision by reviewers leaves the editor's old record in place. */
+function standingDecision(
+	submission: { status: SubmissionStatus; currentRound: number },
+	latest: EditorDecision | undefined,
+): UserSubmissionDecision | null {
+	if (
+		!latest ||
+		latest.round !== submission.currentRound ||
+		STATUS_AFTER_DECISION[latest.decision] !== submission.status
+	) {
+		return null;
+	}
+	return {
+		id: latest.id,
+		submissionId: latest.submissionId,
+		decision: latest.decision,
+		letterToAuthor: latest.letterToAuthor,
+		createdAt: latest.createdAt,
+	};
+}
+
 export async function getSubmissionById(
 	submissionId: string,
 	userId: string,
@@ -498,16 +526,7 @@ export async function getSubmissionById(
 		};
 	});
 
-	const latestDecision = submission.editorDecisions[0];
-	const decision: UserSubmissionDecision | null = latestDecision
-		? {
-				id: latestDecision.id,
-				submissionId: latestDecision.submissionId,
-				decision: latestDecision.decision,
-				letterToAuthor: latestDecision.letterToAuthor,
-				createdAt: latestDecision.createdAt,
-			}
-		: null;
+	const decision = standingDecision(submission, submission.editorDecisions[0]);
 
 	const versions: UserSubmissionVersion[] = submission.versions.map((v) => ({
 		id: v.id,

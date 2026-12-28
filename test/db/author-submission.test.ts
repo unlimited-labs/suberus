@@ -2,6 +2,10 @@ import { expect, it } from "vitest";
 import { DEFAULT_FULL_PAPER_CONFIG } from "@/features/settings/defaults";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
 import { getSubmissionById } from "@/features/submissions/server/submissions";
+import type {
+	EditorDecisionType,
+	SubmissionStatus,
+} from "@/generated/prisma/enums";
 import { prisma } from "@/shared/server/db.server";
 import { createSubmission, createUser } from "./fixtures";
 
@@ -42,3 +46,30 @@ it("keeps the file rules of a type that was switched off, for its revisions", as
 		maxFileSizeMb: 25,
 	});
 });
+
+it.each<[string, EditorDecisionType, SubmissionStatus, number, boolean]>([
+	["stands", "REJECT", "REJECTED", 1, true],
+	["was withdrawn by an override", "REJECT", "AWAITING_DECISION", 1, false],
+	["was settled by a revision", "REVISE_AND_RESUBMIT", "ACCEPTED", 2, false],
+	[
+		"is about an earlier round",
+		"REVISE_AND_RESUBMIT",
+		"REVISE_REQUIRED",
+		2,
+		false,
+	],
+])(
+	"an editor's decision that %s: shown only while it applies",
+	async (_, decision, status, currentRound, shown) => {
+		const author = await createUser();
+		const editor = await createUser("EDITOR");
+		const { id } = await createSubmission(author.id, { status, currentRound });
+		await prisma.editorDecision.create({
+			data: { submissionId: id, editorId: editor.id, round: 1, decision },
+		});
+
+		expect((await getSubmissionById(id, author.id))?.decision?.decision).toBe(
+			shown ? decision : undefined,
+		);
+	},
+);
