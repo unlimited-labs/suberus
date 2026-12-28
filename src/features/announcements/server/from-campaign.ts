@@ -29,8 +29,12 @@ export async function createCampaignAnnouncement(input: {
 		update: {
 			...content,
 			recipients: {
-				deleteMany: {},
-				create: input.userIds.map((userId) => ({ userId })),
+				// Whoever already has the message in the inbox keeps it.
+				deleteMany: { publishedAt: null },
+				createMany: {
+					data: input.userIds.map((userId) => ({ userId })),
+					skipDuplicates: true,
+				},
 			},
 		},
 		create: {

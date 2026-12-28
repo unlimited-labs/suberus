@@ -1,4 +1,5 @@
 import { IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -6,7 +7,6 @@ import {
 	updateTrackFn,
 } from "@/features/tracks/api/admin-tracks";
 import type { TrackWithStats } from "@/features/tracks/server/admin-tracks";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
@@ -26,9 +26,6 @@ interface TracksListProps {
 }
 
 export function TracksList({ tracks, onEdit, onUpdate }: TracksListProps) {
-	const [deletingId, setDeletingId] = useState<string | null>(null);
-	const [togglingId, setTogglingId] = useState<string | null>(null);
-
 	const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
 	const handleDeleteClick = (id: string, submissionCount: number) => {
@@ -39,36 +36,23 @@ export function TracksList({ tracks, onEdit, onUpdate }: TracksListProps) {
 		setConfirmDeleteId(id);
 	};
 
-	const handleDeleteConfirm = async () => {
-		if (!confirmDeleteId) return;
-		setDeletingId(confirmDeleteId);
-		setConfirmDeleteId(null);
-		try {
-			await deleteTrackFn({ data: { id: confirmDeleteId } });
+	const remove = useMutation({
+		mutationFn: (id: string) => deleteTrackFn({ data: { id } }),
+		onSuccess: () => {
 			toast.success("Track deleted");
 			onUpdate();
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to delete track"));
-		}
-		setDeletingId(null);
-	};
+		},
+	});
+	const deletingId = remove.isPending ? remove.variables : null;
 
-	const handleToggleActive = async (id: string, currentActive: boolean) => {
-		setTogglingId(id);
-		try {
-			await updateTrackFn({
-				data: {
-					id,
-					isActive: !currentActive,
-				},
-			});
-			toast.success(`Track ${!currentActive ? "activated" : "deactivated"}`);
+	const toggle = useMutation({
+		mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+			updateTrackFn({ data: { id, isActive } }),
+		onSuccess: (_, { isActive }) => {
+			toast.success(`Track ${isActive ? "activated" : "deactivated"}`);
 			onUpdate();
-		} catch (_error) {
-			toast.error("Failed to update track");
-		}
-		setTogglingId(null);
-	};
+		},
+	});
 
 	if (tracks.length === 0) {
 		return (
@@ -108,9 +92,11 @@ export function TracksList({ tracks, onEdit, onUpdate }: TracksListProps) {
 								<Switch
 									aria-label={`Active: ${track.name}`}
 									checked={track.isActive}
-									disabled={togglingId === track.id}
-									onCheckedChange={() =>
-										handleToggleActive(track.id, track.isActive)
+									disabled={
+										toggle.isPending && toggle.variables.id === track.id
+									}
+									onCheckedChange={(isActive) =>
+										toggle.mutate({ id: track.id, isActive })
 									}
 								/>
 							</TableCell>
@@ -120,7 +106,10 @@ export function TracksList({ tracks, onEdit, onUpdate }: TracksListProps) {
 										<>
 											<Button
 												disabled={deletingId === track.id}
-												onClick={handleDeleteConfirm}
+												onClick={() => {
+													setConfirmDeleteId(null);
+													remove.mutate(track.id);
+												}}
 												size="sm"
 												variant="destructive"
 											>

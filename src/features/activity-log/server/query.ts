@@ -1,5 +1,6 @@
 import type { ActivityLogFilters } from "@/features/activity-log/validations";
 import type { Prisma } from "@/generated/prisma/client";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 
 export interface ActivityEntry {
@@ -18,13 +19,6 @@ export interface ActivityEntry {
 export interface ActivityPage {
 	entries: ActivityEntry[];
 	nextCursor: string | null;
-}
-
-function fullName(person: {
-	firstName: string | null;
-	lastName: string | null;
-}): string | null {
-	return `${person.firstName ?? ""} ${person.lastName ?? ""}`.trim() || null;
 }
 
 export async function listActivity(
@@ -64,9 +58,9 @@ export async function listActivity(
 			userId: item.userId,
 			submissionId: item.submissionId,
 			performerId: item.performer?.id ?? null,
-			performerName: item.performer ? fullName(item.performer) : null,
+			performerName: personName(item.performer) || null,
 			submissionTitle: item.submission?.title ?? null,
-			userName: item.user ? fullName(item.user) : null,
+			userName: personName(item.user) || null,
 			// SAFETY: activity detail is written through activityDetail(); the union mirrors DetailShapes.
 			detail: item.detail as ActivityEntry["detail"],
 			createdAt: item.createdAt,

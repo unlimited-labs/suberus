@@ -219,7 +219,12 @@
       },
       { "name": "finances", "patterns": ["src/features/finances/**"] },
       { "name": "bulk-email", "patterns": ["src/features/bulk-email/**"] },
-      { "name": "announcements", "patterns": ["src/features/announcements/**"] }
+      {
+        "name": "announcements",
+        "patterns": ["src/features/announcements/**"]
+      },
+      { "name": "documents", "patterns": ["src/features/documents/**"] },
+      { "name": "mcp", "patterns": ["src/features/mcp/**"] }
     ],
     "rules": [
       { "from": "shared", "allow": [] },
@@ -248,7 +253,9 @@
           "submission-diff",
           "finances",
           "bulk-email",
-          "announcements"
+          "announcements",
+          "documents",
+          "mcp"
         ]
       },
       {
@@ -257,7 +264,7 @@
       },
       {
         "from": "settings",
-        "allow": ["shared", "extraction", "exhibitors", "auth"]
+        "allow": ["shared", "extraction", "exhibitors", "auth", "activity-log"]
       },
       { "from": "activity-log", "allow": ["shared"] },
       { "from": "auth", "allow": ["shared", "settings", "activity-log"] },
@@ -299,7 +306,8 @@
           "settings",
           "auth",
           "bulk-email",
-          "announcements"
+          "announcements",
+          "documents"
         ]
       },
       {
@@ -311,12 +319,20 @@
         "allow": ["shared", "settings", "activity-log", "auth"]
       },
       { "from": "tracks", "allow": ["shared", "auth", "reviews"] },
-      { "from": "email-templates", "allow": ["shared", "settings", "auth"] },
+      {
+        "from": "email-templates",
+        "allow": ["shared", "settings", "activity-log", "auth"]
+      },
       { "from": "install", "allow": ["shared", "settings", "auth"] },
       { "from": "submission-diff", "allow": ["shared", "settings", "auth"] },
       { "from": "finances", "allow": ["shared", "settings", "auth"] },
       { "from": "bulk-email", "allow": ["shared", "auth", "announcements"] },
-      { "from": "announcements", "allow": ["shared", "auth"] }
+      { "from": "announcements", "allow": ["shared", "auth"] },
+      {
+        "from": "documents",
+        "allow": ["shared", "settings", "activity-log", "auth"]
+      },
+      { "from": "mcp", "allow": ["shared", "auth"] }
     ],
     "coverage": {
       "requireAllFiles": true,
@@ -331,6 +347,9 @@
         "*.ts",
         "*.mjs",
         "e2e/**",
+        "test/**",
+        "tools/**",
+        "services/**",
         "docs/**",
         "scripts/**",
         "prisma/**"

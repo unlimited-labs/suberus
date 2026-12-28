@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
 	createInvitedTalkFn,
 	invitedTalkQueryOptions,
@@ -8,8 +7,8 @@ import {
 import type { InvitedTalkDetail } from "@/features/planner/server/invited";
 import { invitedTalkFormSchema } from "@/features/planner/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { useInvalidatePlannerQueries } from "../hooks/use-invalidate-planner-queries";
+import { useMutationRun } from "../hooks/use-mutation-run";
 
 interface UseInvitedTalkFormArgs {
 	sessionId: string;
@@ -26,6 +25,14 @@ export function useInvitedTalkForm({
 }: UseInvitedTalkFormArgs) {
 	const invalidate = useInvalidatePlannerQueries();
 	const queryClient = useQueryClient();
+	const run = useMutationRun(() => {
+		invalidate();
+		if (talk) {
+			queryClient.invalidateQueries({
+				queryKey: invitedTalkQueryOptions(talk.slotId).queryKey,
+			});
+		}
+	});
 
 	const form = useAppForm({
 		defaultValues: {
@@ -40,26 +47,19 @@ export function useInvitedTalkForm({
 		},
 		onSubmit: async ({ value }) => {
 			const { durationMin, ...fields } = value;
-			try {
-				if (talk) {
-					await updateInvitedTalkFn({
-						data: { id: talk.slotId, durationMin, ...fields },
-					});
-					queryClient.invalidateQueries({
-						queryKey: invitedTalkQueryOptions(talk.slotId).queryKey,
-					});
-					toast.success("Invited talk updated");
-				} else {
-					await createInvitedTalkFn({
-						data: { sessionId, durationMin, ...fields },
-					});
-					toast.success("Invited talk added");
-				}
-				invalidate();
-				onClose();
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save invited talk"));
-			}
+			const saved = await run(
+				async () =>
+					talk
+						? updateInvitedTalkFn({
+								data: { id: talk.slotId, durationMin, ...fields },
+							})
+						: createInvitedTalkFn({
+								data: { sessionId, durationMin, ...fields },
+							}),
+				"Failed to save invited talk",
+				talk ? "Invited talk updated" : "Invited talk added",
+			);
+			if (saved !== null) onClose();
 		},
 	});
 

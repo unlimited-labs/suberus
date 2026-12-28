@@ -1,8 +1,4 @@
 import { z } from "zod";
-import {
-	MCP_SCOPE_SUBMISSIONS_READ,
-	MCP_SCOPE_SUBMISSIONS_WRITE,
-} from "@/features/mcp/scopes";
 import { getActiveSubmissionTypes } from "@/features/settings/server/settings";
 import {
 	changeSubmissionSubmitter,
@@ -16,8 +12,8 @@ import {
 	issueUploadLinkForDraft,
 	submitDraftForUser,
 } from "@/features/submissions/server/create-for-user";
-import { getValidationLimits } from "@/features/submissions/server/create-submission";
 import { issueDownloadLink } from "@/features/submissions/server/download-link";
+import { getValidationLimits } from "@/features/submissions/server/submission-validation";
 import {
 	adminSubmissionsListInput,
 	submissionChangeSubmitterInput,
@@ -27,9 +23,13 @@ import {
 } from "@/features/submissions/validations";
 import {
 	deskAcceptSubmission,
-	exhibitorGuard,
-} from "@/features/workflow/server/workflow";
+	refuseUndecidable,
+} from "@/features/workflow/server/decisions";
 import { deskDecisionInput } from "@/features/workflow/validations";
+import {
+	MCP_SCOPE_SUBMISSIONS_READ,
+	MCP_SCOPE_SUBMISSIONS_WRITE,
+} from "@/shared/lib/mcp-scopes";
 import {
 	ADMIN_AND_EDITOR,
 	defineTool,
@@ -170,7 +170,7 @@ const deskAccept = defineTool({
 		if (!(await getSubmissionForEditor(input.submissionId))) {
 			throw new Response("Submission not found", { status: 404 });
 		}
-		const blocked = await exhibitorGuard(input.submissionId);
+		const blocked = await refuseUndecidable(input.submissionId);
 		if (blocked) return blocked;
 		return deskAcceptSubmission(input.submissionId, actor.id, input.reason);
 	},

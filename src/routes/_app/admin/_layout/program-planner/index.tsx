@@ -40,43 +40,20 @@ import { PublishButton } from "@/features/planner/components/publish-button";
 import { conferenceSettingsQueryOptions } from "@/features/settings/api/settings";
 import { adminUsersQueryOptions } from "@/features/users/api/users";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute("/_app/admin/_layout/program-planner/")({
 	staticData: { title: "Program planner" },
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...allRoomsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...allSessionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...allBreaksQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...conferenceSettingsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...allProgramTracksQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...unscheduledSubmissionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...scheduleStateQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...scheduleCapacityQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, allRoomsQueryOptions()),
+			ensureLoaded(context.queryClient, allSessionsQueryOptions()),
+			ensureLoaded(context.queryClient, allBreaksQueryOptions()),
+			ensureLoaded(context.queryClient, conferenceSettingsQueryOptions()),
+			ensureLoaded(context.queryClient, allProgramTracksQueryOptions()),
+			ensureLoaded(context.queryClient, unscheduledSubmissionsQueryOptions()),
+			ensureLoaded(context.queryClient, scheduleStateQueryOptions()),
+			ensureLoaded(context.queryClient, scheduleCapacityQueryOptions()),
 		]);
 	},
 	component: ProgramPlannerPage,
@@ -111,7 +88,7 @@ function ProgramPlannerContent() {
 
 	const hiddenWeekdays = computeHiddenWeekdays(confStart, confEnd, tz);
 	const { invalidate, handleSubmissionDrop, handleEventUpdate } =
-		usePlannerMutations(settings.defaultPresentationMin);
+		usePlannerMutations();
 	const {
 		currentDate,
 		setCurrentDate,

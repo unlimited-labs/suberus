@@ -1,21 +1,17 @@
 import { IconBell } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
 	type ReminderSettings,
 	reminderSettingsQueryOptions,
 	updateReminderSettingsFn,
 } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import {
 	type ReminderFormValues,
 	reminderFormSchema,
 } from "@/features/settings/validations";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
-import { Label } from "@/shared/ui/label";
-import { Switch } from "@/shared/ui/switch";
 
 interface RemindersSettingsTabProps {
 	initialData: ReminderSettings;
@@ -28,7 +24,7 @@ function formatDaysBefore(days: number[]): string {
 export function RemindersSettingsTab({
 	initialData,
 }: RemindersSettingsTabProps) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([reminderSettingsQueryOptions().queryKey]);
 
 	const defaultValues: ReminderFormValues = {
 		"reviewer-enabled": initialData.reviewer.enabled,
@@ -45,31 +41,27 @@ export function RemindersSettingsTab({
 		validators: { onChange: reminderFormSchema, onSubmit: reminderFormSchema },
 		onSubmit: async ({ value }) => {
 			const parsed = reminderFormSchema.parse(value);
-			try {
-				await updateReminderSettingsFn({
-					data: {
-						reviewer: {
-							enabled: parsed["reviewer-enabled"],
-							daysBefore: parsed["reviewer-days"],
+			await save(
+				() =>
+					updateReminderSettingsFn({
+						data: {
+							reviewer: {
+								enabled: parsed["reviewer-enabled"],
+								daysBefore: parsed["reviewer-days"],
+							},
+							revision: {
+								enabled: parsed["revision-enabled"],
+								intervalDays: parsed["revision-interval"],
+								maxCount: parsed["revision-max"],
+							},
+							deadline: {
+								enabled: parsed["deadline-enabled"],
+								daysBefore: parsed["deadline-days"],
+							},
 						},
-						revision: {
-							enabled: parsed["revision-enabled"],
-							intervalDays: parsed["revision-interval"],
-							maxCount: parsed["revision-max"],
-						},
-						deadline: {
-							enabled: parsed["deadline-enabled"],
-							daysBefore: parsed["deadline-days"],
-						},
-					},
-				});
-				await queryClient.invalidateQueries({
-					queryKey: reminderSettingsQueryOptions().queryKey,
-				});
-				toast.success("Reminder settings saved");
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save"));
-			}
+					}),
+				"Reminder settings saved",
+			);
 		},
 	});
 
@@ -86,26 +78,15 @@ export function RemindersSettingsTab({
 			>
 				<div className="space-y-6">
 					<div className="space-y-4">
-						<form.Field name="reviewer-enabled">
+						<form.AppField name="reviewer-enabled">
 							{(field) => (
-								<div className="flex items-center justify-between">
-									<Label className="font-medium" htmlFor={field.name}>
-										Reviewer reminders
-									</Label>
-									<Switch
-										checked={field.state.value}
-										id={field.name}
-										onCheckedChange={(checked) =>
-											field.handleChange(checked === true)
-										}
-									/>
-								</div>
+								<field.SwitchField
+									description="Sent to reviewers who still have a review pending, counting down to their review deadline."
+									label="Reviewer reminders"
+									switchPosition="end"
+								/>
 							)}
-						</form.Field>
-						<p className="text-muted-foreground text-xs">
-							Sent to reviewers who still have a review pending, counting down
-							to their review deadline.
-						</p>
+						</form.AppField>
 						<form.Subscribe selector={(s) => s.values["reviewer-enabled"]}>
 							{(enabled) => (
 								<form.AppField name="reviewer-days">
@@ -125,26 +106,15 @@ export function RemindersSettingsTab({
 					<hr className="border-border/50" />
 
 					<div className="space-y-4">
-						<form.Field name="revision-enabled">
+						<form.AppField name="revision-enabled">
 							{(field) => (
-								<div className="flex items-center justify-between">
-									<Label className="font-medium" htmlFor={field.name}>
-										Revision reminders
-									</Label>
-									<Switch
-										checked={field.state.value}
-										id={field.name}
-										onCheckedChange={(checked) =>
-											field.handleChange(checked === true)
-										}
-									/>
-								</div>
+								<field.SwitchField
+									description="Sent to authors asked to revise & resubmit, repeated every few days until they upload a revision or the limit is reached."
+									label="Revision reminders"
+									switchPosition="end"
+								/>
 							)}
-						</form.Field>
-						<p className="text-muted-foreground text-xs">
-							Sent to authors asked to revise &amp; resubmit, repeated every few
-							days until they upload a revision or the limit is reached.
-						</p>
+						</form.AppField>
 						<form.Subscribe selector={(s) => s.values["revision-enabled"]}>
 							{(enabled) => (
 								<div className="grid gap-4 sm:grid-cols-2">
@@ -174,26 +144,15 @@ export function RemindersSettingsTab({
 					<hr className="border-border/50" />
 
 					<div className="space-y-4">
-						<form.Field name="deadline-enabled">
+						<form.AppField name="deadline-enabled">
 							{(field) => (
-								<div className="flex items-center justify-between">
-									<Label className="font-medium" htmlFor={field.name}>
-										Deadline reminders
-									</Label>
-									<Switch
-										checked={field.state.value}
-										id={field.name}
-										onCheckedChange={(checked) =>
-											field.handleChange(checked === true)
-										}
-									/>
-								</div>
+								<field.SwitchField
+									description="Sent to authors with an unsubmitted draft or an outstanding revision, counting down to the submission deadline."
+									label="Deadline reminders"
+									switchPosition="end"
+								/>
 							)}
-						</form.Field>
-						<p className="text-muted-foreground text-xs">
-							Sent to authors with an unsubmitted draft or an outstanding
-							revision, counting down to the submission deadline.
-						</p>
+						</form.AppField>
 						<form.Subscribe selector={(s) => s.values["deadline-enabled"]}>
 							{(enabled) => (
 								<form.AppField name="deadline-days">

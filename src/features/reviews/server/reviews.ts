@@ -2,7 +2,6 @@ import { env } from "@/env.ts";
 import { logActivity } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
 import { blindFileName } from "@/features/reviews/server/blind-file";
-import { SUPPORTED_FILE_EXTENSIONS } from "@/features/settings/file-types";
 import { getSetting } from "@/features/settings/server/settings";
 import type { ContentFormat } from "@/features/settings/types";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
@@ -11,19 +10,11 @@ import {
 	validateAssignmentTransition,
 } from "@/features/workflow/server/workflow";
 import type { ReviewDecision, ReviewMode } from "@/generated/prisma/enums";
-import { logger } from "@/logger.ts";
+import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
-import { fileToBuffer } from "@/shared/server/form-upload";
-import {
-	deleteFile,
-	generateReviewFileKey,
-	uploadFile,
-} from "@/shared/server/storage";
-import {
-	UploadValidationError,
-	validateUpload,
-} from "@/shared/server/validate-upload";
+import { findAttachment, isAttachmentWindowOpen } from "./review-attachment";
 
 export interface ReviewSubmitData {
 	decision: ReviewDecision;
@@ -38,14 +29,14 @@ function resolvePreviousVersion(
 		version: number;
 		title: string;
 		content: string;
-		file: ReviewFile;
+		file: FileSummary | null;
 		keywords: string[];
 	}>,
 	currentVersionNumber: number | undefined,
 ): {
 	title: string;
 	content: string;
-	file: ReviewFile;
+	file: FileSummary | null;
 	keywords: string[];
 } | null {
 	if (currentVersionNumber === undefined) return null;
@@ -60,19 +51,11 @@ function resolvePreviousVersion(
 		: null;
 }
 
-type ReviewFile = {
-	id: string;
-	fileName: string;
-	originalName: string;
-	mimeType: string;
-	size: number;
-} | null;
-
 function blindFile(
-	file: ReviewFile,
+	file: FileSummary | null,
 	version: number,
 	blind: boolean,
-): ReviewFile {
+): FileSummary | null {
 	if (!file || !blind) return file;
 	const name = blindFileName(file.originalName, version);
 	return { ...file, fileName: name, originalName: name };
@@ -100,24 +83,12 @@ export async function getAssignmentForReview(
 			affiliationName: string | null;
 			isPresenter: boolean;
 		}>;
-		file: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file: FileSummary | null;
 		keywords: string[];
 		previousVersion: {
 			title: string;
 			content: string;
-			file: {
-				id: string;
-				fileName: string;
-				originalName: string;
-				mimeType: string;
-				size: number;
-			} | null;
+			file: FileSummary | null;
 			keywords: string[];
 		} | null;
 		currentVersionNumber: number;
@@ -133,13 +104,7 @@ export async function getAssignmentForReview(
 			content: string;
 			comment: string | null;
 			createdAt: Date;
-			file: {
-				id: string;
-				fileName: string;
-				originalName: string;
-				mimeType: string;
-				size: number;
-			} | null;
+			file: FileSummary | null;
 		}>;
 	};
 	config: {
@@ -151,6 +116,7 @@ export async function getAssignmentForReview(
 		enableReviewAttachment: boolean;
 	};
 	existingReview?: {
+		id: string;
 		decision: ReviewDecision;
 		comments: string | null;
 		privateNotes: string | null;
@@ -163,6 +129,7 @@ export async function getAssignmentForReview(
 		originalName: string;
 		size: number;
 	};
+	canAddAttachment: boolean;
 } | null> {
 	const assignment = await prisma.reviewAssignment.findUnique({
 		where: { id: assignmentId },
@@ -176,13 +143,7 @@ export async function getAssignmentForReview(
 					currentVersion: {
 						include: {
 							file: {
-								select: {
-									id: true,
-									fileName: true,
-									originalName: true,
-									mimeType: true,
-									size: true,
-								},
+								select: fileSummarySelect,
 							},
 							keywordsSnapshot: { select: { name: true } },
 						},
@@ -196,13 +157,7 @@ export async function getAssignmentForReview(
 							content: true,
 							createdAt: true,
 							file: {
-								select: {
-									id: true,
-									fileName: true,
-									originalName: true,
-									mimeType: true,
-									size: true,
-								},
+								select: fileSummarySelect,
 							},
 							keywordsSnapshot: { select: { name: true } },
 						},
@@ -218,6 +173,8 @@ export async function getAssignmentForReview(
 
 	if (assignment.reviewerId !== reviewerId) return null;
 
+	const { review } = assignment;
+	const attachment = review && (await findAttachment(review.id));
 	const configKey = SUBMISSION_TYPE_TO_KEY[assignment.submission.type];
 	const config = await getSetting(configKey);
 	const isBlind = config.reviewMode === "DOUBLE_BLIND";
@@ -292,6 +249,7 @@ export async function getAssignmentForReview(
 		},
 		existingReview: assignment.review
 			? {
+					id: assignment.review.id,
 					decision: assignment.review.decision,
 					comments: assignment.review.comments,
 					privateNotes: assignment.review.privateNotes,
@@ -300,18 +258,11 @@ export async function getAssignmentForReview(
 					confidenceLevel: assignment.review.confidenceLevel,
 				}
 			: undefined,
-		existingAttachment: await (async () => {
-			if (!assignment.review) return undefined;
-			const att = await prisma.file.findFirst({
-				where: {
-					entityType: "REVIEW",
-					entityId: assignment.review.id,
-					type: "REVIEW_ATTACHMENT",
-				},
-				select: { id: true, fileName: true, originalName: true, size: true },
-			});
-			return att ?? undefined;
-		})(),
+		existingAttachment: attachment ?? undefined,
+		canAddAttachment:
+			!!review &&
+			!attachment &&
+			isAttachmentWindowOpen(review, assignment.submission),
 	};
 }
 
@@ -380,10 +331,7 @@ function formatReviewerName(reviewer: {
 	lastName: string | null;
 	email: string;
 }): string {
-	return (
-		`${reviewer.firstName ?? ""} ${reviewer.lastName ?? ""}`.trim() ||
-		reviewer.email
-	);
+	return personName(reviewer) || reviewer.email;
 }
 
 async function notifyEditorReviewSubmitted(
@@ -526,77 +474,4 @@ export async function submitReview(
 	});
 
 	return { success: true, reviewId };
-}
-
-export async function uploadReviewAttachment(
-	reviewId: string,
-	userId: string,
-	upload: File,
-): Promise<{ success: boolean; fileId?: string; error?: string }> {
-	const review = await prisma.review.findUnique({
-		where: { id: reviewId },
-		select: { id: true, reviewerId: true },
-	});
-
-	if (!review) {
-		return { success: false, error: "Review not found" };
-	}
-	if (review.reviewerId !== userId) {
-		return { success: false, error: "Not authorized" };
-	}
-
-	const fileName = upload.name;
-	const buffer = await fileToBuffer(upload);
-
-	const maxBytes = env.MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-	let detected: { ext: string; mime: string };
-	try {
-		detected = await validateUpload(buffer, {
-			allowedExtensions: SUPPORTED_FILE_EXTENSIONS,
-			maxBytes,
-		});
-	} catch (error) {
-		if (error instanceof UploadValidationError) {
-			return { success: false, error: error.message };
-		}
-		throw error;
-	}
-
-	const storageKey = generateReviewFileKey(reviewId, fileName);
-
-	await uploadFile(buffer, storageKey, detected.mime);
-
-	const existingFile = await prisma.file.findFirst({
-		where: {
-			entityType: "REVIEW",
-			entityId: reviewId,
-			type: "REVIEW_ATTACHMENT",
-		},
-	});
-
-	if (existingFile) {
-		await deleteFile(existingFile.storageKey).catch((err) => {
-			logger.error(
-				`[files] failed to delete old review attachment ${existingFile.storageKey}:`,
-				err,
-			);
-		});
-		await prisma.file.delete({ where: { id: existingFile.id } });
-	}
-
-	const file = await prisma.file.create({
-		data: {
-			entityType: "REVIEW",
-			entityId: reviewId,
-			type: "REVIEW_ATTACHMENT",
-			storageKey,
-			fileName,
-			originalName: fileName,
-			mimeType: detected.mime,
-			size: buffer.length,
-			uploadedById: userId,
-		},
-	});
-
-	return { success: true, fileId: file.id };
 }

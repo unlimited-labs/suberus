@@ -598,32 +598,6 @@ test.describe("Admin Users Management", () => {
 		})
 	})
 
-	test.describe("Fee Management", () => {
-		test("mark fee paid button visible for unpaid users", async ({ adminUsersPage, userDetailPage }) => {
-			await adminUsersPage.goto()
-			await adminUsersPage.waitForLoad()
-			await adminUsersPage.openUserDetail(TEST_USER)
-
-			const unpaidVisible = await userDetailPage.feeStatusUnpaid.isVisible()
-			if (unpaidVisible) {
-				await expect(userDetailPage.markAsPaidButton).toBeVisible()
-			}
-		})
-
-		test("mark fee paid dialog opens correctly", async ({ adminUsersPage, userDetailPage }) => {
-			await adminUsersPage.goto()
-			await adminUsersPage.waitForLoad()
-			await adminUsersPage.openUserDetail(TEST_USER)
-
-			const unpaidVisible = await userDetailPage.feeStatusUnpaid.isVisible()
-			if (unpaidVisible) {
-				await userDetailPage.markAsPaidButton.click()
-				await expect(adminUsersPage.page.getByRole("dialog")).toBeVisible()
-				await expect(adminUsersPage.page.getByText("Mark Fee as Paid")).toBeVisible()
-			}
-		})
-	})
-
 	test.describe("User Status Toggle", () => {
 		test("can toggle user active status", async ({ adminUsersPage, userDetailPage, page }) => {
 			test.slow(); // Toggle + restore requires multiple mutations and query invalidations

@@ -1,10 +1,4 @@
-import {
-	IconAlertTriangle,
-	IconCircleCheck,
-	IconClock,
-} from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
-import { differenceInCalendarDays } from "date-fns";
 import type { ReviewerAssignment } from "@/features/reviews/api/assignments";
 import {
 	assignmentStatusLabels,
@@ -15,47 +9,19 @@ import { typeLabels } from "@/shared/lib/labels/submission";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
-import { type DeadlineVariant, getDeadlineDisplay } from "./review-deadline";
-
-const DEADLINE_PRESENTATION = {
-	completed: {
-		Icon: IconCircleCheck,
-		iconClassName: "size-4 text-primary-ink",
-		textClassName: "text-sm text-muted-foreground",
-	},
-	overdue: {
-		Icon: IconAlertTriangle,
-		iconClassName: "size-4 text-destructive",
-		textClassName: "text-sm font-semibold text-destructive",
-	},
-	urgent: {
-		Icon: IconClock,
-		iconClassName: "size-4 text-destructive animate-pulse",
-		textClassName: "text-sm font-semibold text-destructive",
-	},
-	normal: {
-		Icon: IconClock,
-		iconClassName: "size-4 text-muted-foreground",
-		textClassName: "text-sm text-muted-foreground",
-	},
-} satisfies Record<
-	DeadlineVariant,
-	{ Icon: typeof IconClock; iconClassName: string; textClassName: string }
->;
+import { DEADLINE_PRESENTATION, getDeadlineDisplay } from "./review-deadline";
 
 function DeadlineRow({ deadline, status }: { deadline: Date; status: string }) {
 	const { formatDate } = useDateFormat();
-	const daysRemaining = differenceInCalendarDays(deadline, new Date());
-	const { variant, label } = getDeadlineDisplay(
-		status,
-		daysRemaining,
-		formatDate(deadline),
-	);
+	const { variant, remaining } = getDeadlineDisplay(status, deadline);
 	const { Icon, iconClassName, textClassName } = DEADLINE_PRESENTATION[variant];
+	const date = formatDate(deadline);
 	return (
 		<div className="border-border flex items-center gap-2 border-t pt-2">
 			<Icon className={iconClassName} />
-			<span className={textClassName}>{label}</span>
+			<span className={textClassName}>
+				{remaining ? `${remaining} (${date})` : `Deadline ${date}`}
+			</span>
 		</div>
 	);
 }

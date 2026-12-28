@@ -1,18 +1,11 @@
 import { IconFiles, IconFileZip } from "@tabler/icons-react";
-import {
-	useQuery,
-	useQueryClient,
-	useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
-	documentKeys,
 	adminDocumentsQueryOptions,
-	deleteDocumentFn,
 	documentTemplatesQueryOptions,
 } from "@/features/documents/api/documents";
-import { ConfirmDeleteDialog } from "@/features/documents/components/confirm-delete-dialog";
+import { DocumentDeleteDialog } from "@/features/documents/components/document-delete-dialog";
 import {
 	DocumentFilters,
 	type StatusFilter,
@@ -20,19 +13,16 @@ import {
 import { DocumentsEmptyState } from "@/features/documents/components/documents-empty-state";
 import { GeneratedDocumentsList } from "@/features/documents/components/generated-documents-list";
 import { ImportDocumentsDialog } from "@/features/documents/components/import-documents-dialog";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import { SectionCard } from "@/shared/ui/section-card";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 export function GeneratedDocumentsTab() {
-	const queryClient = useQueryClient();
 	const [search, setSearch] = useState("");
 	const [status, setStatus] = useState<StatusFilter>("ALL");
 	const [templateId, setTemplateId] = useState<string>("ALL");
 	const [deletingId, setDeletingId] = useState<string | null>(null);
 	const [importOpen, setImportOpen] = useState(false);
-	const [busy, setBusy] = useState(false);
 
 	const { data: templates } = useSuspenseQuery(documentTemplatesQueryOptions());
 
@@ -55,20 +45,6 @@ export function GeneratedDocumentsTab() {
 		setSearch("");
 		setStatus("ALL");
 		setTemplateId("ALL");
-	};
-
-	const handleDelete = async () => {
-		if (!deletingId) return;
-		setBusy(true);
-		try {
-			await deleteDocumentFn({ data: { id: deletingId } });
-			await queryClient.invalidateQueries({ queryKey: documentKeys.all });
-			setDeletingId(null);
-			toast.success("Document deleted");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to delete"));
-		}
-		setBusy(false);
 	};
 
 	return (
@@ -116,15 +92,9 @@ export function GeneratedDocumentsTab() {
 
 			<ImportDocumentsDialog onOpenChange={setImportOpen} open={importOpen} />
 
-			<ConfirmDeleteDialog
-				busy={busy}
-				description="This removes the generated file. The participant will no longer see it."
-				onConfirm={handleDelete}
-				onOpenChange={(o) => {
-					if (!o) setDeletingId(null);
-				}}
-				open={deletingId !== null}
-				title="Delete document?"
+			<DocumentDeleteDialog
+				documentId={deletingId}
+				onClose={() => setDeletingId(null)}
 			/>
 		</SectionCard>
 	);

@@ -1,7 +1,5 @@
 import {
 	IconArrowLeft,
-	IconDownload,
-	IconFile,
 	IconFileText,
 	IconSend,
 	IconTags,
@@ -13,17 +11,16 @@ import { useState } from "react";
 import { extractionSettingsQueryOptions } from "@/features/extraction/api/extraction";
 import { ExtractionOverlay } from "@/features/extraction/components/extraction-overlay";
 import { useDocumentExtraction } from "@/features/extraction/hooks/use-document-extraction";
-import {
-	activeSubmissionTypesQueryOptions,
-	submissionValidationQueryOptions,
-} from "@/features/settings/api/settings";
+import { submissionValidationQueryOptions } from "@/features/settings/api/settings";
+import type { SubmissionLimits } from "@/features/settings/types";
 import { submissionDetailQueryOptions } from "@/features/submissions/api/submissions";
 import { AuthorsSection } from "@/features/submissions/components/form/authors-section";
+import { CurrentFileCard } from "@/features/submissions/components/form/current-file-card";
 import { KeywordsInput } from "@/features/submissions/components/form/keywords-input";
 import {
 	isRevisableSubmission,
 	prepareRevisionView,
-	revisionFormSchema,
+	buildRevisionFormSchema,
 	revisionReady,
 } from "@/features/submissions/components/revise/revise-helpers";
 import { useReviseSubmission } from "@/features/submissions/components/revise/use-revise-submission";
@@ -31,30 +28,25 @@ import { Form } from "@/shared/components/composable/form";
 import { FileDropzone } from "@/shared/components/file-dropzone";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useAppForm } from "@/shared/hooks/use-app-form";
+import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import type { Author } from "@/shared/types/author";
 import { Button } from "@/shared/ui/button";
+import { FieldError } from "@/shared/ui/field";
 import { Label } from "@/shared/ui/label";
 
 export const Route = createFileRoute("/_app/submissions/$id_/revise")({
 	staticData: { title: "Revise submission" },
 	loader: async ({ params, context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...submissionDetailQueryOptions(params.id),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...activeSubmissionTypesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...submissionValidationQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...extractionSettingsQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(
+				context.queryClient,
+				submissionDetailQueryOptions(params.id),
+			),
+			ensureLoaded(context.queryClient, submissionValidationQueryOptions()),
+			ensureLoaded(context.queryClient, extractionSettingsQueryOptions()),
 		]);
 	},
 	component: ReviseSubmissionPage,
@@ -63,9 +55,6 @@ export const Route = createFileRoute("/_app/submissions/$id_/revise")({
 function ReviseSubmissionPage() {
 	const { id } = Route.useParams();
 	const { data } = useSuspenseQuery(submissionDetailQueryOptions(id));
-	const { data: typeConfigs } = useSuspenseQuery(
-		activeSubmissionTypesQueryOptions(),
-	);
 	const { data: validationSettings } = useSuspenseQuery(
 		submissionValidationQueryOptions(),
 	);
@@ -73,9 +62,7 @@ function ReviseSubmissionPage() {
 		extractionSettingsQueryOptions(),
 	);
 
-	const view = prepareRevisionView(data, typeConfigs, {
-		enableKeywords: validationSettings.enableKeywords,
-		maxKeywords: validationSettings.maxKeywords,
+	const view = prepareRevisionView(data, {
 		extractionEnabled: extractionSettings.enabled,
 	});
 	const { isSubmitting, submitRevision } = useReviseSubmission({
@@ -93,15 +80,14 @@ function ReviseSubmissionPage() {
 			acceptString={view.acceptString}
 			content={view.content}
 			currentFile={view.currentFile}
-			enableKeywords={view.enableKeywords}
 			extractionEnabled={view.extractionEnabled}
 			initialAuthors={view.authors}
 			initialKeywords={view.keywords}
 			isConditional={view.isConditional}
 			isFileFormat={view.isFileFormat}
 			isSubmitting={isSubmitting}
+			limits={validationSettings}
 			maxFileSize={view.maxFileSize}
-			maxKeywords={view.maxKeywords}
 			onSubmit={submitRevision}
 			submissionId={id}
 			title={view.title}
@@ -144,18 +130,11 @@ interface RevisionFormProps {
 	content: string;
 	initialAuthors: Author[];
 	initialKeywords: string[];
-	currentFile: {
-		id: string;
-		fileName: string;
-		originalName: string;
-		mimeType: string;
-		size: number;
-	} | null;
+	currentFile: FileSummary | null;
 	isFileFormat: boolean;
 	acceptString: string;
 	maxFileSize: number;
-	enableKeywords: boolean;
-	maxKeywords: number;
+	limits: SubmissionLimits;
 	extractionEnabled: boolean;
 	isSubmitting: boolean;
 	isConditional: boolean;
@@ -166,7 +145,7 @@ interface RevisionFormProps {
 		file: File | null;
 		authors: Author[];
 		keywords: string[];
-	}) => Promise<void>;
+	}) => void;
 }
 
 function RevisionForm({
@@ -179,14 +158,14 @@ function RevisionForm({
 	isFileFormat,
 	acceptString,
 	maxFileSize,
-	enableKeywords,
-	maxKeywords,
+	limits,
 	extractionEnabled,
 	isSubmitting,
 	isConditional,
 	onSubmit,
 }: RevisionFormProps) {
 	const [file, setFile] = useState<File | null>(null);
+	const schema = buildRevisionFormSchema(limits, isFileFormat);
 
 	const form = useAppForm({
 		defaultValues: {
@@ -196,12 +175,12 @@ function RevisionForm({
 			authors: initialAuthors,
 			keywords: initialKeywords,
 		},
-		validators: { onChange: revisionFormSchema, onSubmit: revisionFormSchema },
+		validators: { onChange: schema, onSubmit: schema },
 		onSubmit: ({ value }) => onSubmit({ ...value, file }),
 	});
+	useUnsavedGuard(() => form.state.isDirty || !!file);
 
 	const authors = useSelector(form.store, (s) => s.values.authors);
-	const keywords = useSelector(form.store, (s) => s.values.keywords);
 	const title = useSelector(form.store, (s) => s.values.title);
 	const submissionAttempts = useSelector(
 		form.store,
@@ -247,33 +226,7 @@ function RevisionForm({
 									isExtracting={isExtracting}
 								/>
 								<Label>Document *</Label>
-								{currentFile && !file && (
-									<div className="border-border/50 bg-muted/30 flex items-center gap-3 rounded-lg border p-3">
-										<IconFile className="text-primary-ink size-5" />
-										<div className="min-w-0 flex-1">
-											<p className="truncate text-sm font-medium">
-												{currentFile.originalName}
-											</p>
-											<p className="text-muted-foreground text-xs">
-												Current file
-											</p>
-										</div>
-										<Button
-											asChild
-											className="gap-2"
-											size="sm"
-											variant="outline"
-										>
-											<a
-												data-testid="file-download-button"
-												href={`/api/files/${currentFile.id}`}
-											>
-												<IconDownload className="size-4" />
-												Download
-											</a>
-										</Button>
-									</div>
-								)}
+								{currentFile && !file && <CurrentFileCard file={currentFile} />}
 								<FileDropzone
 									accept={acceptString}
 									maxSize={maxFileSize}
@@ -307,7 +260,7 @@ function RevisionForm({
 							)}
 						</form.Field>
 
-						{enableKeywords && (
+						{limits.enableKeywords && (
 							<div className="space-y-4">
 								<div className="flex items-center gap-3">
 									<IconTags className="text-muted-foreground size-5" />
@@ -316,11 +269,27 @@ function RevisionForm({
 									</h2>
 								</div>
 								<div className="bg-muted/30 rounded-lg border p-3">
-									<KeywordsInput
-										maxKeywords={maxKeywords}
-										onChange={(next) => form.setFieldValue("keywords", next)}
-										value={keywords}
-									/>
+									<form.Field name="keywords">
+										{(field) => (
+											<>
+												<KeywordsInput
+													maxKeywords={limits.maxKeywords}
+													onChange={field.handleChange}
+													value={field.state.value}
+												/>
+												<FieldError
+													errors={
+														isFieldErrorVisible(
+															field.state.meta,
+															submissionAttempts,
+														)
+															? field.state.meta.errors
+															: undefined
+													}
+												/>
+											</>
+										)}
+									</form.Field>
 								</div>
 							</div>
 						)}

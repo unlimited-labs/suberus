@@ -98,7 +98,6 @@ export function usePrintExport({
 
 	const download = useMutation({
 		mutationFn: () => downloadFile(format, options, fileName),
-		onError: (error) => toast.error(getErrorMessage(error)),
 	});
 
 	const set = <K extends keyof PrintOptions>(key: K, value: PrintOptions[K]) =>

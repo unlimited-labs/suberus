@@ -1,3 +1,4 @@
+import path from "node:path"
 import { test as base, expect as baseExpect, type TestRunContext, type CleanupContext } from "../helpers/base-fixtures"
 import { expect } from "@playwright/test"
 import { type Page, type Locator } from "@playwright/test"
@@ -8,6 +9,16 @@ export { ADMIN_USER, TEST_USER, UNVERIFIED_USER, ADMIN_VERIFY_TEST_USER, EDITOR_
 export async function loginAsAdmin(page: Page) {
 	const { ADMIN_USER } = await import("../helpers/test-users")
 	await loginAs(page, ADMIN_USER)
+}
+
+export const ADMIN_FIXTURES = path.resolve("e2e/admin/fixtures")
+
+export async function uploadTemplate(page: Page, name: string, file: string) {
+	await page.getByTestId("upload-template-button").click()
+	await page.getByTestId("template-name-input").fill(name)
+	await page.getByTestId("template-file-input").setInputFiles(path.join(ADMIN_FIXTURES, file))
+	await page.getByTestId("template-upload-submit").click()
+	await expect(page.getByTestId("template-name-input")).toBeHidden()
 }
 
 export class AdminSubmissionsPage {
@@ -78,7 +89,8 @@ export class AdminUsersPage {
 	}
 
 	async selectUser(user: { email: string; firstName: string; lastName: string }) {
-		const row = this.page.getByTestId("user-row").filter({ visible: true, has: this.page.locator(`text="${user.email}"`) })
+		// Searched, not scanned: other specs leave users behind and the list is paged.
+		const row = await this.getRowByEmail(user)
 		await expect(row).toBeVisible({ timeout: 10000 })
 		const checkbox = row.getByRole("checkbox")
 		await checkbox.check()
@@ -157,7 +169,7 @@ export class UserDetailPage {
 		this.actionsMenuButton = page.getByRole("button", { name: "Actions menu" })
 		this.changeRoleButton = page.getByRole("menuitem", { name: "Change Role" })
 		this.deactivateButton = page.getByRole("menuitem", { name: "Deactivate" })
-		this.activateButton = page.getByRole("menuitem", { name: "Activate" })
+		this.activateButton = page.getByRole("menuitem", { name: "Activate", exact: true })
 		this.markAsPaidButton = page.getByRole("button", { name: "Mark as Paid" })
 		this.feeStatusPaid = page.getByText("Fee Paid")
 		this.feeSummary = page.getByTestId("fee-summary")

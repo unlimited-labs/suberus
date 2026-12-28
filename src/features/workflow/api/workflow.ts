@@ -9,17 +9,18 @@ import {
 	confirmConditionsMet,
 	deskAcceptSubmission,
 	deskRejectSubmission,
-	executeSubmissionTransition,
-	exhibitorGuard,
+	refuseUndecidable,
 	overrideDecision,
 	submitEditorDecision,
+} from "@/features/workflow/server/decisions";
+import {
+	executeSubmissionTransition,
 	withdrawSubmission,
 } from "@/features/workflow/server/workflow";
 import {
 	deskDecisionInput,
 	editorDecisionInput,
 } from "@/features/workflow/validations";
-import { prisma } from "@/shared/server/db.server";
 
 export const withdrawSubmissionFn = createServerFn({ method: "POST" })
 	.middleware([authMiddleware])
@@ -30,27 +31,14 @@ export const withdrawSubmissionFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const result = await withdrawSubmission(
-			data.submissionId,
-			context.user.id,
-			data.reason,
-		);
-		// Keep the exhibitor application in sync when its linked presentation
-		// is withdrawn outside the exhibitor panel
-		if (result.success) {
-			await prisma.exhibitor.updateMany({
-				where: { submissionId: data.submissionId, status: "PENDING" },
-				data: { status: "WITHDRAWN" },
-			});
-		}
-		return result;
+		return withdrawSubmission(data.submissionId, context.user.id, data.reason);
 	});
 
 export const deskAcceptFn = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(deskDecisionInput)
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const blocked = await exhibitorGuard(data.submissionId);
+		const blocked = await refuseUndecidable(data.submissionId);
 		if (blocked) return blocked;
 		return deskAcceptSubmission(
 			data.submissionId,
@@ -63,7 +51,7 @@ export const deskRejectFn = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(deskDecisionInput)
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const blocked = await exhibitorGuard(data.submissionId);
+		const blocked = await refuseUndecidable(data.submissionId);
 		if (blocked) return blocked;
 		return deskRejectSubmission(
 			data.submissionId,
@@ -76,6 +64,8 @@ export const submitEditorDecisionFn = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator(editorDecisionInput.extend({ submissionId: z.uuid() }))
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
+		const blocked = await refuseUndecidable(data.submissionId);
+		if (blocked) return blocked;
 		return submitEditorDecision(
 			data.submissionId,
 			context.user.id,
@@ -106,7 +96,7 @@ export const editorOverrideFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data, context }): Promise<TransitionResult> => {
-		const blocked = await exhibitorGuard(data.submissionId);
+		const blocked = await refuseUndecidable(data.submissionId);
 		if (blocked) return blocked;
 		return overrideDecision(data.submissionId, context.user.id, data.reasoning);
 	});

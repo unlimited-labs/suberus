@@ -1,17 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { userDashboardQueryOptions } from "@/features/dashboard/api/user-dashboard";
+import { ensureSubmissionFormData } from "@/features/submissions/api/submission-form-data";
 import { mySubmissionsQueryOptions } from "@/features/submissions/api/submissions";
-import {
-	ensureSubmissionCreateData,
-	SubmissionCreateView,
-} from "@/features/submissions/components/form/submission-create-view";
+import { SubmissionCreateView } from "@/features/submissions/components/form/submission-create-view";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 
 export const Route = createFileRoute("/_app/submissions/new")({
 	staticData: { title: "New submission" },
 	loader: async ({ context }) => {
-		await ensureSubmissionCreateData(context.queryClient);
+		await ensureSubmissionFormData(context.queryClient);
 	},
 	component: NewSubmissionPage,
 });
@@ -30,7 +28,11 @@ function NewSubmissionPage() {
 				queryKey: userDashboardQueryOptions().queryKey,
 			}),
 		]);
-		navigate({ to: "/submissions/$id", params: { id: createdId } });
+		navigate({
+			to: "/submissions/$id",
+			params: { id: createdId },
+			ignoreBlocker: true,
+		});
 	};
 
 	return (

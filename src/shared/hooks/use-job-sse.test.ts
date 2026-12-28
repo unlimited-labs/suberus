@@ -6,8 +6,9 @@ import { useJobSSE } from "./use-job-sse";
 class MockEventSource {
 	url: string;
 	onmessage: ((event: MessageEvent) => void) | null = null;
-	onerror: (() => void) | null = null;
 	onopen: (() => void) | null = null;
+	readonly CLOSED = 2;
+	readyState = 0;
 	closed = false;
 	private listeners = new Map<string, EventListener[]>();
 
@@ -26,6 +27,16 @@ class MockEventSource {
 
 	close() {
 		this.closed = true;
+		this.readyState = this.CLOSED;
+	}
+
+	/** No data: the connection broke. The browser retries unless readyState is CLOSED. */
+	simulateError(readyState: number, data?: Record<string, unknown>) {
+		this.readyState = readyState;
+		const event = data
+			? new MessageEvent("error", { data: JSON.stringify(data) })
+			: new Event("error");
+		for (const listener of this.listeners.get("error") ?? []) listener(event);
 	}
 
 	simulateMessage(data: Record<string, unknown>) {
@@ -147,6 +158,45 @@ describe("useJobSSE", () => {
 
 		expect(oldES!.closed).toBe(true);
 		await vi.waitFor(() => expect(mockES).not.toBe(oldES));
+	});
+
+	it("keeps the stream open after a network drop and picks up the result", async () => {
+		const { result } = renderHook(() => useJobSSE("test-123"));
+		await vi.waitFor(() => expect(mockES).not.toBeNull());
+		const running = { stage: "ai", current: 0, total: 1, error: null };
+		act(() => mockES!.simulateMessage({ ...running, status: "running" }));
+
+		act(() => mockES!.simulateError(0));
+		expect(mockES!.closed).toBe(false);
+		expect(result.current).toMatchObject({
+			status: "running",
+			connected: false,
+		});
+
+		act(() => mockES!.simulateMessage({ ...running, status: "done" }));
+		expect(result.current.status).toBe("done");
+	});
+
+	it("ends in an error when the browser gives the stream up", async () => {
+		const { result } = renderHook(() => useJobSSE("test-123"));
+		await vi.waitFor(() => expect(mockES).not.toBeNull());
+
+		act(() => mockES!.simulateError(2));
+		expect(result.current).toMatchObject({
+			status: "error",
+			error: "Lost connection to the server",
+			connected: false,
+		});
+	});
+
+	it("closes on an error reported by the server and shows its reason", async () => {
+		const { result } = renderHook(() => useJobSSE("test-123"));
+		await vi.waitFor(() => expect(mockES).not.toBeNull());
+
+		act(() => mockES!.simulateError(1, { error: "Job not found" }));
+		expect(result.current.status).toBe("error");
+		expect(result.current.error).toBe("Job not found");
+		expect(mockES!.closed).toBe(true);
 	});
 
 	it("closes EventSource on unmount", async () => {

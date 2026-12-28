@@ -10,8 +10,7 @@ export const Route = createFileRoute("/api/documents/resign")({
 		middleware: [adminRequestMiddleware],
 		handlers: {
 			POST: async () => {
-				const { count } = await resignSignedDocuments();
-				return Response.json({ count });
+				return Response.json(await resignSignedDocuments());
 			},
 		},
 	},

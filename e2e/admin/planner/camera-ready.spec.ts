@@ -11,6 +11,7 @@ import {
 } from "../../helpers/test-db";
 import { getDefaultSetting } from "@/features/settings/defaults";
 import type { SubmissionTypeConfig } from "@/features/settings/types";
+import { SubmissionStatus } from "@/generated/prisma/enums";
 import { expect, isoDay, resetPlannerProgramDefaults, test } from "./fixtures";
 
 const PDF = Buffer.from("%PDF-1.4\n% camera-ready\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
@@ -54,6 +55,7 @@ async function seedPresentation(testRunId: string) {
 	const submission = await createSubmission({
 		testRunId,
 		title: "Camera Ready Talk",
+		status: SubmissionStatus.ACCEPTED,
 		content: "Abstract body for the camera-ready talk.",
 		authorData: { firstName: "Ada", lastName: "Lovelace" },
 		keywords: ["thermodynamics"],
@@ -189,6 +191,44 @@ test.describe.serial("Camera-ready", () => {
 
 		await setSchedulePublished(false);
 		expect((await page.request.get(crUrl(slotId))).status()).toBe(404);
+	});
+
+	test("a cancelled talk hides its file and abstract, not its authors", async ({
+		page,
+		publicProgramPage,
+		testRun,
+	}) => {
+		const { submission, slotId } = await seedPresentation(testRun.testRunId);
+		const db = getPrisma();
+		const { sequentialNumber } = await db.submission.findUniqueOrThrow({
+			where: { id: submission.id },
+			select: { sequentialNumber: true },
+		});
+
+		await page.goto(`/admin/submissions/${submission.id}`);
+		await page.getByTestId("camera-ready-input").setInputFiles({
+			name: "document.pdf",
+			mimeType: "application/pdf",
+			buffer: PDF,
+		});
+		await expect(page.getByText("document.pdf")).toBeVisible({ timeout: 15000 });
+		expect((await page.request.get(crUrl(slotId))).status()).toBe(200);
+
+		await db.presentationSlot.update({
+			where: { id: slotId },
+			data: { cancelled: true },
+		});
+		expect((await page.request.get(crUrl(slotId))).status()).toBe(404);
+		expect((await page.request.get(`/s/${sequentialNumber}`)).status()).toBe(404);
+
+		await publicProgramPage.goto();
+		await publicProgramPage.openFirstPresentation();
+		const preview = page.getByTestId("presentation-preview");
+		await expect(preview).toContainText("Lovelace");
+		await expect(page.getByTestId("camera-ready-download")).toHaveCount(0);
+		await expect(
+			page.getByText("Abstract body for the camera-ready talk."),
+		).toHaveCount(0);
 	});
 
 	test("a non-PDF upload is rejected and stores nothing", async ({

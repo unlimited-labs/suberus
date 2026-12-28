@@ -11,7 +11,8 @@ export interface FormulaInputProps
 	extends Omit<ComponentProps<"input">, "value" | "onChange"> {
 	value: string;
 	onValueChange: (value: string) => void;
-	evaluate: (expr: string) => number;
+	/** null marks the field as unreadable. */
+	evaluate: (expr: string) => number | null;
 	format: (value: number) => string;
 	showResult?: boolean;
 	resultTestId?: string;
@@ -36,6 +37,7 @@ export function FormulaInput({
 	...props
 }: FormulaInputProps) {
 	const formula = isFormula(value);
+	const result = evaluate(value);
 	const Icon = formula ? IconMathFunction : IconCoins;
 	return (
 		<InputGroup className={cn("w-44", className)}>
@@ -48,6 +50,7 @@ export function FormulaInput({
 				/>
 			</InputGroupAddon>
 			<InputGroupInput
+				aria-invalid={result === null}
 				type="text"
 				inputMode="decimal"
 				value={value}
@@ -55,13 +58,13 @@ export function FormulaInput({
 				className={cn("text-right tabular-nums", inputClassName)}
 				{...props}
 			/>
-			{showResult && formula ? (
+			{showResult && formula && result !== null ? (
 				<InputGroupAddon align="inline-end">
 					<span
 						className="text-xs tabular-nums text-muted-foreground"
 						data-testid={resultTestId}
 					>
-						= {format(evaluate(value))}
+						= {format(result)}
 					</span>
 				</InputGroupAddon>
 			) : null}

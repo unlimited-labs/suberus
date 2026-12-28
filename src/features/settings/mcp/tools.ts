@@ -1,13 +1,13 @@
 import { z } from "zod";
 import {
-	MCP_SCOPE_CONFERENCE_READ,
-	MCP_SCOPE_CONFERENCE_WRITE,
-} from "@/features/mcp/scopes";
-import {
 	getConferenceSettings,
 	updateConferenceSettings,
 } from "@/features/settings/server/conference";
 import { conferenceSettingsPatch } from "@/features/settings/validations";
+import {
+	MCP_SCOPE_CONFERENCE_READ,
+	MCP_SCOPE_CONFERENCE_WRITE,
+} from "@/shared/lib/mcp-scopes";
 import {
 	ADMIN_AND_EDITOR,
 	defineTool,

@@ -1,6 +1,7 @@
 import { PromisePool, type PromisePoolError } from "@supercharge/promise-pool";
 import { differenceInMinutes } from "date-fns";
 import { env } from "@/env";
+import type { Prisma } from "@/generated/prisma/client";
 import { logger } from "@/logger.ts";
 import { clientSafeMessage } from "@/shared/errors/sanitize";
 import { prisma } from "@/shared/server/db.server";
@@ -16,6 +17,7 @@ import {
 	type ProposedSession,
 } from "./autoplan-types";
 import { embedSubmissions } from "./embeddings";
+import { getScheduleState } from "./schedule";
 import { authorKey } from "./schedule-issues";
 
 const LABEL_MAX_ABSTRACT_CHARS = 1500;
@@ -25,6 +27,13 @@ const LABEL_SYSTEM_PROMPT = `You name academic conference sessions. Given a list
 
 const CLUSTER_API_TIMEOUT_MS = 60_000;
 const CLUSTER_API_TOLERANCE = 1;
+
+const PLANNABLE = {
+	status: "ACCEPTED",
+	type: "ABSTRACT",
+} satisfies Prisma.SubmissionWhereInput;
+const PARKED_ORDER = 1_000_000;
+const APPLY_TIMEOUT_MS = 60_000;
 
 type AutoplanSubmission = {
 	id: string;
@@ -97,18 +106,18 @@ async function callClusterApi(
 	return (await res.json()) as ClusterApiResponse;
 }
 
-async function loadAutoplanInputs(jobId: string): Promise<{
+export async function loadAutoplanInputs(jobId: string): Promise<{
 	submissions: AutoplanSubmission[];
 	sessions: AutoplanSession[];
 }> {
 	await reportStage(jobId, "loading", 0);
 
 	const sessions = await prisma.programSession.findMany({
-		// applyAutoPlan wipes and retitles every target session, so sessions holding
-		// a hand-placed invited talk are left out entirely.
+		// applyAutoPlan refills and retitles every target session, so one holding a
+		// talk it does not plan is left out entirely.
 		where: {
 			untimedSlots: false,
-			presentations: { none: { submission: { type: "INVITED" } } },
+			presentations: { every: { submission: PLANNABLE } },
 		},
 		select: {
 			id: true,
@@ -121,19 +130,14 @@ async function loadAutoplanInputs(jobId: string): Promise<{
 	});
 
 	if (sessions.length === 0) {
-		throw new Error(
-			"No program sessions exist — create session scaffold first",
-		);
+		throw new Error("No session to fill — create empty sessions first");
 	}
 
 	const sessionIds = sessions.map((s) => s.id);
 	const submissions = await prisma.submission.findMany({
-		// Only slots inside a target session are wiped by applyAutoPlan; a
-		// submission parked anywhere else keeps its slot, so re-proposing it would
-		// hit the unique submissionId on create.
+		// A submission scheduled outside the target sessions stays where it is.
 		where: {
-			status: "ACCEPTED",
-			type: "ABSTRACT",
+			...PLANNABLE,
 			OR: [
 				{ presentationSlot: { is: null } },
 				{ presentationSlot: { is: { sessionId: { in: sessionIds } } } },
@@ -299,8 +303,7 @@ export async function runAutoPlan(jobId: string): Promise<AutoPlanProposal> {
 
 export interface ApplyResult {
 	sessionsUpdated: number;
-	slotsCreated: number;
-	slotsDeleted: number;
+	slotsPlaced: number;
 }
 
 /**
@@ -331,84 +334,90 @@ async function loadApplicableProposal(
 	return AutoPlanProposalSchema.parse(row.data);
 }
 
+/** The proposal froze its inputs; what the organizer changed since must not be overwritten. */
+async function assertProposalCurrent(
+	tx: Prisma.TransactionClient,
+	sessionIds: string[],
+	submissionIds: string[],
+): Promise<void> {
+	const [unplanned, stillPlannable] = await Promise.all([
+		tx.presentationSlot.count({
+			where: {
+				sessionId: { in: sessionIds },
+				submissionId: { notIn: submissionIds },
+			},
+		}),
+		tx.submission.count({
+			where: { id: { in: submissionIds }, ...PLANNABLE },
+		}),
+	]);
+	if (unplanned > 0) {
+		throw new Error(
+			"A session in this proposal now holds a talk that is not in the plan — re-run the autoplanner",
+		);
+	}
+	if (stillPlannable !== submissionIds.length) {
+		throw new Error(
+			"A submission in this proposal is no longer accepted — re-run the autoplanner",
+		);
+	}
+}
+
 export async function applyAutoPlan(jobId: string): Promise<ApplyResult> {
+	if ((await getScheduleState()).status === "PUBLISHED") {
+		throw new Error("Unpublish the program before applying an automatic plan");
+	}
 	const proposal = await loadApplicableProposal(jobId);
 	const sessionIds = proposal.sessions.map((s) => s.sessionId);
 	const submissionIds = proposal.sessions.flatMap((s) =>
 		s.presentations.map((p) => p.submissionId),
 	);
 
-	const result = await prisma.$transaction(async (tx) => {
-		// The proposal froze its targets; an invited talk added since would be
-		// wiped by the delete below. Refuse rather than destroy it.
-		const invited = await tx.presentationSlot.count({
-			where: {
-				sessionId: { in: sessionIds },
-				submission: { type: "INVITED" },
-			},
-		});
-		if (invited > 0) {
-			throw new Error(
-				"A session in this proposal now holds an invited talk — re-run the autoplanner",
-			);
-		}
+	const result = await prisma.$transaction(
+		async (tx) => {
+			await assertProposalCurrent(tx, sessionIds, submissionIds);
 
-		const doomed = {
-			OR: [
-				{ sessionId: { in: sessionIds } },
-				{ submissionId: { in: submissionIds } },
-			],
-		};
-		// Badges are an editorial choice about the talk, not about the slot, so they
-		// survive the re-plan that replaces the slot carrying them.
-		const badges = new Map(
-			(
-				await tx.presentationSlot.findMany({
-					where: { ...doomed, badgeId: { not: null } },
-					select: { submissionId: true, badgeId: true },
-				})
-			).map((slot) => [slot.submissionId, slot.badgeId]),
-		);
-
-		// Also by submissionId: a proposed talk moved out of a target session since
-		// the proposal would otherwise survive and break the unique submissionId.
-		const del = await tx.presentationSlot.deleteMany({ where: doomed });
-
-		let slotsCreated = 0;
-		for (const s of proposal.sessions) {
-			await tx.programSession.update({
-				where: { id: s.sessionId },
-				data: { title: s.proposedTitle },
+			// Orders are unique per session, checked row by row, so vacate the final range first.
+			await tx.presentationSlot.updateMany({
+				where: { submissionId: { in: submissionIds } },
+				data: { order: { increment: PARKED_ORDER } },
 			});
 
-			const sessionDurationMin = Math.max(
-				1,
-				differenceInMinutes(new Date(s.endAt), new Date(s.startAt)),
-			);
-			const durations = distributeDurations(
-				sessionDurationMin,
-				s.presentations.length,
-			);
-			if (durations.length === 0) continue;
+			for (const s of proposal.sessions) {
+				await tx.programSession.update({
+					where: { id: s.sessionId },
+					data: { title: s.proposedTitle },
+				});
 
-			await tx.presentationSlot.createMany({
-				data: s.presentations.map((p, i) => ({
-					sessionId: s.sessionId,
-					submissionId: p.submissionId,
-					order: i,
-					durationMin: durations[i],
-					badgeId: badges.get(p.submissionId) ?? null,
-				})),
-			});
-			slotsCreated += durations.length;
-		}
+				const durations = distributeDurations(
+					Math.max(
+						1,
+						differenceInMinutes(new Date(s.endAt), new Date(s.startAt)),
+					),
+					s.presentations.length,
+				);
+				for (const [order, p] of s.presentations.entries()) {
+					const placement = {
+						sessionId: s.sessionId,
+						order,
+						durationMin: durations[order],
+					};
+					// Reusing the row keeps favourites, badge and cancellation.
+					await tx.presentationSlot.upsert({
+						where: { submissionId: p.submissionId },
+						update: placement,
+						create: { ...placement, submissionId: p.submissionId },
+					});
+				}
+			}
 
-		return {
-			sessionsUpdated: proposal.sessions.length,
-			slotsCreated,
-			slotsDeleted: del.count,
-		};
-	});
+			return {
+				sessionsUpdated: proposal.sessions.length,
+				slotsPlaced: submissionIds.length,
+			};
+		},
+		{ timeout: APPLY_TIMEOUT_MS },
+	);
 
 	await prisma.autoplanProposal.update({
 		where: { jobId },
@@ -416,7 +425,7 @@ export async function applyAutoPlan(jobId: string): Promise<ApplyResult> {
 	});
 
 	logger.info(
-		`[autoplan] job ${jobId} applied: ${result.sessionsUpdated} sessions, -${result.slotsDeleted}/+${result.slotsCreated} slots`,
+		`[autoplan] job ${jobId} applied: ${result.sessionsUpdated} sessions, ${result.slotsPlaced} slots`,
 	);
 	return result;
 }

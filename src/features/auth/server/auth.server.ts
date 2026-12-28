@@ -28,13 +28,15 @@ import {
 	containsAccountData,
 	isLeakedPassword,
 } from "@/features/auth/server/password-policy";
+import { mayRegister } from "@/features/auth/server/registration-gate";
+import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
-import { MCP_SCOPES } from "@/features/mcp/scopes";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
 import { checkVatIdInBackground } from "@/features/settings/server/vat-id-check";
 import { UserRole } from "@/generated/prisma/client";
 import { logger } from "@/logger.ts";
+import { MCP_SCOPES } from "@/shared/lib/mcp-scopes";
 import {
 	BILLING_COLUMNS_IN_FORM,
 	contactInfoSchema,
@@ -155,6 +157,17 @@ async function passwordBeingSet(
 	return { password: data.newPassword, owner };
 }
 
+async function requireOpenRegistration(ctx: AuthHookContext): Promise<void> {
+	if (ctx.path !== "/sign-up/email") return;
+	const { data } = signUpBodySchema.safeParse(ctx.body);
+	if (data && !(await mayRegister(data.email))) {
+		throw new APIError("FORBIDDEN", {
+			code: "REGISTRATION_CLOSED",
+			message: "Registration is currently closed",
+		});
+	}
+}
+
 async function requireStrongPassword(ctx: AuthHookContext): Promise<void> {
 	const change = await passwordBeingSet(ctx);
 	if (!change) return;
@@ -195,14 +208,20 @@ async function noticeSecurityChange(ctx: AuthHookContext): Promise<void> {
 	if (session) sendSecurityNotice(authUserExtras(session.user), change);
 }
 
-/** Whoever registered an unverified account may not own its address: drop the
- * sign-in methods they planted that a password reset leaves in place. */
-async function dropPlantedCredentials(userId: string): Promise<void> {
-	await prisma.$transaction([
-		prisma.passkey.deleteMany({ where: { userId } }),
-		prisma.oauthAccessToken.deleteMany({ where: { userId } }),
-		prisma.oauthRefreshToken.deleteMany({ where: { userId } }),
-	]);
+/**
+ * Whoever knew the old password may have connected an assistant with it. On an
+ * account that was never verified they may also have planted a passkey.
+ */
+async function dropAccessGrantedBefore(user: {
+	id: string;
+	emailVerified: boolean;
+}): Promise<void> {
+	await prisma.$transaction(async (tx) => {
+		await revokeUserAccess(tx, user.id);
+		if (!user.emailVerified) {
+			await tx.passkey.deleteMany({ where: { userId: user.id } });
+		}
+	});
 }
 
 const mcpPlugins = env.MCP_ENABLED
@@ -233,6 +252,10 @@ const mcpPlugins = env.MCP_ENABLED
 				// insertOnly (the default) freezes allowedScopes at first boot, so a new
 				// scope would never reach the resource that intersects against it.
 				resourceSeedMode: "merge",
+				// Unset means any signed-in account may manage clients and resources over
+				// HTTP. Ours come from CIMD and connection.ts, which don't pass this check.
+				clientPrivileges: () => false,
+				resourcePrivileges: () => false,
 			}),
 			cimd({
 				fetchClientMetadataResource,
@@ -336,6 +359,7 @@ export const auth = betterAuth({
 	hooks: {
 		before: createAuthMiddleware(async (ctx) => {
 			await requireAccountSession(ctx);
+			await requireOpenRegistration(ctx);
 			await requireStrongPassword(ctx);
 		}),
 		after: createAuthMiddleware(async (ctx) => {
@@ -348,7 +372,7 @@ export const auth = betterAuth({
 		minPasswordLength: 10,
 		revokeSessionsOnPasswordReset: true,
 		onPasswordReset: async ({ user }) => {
-			if (!user.emailVerified) await dropPlantedCredentials(user.id);
+			await dropAccessGrantedBefore(user);
 			sendSecurityNotice(
 				authUserExtras(user),
 				"The password was set using a link sent by e-mail.",

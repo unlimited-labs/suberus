@@ -1,15 +1,14 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	changeSubmitterFn,
-	submissionKeys,
-} from "@/features/submissions/api/admin-submissions";
+import { changeSubmitterFn } from "@/features/submissions/api/admin-submissions";
 import {
 	filterPeople,
 	PersonPickerList,
 } from "@/features/submissions/components/admin/person-picker-list";
-import { adminUsersQueryOptions } from "@/features/users/api/users";
+import { submissionKeys } from "@/features/workflow/submission-keys";
+import { orThrow } from "@/shared/lib/error-message";
+import { personName } from "@/shared/lib/person-name";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -24,11 +23,23 @@ import { Label } from "@/shared/ui/label";
 
 const MAX_RESULTS = 20;
 
+interface SubmitterCandidate {
+	id: string;
+	firstName: string | null;
+	lastName: string | null;
+	email: string;
+	affiliation: string | null;
+	role: string;
+	isActive: boolean;
+}
+
 interface ChangeSubmitterDialogProps {
 	submissionId: string;
 	submissionTitle: string;
 	currentSubmitterId: string;
 	currentSubmitterName: string;
+	/** From the route: the user list belongs to another feature. */
+	users: { data?: SubmitterCandidate[]; isLoading: boolean };
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onChanged?: () => void;
@@ -39,24 +50,19 @@ export function ChangeSubmitterDialog({
 	submissionTitle,
 	currentSubmitterId,
 	currentSubmitterName,
+	users,
 	open,
 	onOpenChange,
 	onChanged,
 }: ChangeSubmitterDialogProps) {
 	const queryClient = useQueryClient();
 	const [search, setSearch] = useState("");
-	const [pendingUserId, setPendingUserId] = useState<string | null>(null);
 
-	const { data: users = [], isLoading } = useQuery({
-		...adminUsersQueryOptions(),
-		enabled: open,
-	});
-
-	const rows = users
+	const rows = (users.data ?? [])
 		.filter((u) => u.isActive && u.id !== currentSubmitterId)
 		.map((u) => ({
 			id: u.id,
-			name: `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim(),
+			name: personName(u),
 			email: u.email,
 			affiliation: u.affiliation,
 			badges: (
@@ -67,27 +73,18 @@ export function ChangeSubmitterDialog({
 		}));
 	const candidates = filterPeople(rows, search).slice(0, MAX_RESULTS);
 
-	async function handleSelect(userId: string) {
-		setPendingUserId(userId);
-		try {
-			const result = await changeSubmitterFn({
-				data: { submissionId, userId },
+	const change = useMutation({
+		mutationFn: (userId: string) =>
+			orThrow(changeSubmitterFn({ data: { submissionId, userId } })),
+		onSuccess: async () => {
+			toast.success("Submitter changed");
+			await queryClient.invalidateQueries({
+				queryKey: submissionKeys.one(submissionId),
 			});
-			if (result.success) {
-				toast.success("Submitter changed");
-				await queryClient.invalidateQueries({
-					queryKey: submissionKeys.one(submissionId),
-				});
-				onChanged?.();
-				onOpenChange(false);
-			} else {
-				toast.error(result.error || "Failed to change submitter");
-			}
-		} catch (_error) {
-			toast.error("Failed to change submitter");
-		}
-		setPendingUserId(null);
-	}
+			onChanged?.();
+			onOpenChange(false);
+		},
+	});
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
@@ -119,11 +116,11 @@ export function ChangeSubmitterDialog({
 							actionLabel="Make submitter"
 							emptyLabel="No users found"
 							emptySearchLabel="No users found matching search"
-							isLoading={isLoading}
+							isLoading={users.isLoading}
 							onSearchChange={setSearch}
-							onSelect={handleSelect}
+							onSelect={(userId) => change.mutate(userId)}
 							optionTestId="submitter-option"
-							pendingId={pendingUserId}
+							pendingId={change.isPending ? change.variables : null}
 							rows={candidates}
 							search={search}
 						/>

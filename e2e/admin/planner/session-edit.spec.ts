@@ -53,6 +53,47 @@ test.describe.serial("Planner — Session editor", () => {
 			.toBe(`${testRun.testRunId}_Renamed`);
 	});
 
+	test("draws a 90-minute session on the grid", async ({
+		plannerPage,
+		testRun,
+	}) => {
+		const roomId = await createRoom(testRun.testRunId, "Draw Room");
+		await plannerPage.goto();
+		const day = isoDay(0, 0).toISOString().slice(0, 10);
+		const row = (hour: string) =>
+			plannerPage.page.getByTestId(
+				`vertical-cell-${day}-${hour}-00-resource-${roomId}`,
+			);
+		await row("10").scrollIntoViewIfNeeded();
+		const from = await row("09").boundingBox();
+		const to = await row("10").boundingBox();
+		if (!from || !to) throw new Error("missing bounding box");
+
+		const { mouse } = plannerPage.page;
+		const x = from.x + from.width / 2;
+		await mouse.move(x, from.y + 3);
+		await mouse.down();
+		await mouse.move(x, to.y + to.height * 0.4, { steps: 10 });
+		await mouse.up();
+
+		await expect(plannerPage.createEventDialog).toBeVisible();
+		await expect(
+			plannerPage.page.getByTestId("create-event-start"),
+		).toHaveValue(`${day}T09:00`);
+		const title = `${testRun.testRunId}_Drawn`;
+		await plannerPage.page.getByTestId("create-event-title").fill(title);
+		await plannerPage.page.getByTestId("create-event-submit").click();
+		await expect(plannerPage.createEventDialog).toBeHidden();
+
+		const session = await getPrisma().programSession.findFirstOrThrow({
+			where: { title },
+		});
+		expect(session.roomId).toBe(roomId);
+		expect(session.endAt.getTime() - session.startAt.getTime()).toBe(
+			90 * 60_000,
+		);
+	});
+
 	test("changes duration via editor", async ({ plannerPage, testRun }) => {
 		const roomId = await createRoom(testRun.testRunId, "Room B");
 		const start = isoDay(0, 13);
@@ -170,6 +211,52 @@ test.describe.serial("Planner — Session editor", () => {
 		await expect.poll(slotOrder, { timeout: 10000 }).toBe(1);
 	});
 
+	test("moves a talk to another session, keeping its slot", async ({
+		plannerPage,
+		testRun,
+		cleanup,
+	}) => {
+		const talk = await createSubmission({
+			testRunId: testRun.testRunId,
+			title: "Movable Talk",
+			status: SubmissionStatus.ACCEPTED,
+			type: SubmissionType.ABSTRACT,
+		});
+		cleanup.track(talk.id);
+		const roomId = await createRoom(testRun.testRunId, "Room E");
+		const [fromId, toId] = await Promise.all(
+			[9, 13].map((hour) =>
+				createProgramSession({
+					testRunId: testRun.testRunId,
+					title: `Block ${hour}`,
+					startAt: isoDay(0, hour),
+					endAt: isoDay(0, hour + 2),
+					roomId,
+				}),
+			),
+		);
+		const slotId = await addPresentationToSession(fromId, talk.id, {
+			order: 0,
+		});
+
+		await plannerPage.goto();
+		await plannerPage.openSessionEditor(fromId);
+		await plannerPage.page.getByTestId(`presentation-move-${slotId}`).click();
+		await plannerPage.page
+			.getByTestId(`presentation-move-target-${toId}`)
+			.click();
+
+		const db = getPrisma();
+		await expect
+			.poll(
+				async () =>
+					(await db.presentationSlot.findUnique({ where: { id: slotId } }))
+						?.sessionId,
+				{ timeout: 10000 },
+			)
+			.toBe(toId);
+	});
+
 	test("deletes session from editor", async ({ plannerPage, testRun }) => {
 		const roomId = await createRoom(testRun.testRunId, "Room C");
 		const sessionId = await createProgramSession({
@@ -183,6 +270,7 @@ test.describe.serial("Planner — Session editor", () => {
 		await plannerPage.goto();
 		await plannerPage.openSessionEditor(sessionId);
 		await plannerPage.page.getByTestId("session-editor-delete").click();
+		await plannerPage.confirmDelete("Delete session");
 
 		const db = getPrisma();
 		await expect

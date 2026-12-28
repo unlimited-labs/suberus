@@ -1,5 +1,6 @@
 import { IconUsers } from "@tabler/icons-react";
 import { formatDurationMin } from "@/features/planner/tz-datetime";
+import { personName } from "@/shared/lib/person-name";
 import { formatClockTime } from "@/shared/lib/zoned";
 import type { SessionItem } from "./planner-item";
 
@@ -48,9 +49,7 @@ export function MobileSessionRow({ item, timezone, onClick }: Props) {
 				{item.chairs.length > 0 && (
 					<div className="text-muted-foreground mt-1 flex items-center gap-1 text-[11px]">
 						<IconUsers size={10} />
-						{item.chairs
-							.map((c) => `${c.firstName} ${c.lastName}`.trim())
-							.join(", ")}
+						{item.chairs.map((c) => personName(c) || "Unknown").join(", ")}
 					</div>
 				)}
 			</div>

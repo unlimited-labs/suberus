@@ -59,6 +59,20 @@ describe("FormulaInput", () => {
 		expect(queryByTestId("result")).toBeNull();
 	});
 
+	it("marks a value that cannot be read instead of showing a result", () => {
+		const { getByRole, queryByTestId } = render(
+			<FormulaInput
+				value="2*"
+				onValueChange={() => {}}
+				evaluate={() => null}
+				format={String}
+				resultTestId="result"
+			/>,
+		);
+		expect(getByRole("textbox").getAttribute("aria-invalid")).toBe("true");
+		expect(queryByTestId("result")).toBeNull();
+	});
+
 	it("omits the result when showResult is false", () => {
 		const { queryByTestId } = render(
 			<FormulaInput

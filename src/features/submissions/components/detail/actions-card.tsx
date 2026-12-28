@@ -1,14 +1,14 @@
 import { IconEdit, IconSend, IconX } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
-	mySubmissionsQueryOptions,
-	submissionDetailQueryOptions,
+	invalidateSubmissionCaches,
 	submitDraftFn,
 } from "@/features/submissions/api/submissions";
 import type { SubmissionStatus } from "@/generated/prisma/enums";
+import { orThrow } from "@/shared/lib/error-message";
 import { Button } from "@/shared/ui/button";
 import { SectionCard } from "@/shared/ui/section-card";
 import { WithdrawDialog } from "./withdraw-dialog";
@@ -28,7 +28,6 @@ export function ActionsCard({
 }: ActionsCardProps) {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const [isLoading, setIsLoading] = useState(false);
 	const [withdrawOpen, setWithdrawOpen] = useState(false);
 
 	const handleEdit = () =>
@@ -36,36 +35,18 @@ export function ActionsCard({
 	const handleRevise = () =>
 		navigate({ to: "/submissions/$id/revise", params: { id: submissionId } });
 
-	const handleSubmit = async () => {
-		setIsLoading(true);
-		try {
-			const result = await submitDraftFn({
-				data: { submissionId },
-			});
-			if (result.success) {
-				toast.success("Submission submitted");
-				await Promise.all([
-					queryClient.invalidateQueries({
-						queryKey: submissionDetailQueryOptions(submissionId).queryKey,
-					}),
-					queryClient.invalidateQueries({
-						queryKey: mySubmissionsQueryOptions().queryKey,
-					}),
-				]);
-				navigate({ to: "/submissions/$id", params: { id: submissionId } });
-			} else {
-				toast.error(result.error ?? "Submit failed");
-			}
-		} catch {
-			toast.error("Submit failed");
-		}
-		setIsLoading(false);
-	};
+	const submit = useMutation({
+		mutationFn: () => orThrow(submitDraftFn({ data: { submissionId } })),
+		onSuccess: async () => {
+			toast.success("Submission submitted");
+			await invalidateSubmissionCaches(queryClient, submissionId);
+		},
+	});
 
 	const withdrawButton = (
 		<Button
 			className="w-full gap-2"
-			disabled={isLoading}
+			disabled={submit.isPending}
 			onClick={() => setWithdrawOpen(true)}
 			variant="destructive"
 		>
@@ -81,7 +62,7 @@ export function ActionsCard({
 					<>
 						<Button
 							className="w-full gap-2"
-							disabled={isLoading}
+							disabled={submit.isPending}
 							onClick={handleEdit}
 							variant="outline"
 						>
@@ -90,8 +71,8 @@ export function ActionsCard({
 						</Button>
 						<Button
 							className="w-full gap-2"
-							disabled={isLoading}
-							onClick={handleSubmit}
+							disabled={submit.isPending}
+							onClick={() => submit.mutate()}
 						>
 							<IconSend className="size-4" />
 							Submit

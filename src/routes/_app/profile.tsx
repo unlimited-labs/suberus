@@ -4,7 +4,11 @@ import {
 	IconMail,
 	IconUser,
 } from "@tabler/icons-react";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+	useMutation,
+	useQueryClient,
+	useSuspenseQuery,
+} from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -45,6 +49,7 @@ import {
 import { SurveyAnswersForm } from "@/features/survey/components/survey-answers-form";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useSession } from "@/shared/hooks/use-session";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { createAffiliation } from "@/shared/server/affiliations-fn";
 
@@ -52,27 +57,12 @@ export const Route = createFileRoute("/_app/profile")({
 	staticData: { title: "Profile" },
 	loader: async ({ context }) => {
 		const [, , , , registrationStatus] = await Promise.all([
-			context.queryClient.query({
-				...personalInfoQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...contactInfoQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...activeSurveyQuestionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...userSurveyAnswersQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, personalInfoQueryOptions()),
+			ensureLoaded(context.queryClient, contactInfoQueryOptions()),
+			ensureLoaded(context.queryClient, activeSurveyQuestionsQueryOptions()),
+			ensureLoaded(context.queryClient, userSurveyAnswersQueryOptions()),
 			getRegistrationStatusFn(),
-			context.queryClient.query({
-				...billingDetailsConfigQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, billingDetailsConfigQueryOptions()),
 		]);
 		return { contactConsentEnabled: registrationStatus.contactConsentEnabled };
 	},
@@ -98,6 +88,24 @@ function SettingsPage() {
 	const { user, refetch: refetchSession } = useSession();
 	const queryClient = useQueryClient();
 
+	const { mutateAsync: savePersonalInfo } = useMutation({
+		mutationFn: async ({ affiliation, ...data }: PersonalInfoFormData) => {
+			const name = affiliation?.trim();
+			const affiliationId = name
+				? (await createAffiliation({ data: { name } })).id
+				: "";
+			await updatePersonalInfoFn({ data: { ...data, affiliationId } });
+		},
+		onSuccess: async () => {
+			await Promise.all([
+				queryClient.invalidateQueries(personalInfoQueryOptions()),
+				refetchSession(),
+			]);
+			toast.success("Personal information updated successfully");
+		},
+		meta: { errorMessage: "Failed to update personal information" },
+	});
+
 	const handleSaveSurvey = async (
 		answers: { questionId: string; value: string }[],
 	) => {
@@ -107,8 +115,8 @@ function SettingsPage() {
 				queryKey: userSurveyAnswersQueryOptions().queryKey,
 			});
 			toast.success("Survey preferences saved");
-		} catch {
-			toast.error("Failed to save survey preferences");
+		} catch (error) {
+			toast.error(getErrorMessage(error, "Failed to save survey preferences"));
 		}
 	};
 	const { data: personalInfo } = useSuspenseQuery(personalInfoQueryOptions());
@@ -132,38 +140,6 @@ function SettingsPage() {
 
 	if (!user) return null;
 	const contactBillingConfig = billingConfigFor(billingConfig, user.role);
-
-	const handlePersonalInfoSave = async (data: PersonalInfoFormData) => {
-		try {
-			let affiliationId: string | undefined;
-			if (data.affiliation?.trim()) {
-				const aff = await createAffiliation({
-					data: { name: data.affiliation.trim() },
-				});
-				affiliationId = aff.id;
-			}
-
-			await updatePersonalInfoFn({
-				data: {
-					firstName: data.firstName,
-					lastName: data.lastName,
-					title: data.title,
-					affiliationId: affiliationId ?? "",
-					orcid: data.orcid,
-					website: data.website,
-					linkedin: data.linkedin,
-				},
-			});
-			await Promise.all([
-				queryClient.invalidateQueries(personalInfoQueryOptions()),
-				refetchSession(),
-			]);
-			toast.success("Personal information updated successfully");
-		} catch (error) {
-			toast.error("Failed to update personal information");
-			throw error;
-		}
-	};
 
 	const handleContactInfoSave = async (
 		data: ContactInfoFormData,
@@ -190,11 +166,9 @@ function SettingsPage() {
 				toast.success("Contact information updated successfully");
 			}
 		} catch (error) {
-			const message =
-				error instanceof Error && error.message === "Incorrect password"
-					? error.message
-					: "Failed to update contact information";
-			toast.error(message);
+			toast.error(
+				getErrorMessage(error, "Failed to update contact information"),
+			);
 			throw error;
 		}
 	};
@@ -213,7 +187,7 @@ function SettingsPage() {
 					>
 						<PersonalInfoSection
 							initialData={personalInfo}
-							onSave={handlePersonalInfoSave}
+							onSave={savePersonalInfo}
 						/>
 					</SettingsSection>
 

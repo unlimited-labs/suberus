@@ -114,28 +114,8 @@ header.header {
 	background: color-mix(in oklab, var(--sl-color-gray-6) 45%, transparent);
 }
 
-/* ---------- Screenshot placeholders: make them read as real slots ---------- */
 .sl-markdown-content blockquote {
 	border-inline-start: 2px solid var(--sl-color-accent);
-}
-.sl-markdown-content blockquote:has(em) {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 8rem;
-	margin-block: 1.5rem;
-	border: 1px dashed var(--sl-color-gray-4);
-	border-radius: var(--app-radius);
-	background: repeating-linear-gradient(
-		45deg,
-		transparent,
-		transparent 10px,
-		color-mix(in oklab, var(--sl-color-gray-6) 40%, transparent) 10px,
-		color-mix(in oklab, var(--sl-color-gray-6) 40%, transparent) 20px
-	);
-	color: var(--sl-color-gray-3);
-	font-style: normal;
-	text-align: center;
 }
 
 /* ---------- Cards & buttons ---------- */

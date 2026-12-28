@@ -1,3 +1,4 @@
+import { personName } from "@/shared/lib/person-name";
 import { Badge } from "@/shared/ui/badge";
 import { SectionCard } from "@/shared/ui/section-card";
 import { InfoRow } from "./info-row";
@@ -8,7 +9,7 @@ interface ExhibitorContactCardProps {
 }
 
 export function ExhibitorContactCard({ user }: ExhibitorContactCardProps) {
-	const contactName = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim();
+	const contactName = personName(user);
 
 	return (
 		<div data-testid="exhibitor-contact">

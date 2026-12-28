@@ -46,7 +46,7 @@ export async function createInvitation(
 	rawEmail: string,
 	role: UserRole,
 	createdById: string,
-): Promise<{ success: boolean }> {
+): Promise<{ emailSent: boolean }> {
 	// better-auth lower-cases the address at sign-up, so invitations must match
 	// that form or the redeemer's email never equals the invited one.
 	const email = rawEmail.trim().toLowerCase();
@@ -76,7 +76,7 @@ export async function createInvitation(
 	const registrationUrl = `${env.APP_BASE_URL}/register?token=${token}`;
 	const roleName = roleLabels[role];
 
-	await sendEmail("INVITATION", email, {
+	const emailSent = await sendEmail("INVITATION", email, {
 		conferenceName,
 		roleName,
 		registrationUrl,
@@ -91,7 +91,7 @@ export async function createInvitation(
 		detail: activityDetail("INVITATION_CREATED", { email, role }),
 	});
 
-	return { success: true };
+	return { emailSent };
 }
 
 export async function cancelInvitation(

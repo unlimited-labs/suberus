@@ -1,3 +1,4 @@
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 
 // A duplicate name is a user error, but Prisma reports it as P2002 — which the
@@ -25,7 +26,7 @@ export async function getAllTracks(): Promise<TrackWithStats[]> {
 	const tracks = await prisma.conferenceTrack.findMany({
 		include: {
 			supervisor: {
-				select: { firstName: true, lastName: true },
+				select: { firstName: true, lastName: true, email: true },
 			},
 			_count: {
 				select: { submissions: true },
@@ -38,9 +39,8 @@ export async function getAllTracks(): Promise<TrackWithStats[]> {
 		id: track.id,
 		name: track.name,
 		supervisorId: track.supervisorId,
-		supervisorName: track.supervisor
-			? `${track.supervisor.firstName} ${track.supervisor.lastName}`.trim()
-			: null,
+		supervisorName:
+			personName(track.supervisor) || (track.supervisor?.email ?? null),
 		isActive: track.isActive,
 		submissionCount: track._count.submissions,
 	}));

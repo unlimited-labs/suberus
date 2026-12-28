@@ -18,7 +18,7 @@ import {
 	campaignSendInput,
 	sheetCampaignCreateInput,
 } from "@/features/bulk-email/validations";
-import { MCP_SCOPE_EMAIL_SEND } from "@/features/mcp/scopes";
+import { MCP_SCOPE_EMAIL_SEND } from "@/shared/lib/mcp-scopes";
 import { sheetMatchInput } from "@/shared/lib/sheet-mapping";
 import {
 	ADMIN_AND_EDITOR,
@@ -102,7 +102,7 @@ const getCampaignTool = defineTool({
 	name: "email_campaign_get",
 	title: "Get email campaign",
 	description:
-		"Fetch one campaign: subject, body, status, sent/failed counts and up to 200 recipient rows with their per-recipient delivery status.",
+		"Fetch one campaign: subject, body, status, sent/failed counts and up to 200 recipient rows, failed ones first, with their per-recipient delivery status.",
 	input: campaignIdInput,
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_EMAIL_SEND,

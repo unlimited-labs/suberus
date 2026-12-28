@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { personName } from "@/shared/lib/person-name";
 import type {
 	EmptyCellWarning,
 	MatchedRow,
@@ -86,9 +87,7 @@ export function nameDisagreements(
 ): NameDisagreement[] {
 	return rows.flatMap((matched) => {
 		if (matched.kind !== "user") return [];
-		const accountName = [matched.firstName, matched.lastName]
-			.filter(Boolean)
-			.join(" ");
+		const accountName = personName(matched);
 		if (!accountName) return [];
 		const cells = sheet.rows[matched.row] ?? [];
 		const haystack = fold(cells.join(" "));

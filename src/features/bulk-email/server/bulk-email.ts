@@ -1,4 +1,3 @@
-import { env } from "@/env.ts";
 import { createCampaignAnnouncement } from "@/features/announcements/server/from-campaign";
 import { campaignAnnouncementBody } from "@/features/announcements/server/sanitize";
 import type {
@@ -25,7 +24,6 @@ import { FUTURE_INSTANT_MESSAGE, isFutureInstant } from "@/shared/lib/schedule";
 import { prisma } from "@/shared/server/db.server";
 import { sendRawEmail } from "@/shared/server/email";
 import { createJobProgress, failJob } from "@/shared/server/job-progress";
-import { ensureQueueAndSend } from "@/shared/server/queue";
 import {
 	loadRecipientSnapshots,
 	loadSnapshotUsers,
@@ -39,7 +37,7 @@ import {
 	loadAttachmentBuffers,
 } from "./attachments";
 import { renderEmailContent } from "./bulk-email-render";
-import { campaignExpireSeconds } from "./bulk-email-status";
+import { enqueueCampaign } from "./campaign-job";
 
 export interface SaveDraftInput {
 	subject: string;
@@ -268,7 +266,13 @@ export async function getCampaign(id: string) {
 					error: true,
 					renderedSubject: true,
 				},
-				orderBy: [{ email: "asc" }, { id: "asc" }],
+				// Whoever has no mail comes first, and FAILED, the last of the enum, before PENDING.
+				orderBy: [
+					{ sentAt: { sort: "asc", nulls: "first" } },
+					{ status: "desc" },
+					{ email: "asc" },
+					{ id: "asc" },
+				],
 				take: RECIPIENT_PREVIEW_LIMIT,
 			},
 		},
@@ -533,19 +537,7 @@ export async function finalizeAndEnqueue(
 	});
 
 	try {
-		await ensureQueueAndSend(
-			"bulk-email",
-			{ campaignId: id, scheduledAt: scheduledAt ?? null },
-			{
-				retryLimit: 3,
-				retryDelay: 10,
-				expireInSeconds: campaignExpireSeconds(
-					campaign.totalRecipients,
-					env.BULK_EMAIL_DELAY_SECONDS,
-				),
-				startAfter,
-			},
-		);
+		await enqueueCampaign(id, scheduledAt);
 	} catch (error) {
 		await releaseToDraft(id, ["SCHEDULED", "QUEUED"]);
 		await failJob(jobProgressId, "Could not queue the campaign");

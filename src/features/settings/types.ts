@@ -29,6 +29,16 @@ export interface SubmissionTypeConfig {
 	enableAcknowledgment: boolean;
 }
 
+export interface SubmissionLimits {
+	minTitleLength: number;
+	maxTitleLength: number;
+	minAbstractLength: number;
+	maxAbstractLength: number;
+	minKeywords: number;
+	maxKeywords: number;
+	enableKeywords: boolean;
+}
+
 export interface ProgramQrSettings {
 	errorCorrectionLevel: "L" | "M" | "Q" | "H";
 	width: number;
@@ -102,8 +112,6 @@ export type AppSettingsMap = {
 	CONFERENCE_DATE_END: string;
 	SUBMISSION_DEADLINE: string;
 	SUBMISSIONS_LOCKED: boolean;
-	REVIEW_DEADLINE: string;
-	NOTIFICATION_DATE: string;
 	REGISTRATION_DEADLINE: string;
 	REGISTRATION_LOCKED: boolean;
 	CONTACT_EMAIL: string;

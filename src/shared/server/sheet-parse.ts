@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
 import { MAX_SHEET_ROWS, type Sheet } from "@/shared/lib/sheet-mapping";
+import { fileToBuffer } from "@/shared/server/form-upload";
+import { validateUpload } from "@/shared/server/validate-upload";
 
 type SheetCell = string | number | boolean | null | undefined;
 
@@ -86,4 +88,18 @@ export function parseSheetBuffer(buffer: Buffer): Sheet {
 	}
 
 	return { columns, rows, headerRow: headerIndex };
+}
+
+// A legacy .xls is a CFB container, which is all file-type can tell us; a
+// non-workbook that reaches parseSheetBuffer is rejected there.
+const SHEET_EXTENSIONS = ["xlsx", "cfb"] as const;
+const MAX_SHEET_BYTES = 5 * 1024 * 1024;
+
+export async function parseUploadedSheet(file: File): Promise<Sheet> {
+	const buffer = await fileToBuffer(file);
+	await validateUpload(buffer, {
+		allowedExtensions: SHEET_EXTENSIONS,
+		maxBytes: MAX_SHEET_BYTES,
+	});
+	return parseSheetBuffer(buffer);
 }

@@ -8,11 +8,12 @@ import type {
 	PublicProgramBreak,
 	PublicProgramSession,
 } from "@/features/planner/server/schedule";
+import { personName } from "@/shared/lib/person-name";
 import { cn } from "@/shared/lib/utils";
 import { formatClockTime } from "@/shared/lib/zoned";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { PresentationBadge } from "./presentation-badge";
-import { useProgramInteraction } from "./program-interaction";
+import { useProgramInteraction } from "./program-interaction-context";
 import { Highlight } from "./themes/shared";
 import {
 	presentationMatches,
@@ -153,9 +154,7 @@ function ChairLine({
 	asLabel: boolean;
 }) {
 	const label = chairs.length > 1 ? "Chairs" : "Chair";
-	const names = chairs
-		.map((c) => [c.firstName, c.lastName].filter(Boolean).join(" "))
-		.join(", ");
+	const names = chairs.map(personName).join(", ");
 
 	if (asLabel) {
 		return (

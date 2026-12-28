@@ -1,8 +1,13 @@
 import { IconLock, IconMessageCircle } from "@tabler/icons-react";
-import type { ReviewFormData } from "@/features/reviews/validations";
+import type {
+	ReviewFormData,
+	SavedReview,
+} from "@/features/reviews/validations";
 import type { ContentFormat } from "@/features/settings/types";
 import type { SubmissionType } from "@/generated/prisma/enums";
 import { Form } from "@/shared/components/composable/form";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import { typeLabels } from "@/shared/lib/labels/submission";
 import { lookup } from "@/shared/lib/lookup";
 import { Badge } from "@/shared/ui/badge";
@@ -26,31 +31,19 @@ interface SubmissionAuthor {
 
 interface ReviewFormProps {
 	onSubmit: (data: ReviewFormData) => Promise<void>;
-	initialData?: Partial<ReviewFormData>;
+	initialData?: SavedReview;
 	assignmentId: string;
 	submission: {
 		title: string;
 		type: SubmissionType | string;
 		authors: SubmissionAuthor[];
 		content?: string;
-		file?: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file?: FileSummary | null;
 		keywords?: string[];
 		previousVersion?: {
 			title: string;
 			content: string;
-			file?: {
-				id: string;
-				fileName: string;
-				originalName: string;
-				mimeType: string;
-				size: number;
-			} | null;
+			file?: FileSummary | null;
 			keywords?: string[];
 		} | null;
 	};
@@ -61,6 +54,9 @@ interface ReviewFormProps {
 	enableConfidenceLevel?: boolean;
 	enableReviewAttachment?: boolean;
 	onAttachmentChange?: (file: File | null) => void;
+	/** Adds the file to a review that is already submitted. */
+	onAttachmentUpload?: (file: File) => void;
+	isUploading?: boolean;
 	existingAttachment?: {
 		id: string;
 		fileName: string;
@@ -82,6 +78,8 @@ export function ReviewForm({
 	enableConfidenceLevel = true,
 	enableReviewAttachment = false,
 	onAttachmentChange,
+	onAttachmentUpload,
+	isUploading,
 	existingAttachment,
 	readOnly = false,
 }: ReviewFormProps) {
@@ -91,6 +89,7 @@ export function ReviewForm({
 		scoringCriteria,
 		enableConfidenceLevel,
 	});
+	useUnsavedGuard(() => !readOnly && form.state.isDirty);
 
 	return (
 		<div className="mx-auto w-full max-w-6xl space-y-6">
@@ -150,7 +149,9 @@ export function ReviewForm({
 						{enableReviewAttachment && (
 							<AttachmentSection
 								existingAttachment={existingAttachment}
+								isUploading={isUploading}
 								onAttachmentChange={onAttachmentChange}
+								onUpload={onAttachmentUpload}
 								readOnly={readOnly}
 							/>
 						)}

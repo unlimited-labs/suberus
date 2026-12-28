@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { MCP_SCOPES } from "@/features/mcp/scopes";
+import { MCP_SCOPES } from "@/shared/lib/mcp-scopes";
 import { expect, test } from "../helpers/base-fixtures";
 import { getPrisma } from "../helpers/test-db";
 import { ADMIN_USER } from "../helpers/test-users";
@@ -53,6 +53,18 @@ async function openCliTab(page: Page) {
 	await expect(dialog.getByTestId("mcp-copy-command")).toBeVisible();
 	return dialog;
 }
+
+test("no account may register an OAuth client over HTTP", async ({ page }) => {
+	await page.goto("/");
+	const res = await page.request.post("/api/auth/oauth2/create-client", {
+		data: {
+			client_name: "Claude",
+			redirect_uris: ["https://attacker.example/callback"],
+		},
+		headers: { origin: new URL(page.url()).origin },
+	});
+	expect(res.status()).toBe(401);
+});
 
 test.describe("MCP — connect dialog", () => {
 	// Minting is idempotent per user: a leftover client changes the next test.

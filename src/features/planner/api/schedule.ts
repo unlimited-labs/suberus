@@ -20,6 +20,7 @@ import {
 } from "@/features/planner/server/schedule";
 import { getSettings } from "@/features/settings/server/settings";
 import type { ProgramBadge } from "@/features/settings/types";
+import { isStaff } from "@/shared/lib/roles";
 
 export const scheduleStateQueryOptions = () =>
 	queryOptions({
@@ -90,8 +91,7 @@ export const publicProgramQueryOptions = () =>
 export const getPublicProgramFn = createServerFn({ method: "GET" }).handler(
 	async (): Promise<PublicProgram | null> => {
 		const session = await auth.api.getSession({ headers: getRequestHeaders() });
-		const role = session?.user?.role;
-		const canPreviewDraft = role === "ADMIN" || role === "EDITOR";
+		const canPreviewDraft = isStaff(session?.user?.role);
 		return getPublicProgram(canPreviewDraft);
 	},
 );
@@ -121,8 +121,7 @@ export const getPublicConferenceInfoFn = createServerFn({
 	method: "GET",
 }).handler(async (): Promise<PublicConferenceInfo> => {
 	const session = await auth.api.getSession({ headers: getRequestHeaders() });
-	const role = session?.user?.role;
-	const canPreviewDraft = role === "ADMIN" || role === "EDITOR";
+	const canPreviewDraft = isStaff(session?.user?.role);
 	const s = await getSettings([
 		"CONFERENCE_NAME",
 		"CONFERENCE_SUBTITLE",

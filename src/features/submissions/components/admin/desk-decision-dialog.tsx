@@ -3,6 +3,7 @@ import {
 	type DecisionCopy,
 	ReasonDecisionDialog,
 } from "@/shared/components/reason-decision-dialog";
+import { orThrow } from "@/shared/lib/error-message";
 
 export type DeskDecision = "accept" | "reject";
 
@@ -10,11 +11,11 @@ const COPY = {
 	accept: {
 		title: "Desk Acceptance",
 		alert:
-			"This action will accept the submission without peer review. This cannot be undone.",
+			"This action will accept the submission without peer review. You can reopen it later with Override Decision.",
 		reasonLabel: "Reason for Acceptance",
 		reasonPlaceholder: "e.g., Invited speaker, editorial decision...",
 		reasonHelp:
-			"This reason will be recorded in the audit trail and may be shared with the author.",
+			"This reason will be recorded in the audit trail and sent to the author.",
 		confirm: "Accept Submission",
 		success: "Submission desk accepted",
 		error: "Failed to accept submission",
@@ -23,12 +24,12 @@ const COPY = {
 	reject: {
 		title: "Desk Rejection",
 		alert:
-			"This action will reject the submission without peer review. This cannot be undone.",
+			"This action will reject the submission without peer review. You can reopen it later with Override Decision.",
 		reasonLabel: "Reason for Rejection",
 		reasonPlaceholder:
 			"e.g., Out of scope, incomplete submission, duplicate...",
 		reasonHelp:
-			"This reason will be recorded in the audit trail and may be shared with the author.",
+			"This reason will be recorded in the audit trail and sent to the author.",
 		confirm: "Reject Submission",
 		success: "Submission desk rejected",
 		error: "Failed to reject submission",
@@ -61,9 +62,7 @@ export function DeskDecisionDialog({
 			destructive={decision === "reject"}
 			onConfirm={async (reason) => {
 				const fn = decision === "accept" ? deskAcceptFn : deskRejectFn;
-				const result = await fn({ data: { submissionId, reason } });
-				// These server fns resolve with the failure instead of rejecting.
-				if (!result.success) throw new Error(result.error || copy.error);
+				await orThrow(fn({ data: { submissionId, reason } }));
 			}}
 			onDecided={onDecided}
 			onOpenChange={onOpenChange}

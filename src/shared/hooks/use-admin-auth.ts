@@ -1,12 +1,10 @@
-import type { UserRole } from "@/generated/prisma/enums";
 import { useSession } from "@/shared/hooks/use-session";
-
-const ADMIN_ROLES: UserRole[] = ["ADMIN", "EDITOR"];
+import { isStaff } from "@/shared/lib/roles";
 
 export function useAdminAuth() {
 	const { user, isPending } = useSession();
 
-	const isAdmin = user ? ADMIN_ROLES.includes(user.role) : false;
+	const isAdmin = isStaff(user?.role);
 	const isOnlyAdmin = user?.role === "ADMIN";
 
 	return {

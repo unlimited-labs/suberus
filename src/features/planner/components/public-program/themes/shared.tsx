@@ -15,10 +15,11 @@ import {
 } from "@tabler/icons-react";
 import { Link, useLocation } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
-import { clearOfflineProgramCache } from "@/integrations/tanstack-query/offline";
+import { clearOfflineProgramCache } from "@/features/planner/offline";
 import { useTheme } from "@/shared/components/theme-provider";
 import { useSession } from "@/shared/hooks/use-session";
 import { authClient } from "@/shared/lib/auth-client";
+import { personName } from "@/shared/lib/person-name";
 import type { Theme } from "@/shared/lib/theme";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -50,8 +51,7 @@ export function ProgramAuthLink({
 	if (isPending) return null;
 	const linkClass = cn("inline-flex items-center gap-1.5", className);
 	if (isAuthenticated && user) {
-		const name =
-			[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email;
+		const name = personName(user) || user.email;
 		return (
 			<DropdownMenu>
 				<DropdownMenuTrigger

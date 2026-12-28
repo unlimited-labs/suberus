@@ -12,15 +12,16 @@ import { ExhibitorContactCard } from "@/features/exhibitors/components/admin/det
 import { ExhibitorDecisionCard } from "@/features/exhibitors/components/admin/detail/exhibitor-decision-card";
 import { ExhibitorPresentationCard } from "@/features/exhibitors/components/admin/detail/exhibitor-presentation-card";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 
 export const Route = createFileRoute("/_app/admin/_layout/exhibitors/$id")({
 	staticData: { title: "Exhibitor" },
 	loader: async ({ params, context }) => {
-		await context.queryClient.query({
-			...exhibitorDetailQueryOptions(params.id),
-			staleTime: "static",
-		});
+		await ensureLoaded(
+			context.queryClient,
+			exhibitorDetailQueryOptions(params.id),
+		);
 	},
 	component: ExhibitorDetailPage,
 });

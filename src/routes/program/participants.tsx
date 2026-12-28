@@ -6,21 +6,19 @@ import { publicConferenceInfoQueryOptions } from "@/features/planner/api/schedul
 import { ParticipantsList } from "@/features/planner/components/public-program/participants-list";
 import { ProgramFrame } from "@/features/planner/components/public-program/program-shell";
 import { resolveProgramTheme } from "@/features/planner/components/public-program/themes/registry";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute("/program/participants")({
 	loader: async ({ context }) => {
-		const settings = await context.queryClient.query({
-			...publicConferenceInfoQueryOptions(),
-			staleTime: "static",
-		});
+		const settings = await ensureLoaded(
+			context.queryClient,
+			publicConferenceInfoQueryOptions(),
+		);
 		if (!settings.viewerIsAuthenticated) throw redirect({ to: "/login" });
 		if (!settings.showAuthorInfo || !settings.viewerIsParticipant) {
 			throw redirect({ to: "/program" });
 		}
-		await context.queryClient.query({
-			...publicParticipantsQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, publicParticipantsQueryOptions());
 		return { conferenceName: settings.name };
 	},
 	head: ({ loaderData }) => ({

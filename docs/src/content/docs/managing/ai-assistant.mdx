@@ -106,6 +106,9 @@ applications**. That drops the approval and every token issued under it; for
 credentials you issued here it deletes the client outright, so the command has
 to be re-issued before the assistant can connect again.
 
+Every assistant is also disconnected when you change or reset your password, or when
+your account is deactivated. Your other devices are signed out at the same time.
+
 <Aside type="caution" title="Clear the assistant's stored credentials too">
 An assistant caches the client id it was given. Pointed at a client that no
 longer exists, it fails with *invalid client* even after the command is
@@ -192,13 +195,14 @@ granted; nothing is stored.
 | Create sessions — empty, or filled with chosen submissions in one go | Programme, write | Admin, Editor |
 | Move, retitle, split, continue as a series, or delete a session | Programme, write | Admin, Editor |
 | Assign and remove session chairs | Programme, write | Admin, Editor |
-| Schedule, reorder, shorten, cancel or unschedule a presentation | Programme, write | Admin, Editor |
+| Schedule, reorder, shorten, cancel, move to another session or unschedule a presentation | Programme, write | Admin, Editor |
 | Give a presentation one of the defined [badges](/planner/setup/#presentation-badges), or clear it | Programme, write | Admin, Editor |
 | Replace the badge definitions themselves | Programme, write | Admin only |
+| Add an invited talk to a session, or correct its speaker and title | Programme, write | Admin, Editor |
 | Add, change or remove breaks and social events | Programme, write | Admin, Editor |
 | Run the [autoplanner](/planner/autoplanner/) | Programme, write | Admin, Editor |
 | Check how a running autoplan is doing and read its proposal | Programme, read | Admin, Editor |
-| Apply an autoplan proposal — this replaces the slots in every session it touches | Programme, write | Admin only |
+| Apply an autoplan proposal to an unpublished programme — this rearranges the talks in every session it touches | Programme, write | Admin only |
 | Publish the programme, share it with staff only, or take it down | Programme, write | Admin only |
 
 **E-mail:**
@@ -211,15 +215,30 @@ granted; nothing is stored.
 | Write the subject and body, in plain text, Markdown or MJML | E-mail, send | Admin, Editor |
 | Check the placeholders before sending — which ones do not exist, which are empty for some recipients | E-mail, send | Admin, Editor |
 | Send itself a test copy first | E-mail, send | Admin, Editor |
-| Send the campaign to every recipient on it | E-mail, send | Admin, Editor |
+| Send the campaign to every recipient on it, now or at a set time | E-mail, send | Admin, Editor |
+| Call off a scheduled campaign before it starts | E-mail, send | Admin, Editor |
 | List campaigns and follow one — status, delivered and failed counts, per-recipient results | E-mail, send | Admin, Editor |
+
+**Announcements:**
+
+| Action | Access needed | Who can use it |
+|---|---|---|
+| Start an [announcement](/managing/announcements/) addressed to participants it picked out | Announcements, write | Admin, Editor |
+| Check a spreadsheet of recipients against the accounts in Suberus | Announcements, write | Admin, Editor |
+| Start an announcement from that spreadsheet, turning columns into placeholders | Announcements, write | Admin, Editor |
+| Write the subject and body, in Markdown | Announcements, write | Admin, Editor |
+| Check the placeholders before publishing — which ones do not exist, which are empty for some recipients | Announcements, write | Admin, Editor |
+| Publish it to every recipient's dashboard, now or at a set time — once published it **cannot be taken back** | Announcements, write | Admin, Editor |
+| Call off a scheduled announcement before it is published | Announcements, write | Admin, Editor |
+| List announcements and read one, including who has read it | Announcements, write | Admin, Editor |
 
 <Aside type="caution" title="Sending is not undoable">
 The assistant builds the campaign as a **draft** first, so you can open it under
 **Bulk e-mail** and read it — recipients, subject, body — before anything goes
 out. Sending is a separate, explicit step: once it is queued, the messages are
 delivered and cannot be recalled. Attachments cannot be added by an assistant;
-add those in the composer yourself.
+add those in the composer yourself. Announcements work the same way: a draft first,
+then a separate publish step.
 </Aside>
 
 Two independent things decide what an assistant may do: **your role** and **the
@@ -238,8 +257,9 @@ questions about your conference without ever being able to change it.
 </Aside>
 
 The assistant can register a submission for a participant and correct one that
-is already in, but it cannot change a status, assign a reviewer or make a
-decision, and it cannot change a submission's **type**. A correction it makes is
+is already in. It can also send a draft into review and **desk accept** a submission,
+which e-mails the author. It makes no other decision, does not assign reviewers and
+cannot change a submission's **type**. A correction it makes is
 the same **Edit submission** action you have under **Actions** — it rewrites the
 current version rather than adding one, and leaves the status alone. Fields it
 does not name keep their current value, so a title fix does not need the author

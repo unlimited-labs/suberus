@@ -5,6 +5,7 @@ import { z } from "zod";
 import { logActivity } from "@/features/activity-log/server/activity-log";
 import { auth } from "@/features/auth/server/auth.server";
 import { authMiddleware } from "@/features/auth/server/middleware";
+import { revokeConnectedApps } from "@/features/auth/server/revoke-access";
 import {
 	getContactInfo,
 	getPersonalInfo,
@@ -12,6 +13,7 @@ import {
 	updatePersonalInfo,
 } from "@/features/profile/server/profile";
 import { contactInfoFormSchema } from "@/features/profile/validations";
+import { prisma } from "@/shared/server/db.server";
 
 const orcidRegex = /^\d{4}-\d{4}-\d{4}-\d{3}[0-9X]$/;
 
@@ -114,10 +116,11 @@ export const changePasswordFn = createServerFn({ method: "POST" })
 			body: {
 				currentPassword: data.currentPassword,
 				newPassword: data.newPassword,
-				revokeOtherSessions: false,
+				revokeOtherSessions: true,
 			},
 			headers: getRequestHeaders(),
 		});
+		await revokeConnectedApps(prisma, context.user.id);
 		await logActivity({
 			type: "USER_PASSWORD_CHANGED",
 			userId: context.user.id,

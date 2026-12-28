@@ -170,6 +170,43 @@ describe("buildUserExportRow", () => {
 		expect(lookup(row, "Notes")).toBe("");
 	});
 
+	it("keeps questions whose name is already a column", () => {
+		const row = buildUserExportRow(
+			{
+				...baseUser,
+				surveyAnswers: [
+					{ questionId: "old", value: "vegan" },
+					{ questionId: "new", value: "none" },
+					{ questionId: "title", value: "Keynote" },
+				],
+			},
+			[
+				{ id: "old", fieldName: null, label: "Diet", type: "TEXT" },
+				{ id: "new", fieldName: null, label: "Diet", type: "TEXT" },
+				{ id: "title", fieldName: null, label: "Title", type: "TEXT" },
+			],
+			fmtDate,
+		);
+		expect(row).toMatchObject({
+			Title: "Dr",
+			"Title (2)": "Keynote",
+			Diet: "vegan",
+			"Diet (2)": "none",
+		});
+	});
+
+	it("leaves the cell of a never answered checkbox empty", () => {
+		const row = buildUserExportRow(
+			{ ...baseUser, surveyAnswers: [{ questionId: "tour", value: "false" }] },
+			[
+				{ id: "dinner", fieldName: null, label: "Dinner", type: "CHECKBOX" },
+				{ id: "tour", fieldName: null, label: "Tour", type: "CHECKBOX" },
+			],
+			fmtDate,
+		);
+		expect(row).toMatchObject({ Dinner: "", Tour: "No" });
+	});
+
 	it("leaves a formula-looking value intact for the xlsx writer", () => {
 		const row = buildUserExportRow(
 			{ ...baseUser, firstName: "=cmd()" },

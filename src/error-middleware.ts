@@ -9,15 +9,31 @@ import { toClientError } from "@/shared/errors/sanitize";
 // follows logging-middleware.ts (imported only by start.ts).
 export const errorSanitizeMiddleware = createMiddleware({
 	type: "function",
-}).server(async ({ next }) => {
-	try {
-		return await next();
-	} catch (error) {
-		if (error instanceof Response || isRedirect(error) || isNotFound(error)) {
-			throw error;
+})
+	.client(async ({ next }) => {
+		try {
+			return await next();
+		} catch (error) {
+			// Reading a body is async, so getErrorMessage cannot do it itself.
+			if (
+				!("window" in globalThis) ||
+				!(error instanceof Response) ||
+				isRedirect(error)
+			) {
+				throw error;
+			}
+			throw new Error(await error.text());
 		}
-		const requestId = crypto.randomUUID().slice(0, 8);
-		logger.error(`server fn error [${requestId}]:`, error);
-		throw toClientError(error, requestId);
-	}
-});
+	})
+	.server(async ({ next }) => {
+		try {
+			return await next();
+		} catch (error) {
+			if (error instanceof Response || isRedirect(error) || isNotFound(error)) {
+				throw error;
+			}
+			const requestId = crypto.randomUUID().slice(0, 8);
+			logger.error(`server fn error [${requestId}]:`, error);
+			throw toClientError(error, requestId);
+		}
+	});

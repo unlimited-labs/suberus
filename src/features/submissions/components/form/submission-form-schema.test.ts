@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { SubmissionLimits } from "@/features/settings/types";
 import {
 	buildContentSchema,
 	buildSubmissionFormSchema,
 	substituteGuidelines,
 } from "./submission-form-schema";
-import type { ValidationSettings } from "./submission-form-types";
 
-const settings: ValidationSettings = {
+const settings: SubmissionLimits = {
 	minTitleLength: 10,
 	maxTitleLength: 200,
 	minAbstractLength: 500,

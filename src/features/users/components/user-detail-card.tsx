@@ -12,7 +12,10 @@ import { useState } from "react";
 import { UserAnnouncementsSection } from "@/features/announcements/components/user-announcements-section";
 import { UserDocumentsSection } from "@/features/documents/components/user-documents-section";
 import { adminSurveyQuestionsQueryOptions } from "@/features/survey/api/survey";
-import { assignableRoleOptions } from "@/features/users/labels";
+import {
+	assignableRoleOptions,
+	userDisplayName,
+} from "@/features/users/labels";
 import type { AdminUserDetail } from "@/features/users/server/users";
 import { useAdminAuth } from "@/shared/hooks/use-admin-auth";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
@@ -86,7 +89,7 @@ export function UserDetailCard({ user }: UserDetailCardProps) {
 	);
 	const activeSurveyQuestions = surveyQuestions.filter((q) => q.isActive);
 
-	const userName = `${user.firstName} ${user.lastName}`;
+	const userName = userDisplayName(user);
 
 	return (
 		<>

@@ -450,6 +450,12 @@ export class ReviewFormPage {
 			.click();
 	}
 
+	/** Every criterion and, when enabled, the confidence level. */
+	async rateAll(value: number) {
+		const buttons = this.page.getByRole("button", { name: value.toString(), exact: true });
+		for (const button of await buttons.all()) await button.click();
+	}
+
 	async submit() {
 		await this.submitButton.click();
 		await this.page.waitForURL("/reviews", { timeout: 15000 });

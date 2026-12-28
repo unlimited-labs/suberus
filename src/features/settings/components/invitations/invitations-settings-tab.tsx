@@ -1,18 +1,16 @@
 import { IconClock } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
 	adminSettingQueryOptions,
 	setSettingFn,
 } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import {
 	type InvitationSettingsFormValues,
 	invitationSettingsFormSchema,
 } from "@/features/settings/validations";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface InvitationsSettingsTabProps {
 	initialValidityHours: number;
@@ -21,7 +19,9 @@ interface InvitationsSettingsTabProps {
 export function InvitationsSettingsTab({
 	initialValidityHours,
 }: InvitationsSettingsTabProps) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([
+		adminSettingQueryOptions("INVITATION_VALIDITY_HOURS").queryKey,
+	]);
 
 	const defaultValues: InvitationSettingsFormValues = {
 		validityHours: String(initialValidityHours),
@@ -35,21 +35,16 @@ export function InvitationsSettingsTab({
 		},
 		onSubmit: async ({ value }) => {
 			const parsed = invitationSettingsFormSchema.parse(value);
-			try {
-				await setSettingFn({
-					data: {
-						key: "INVITATION_VALIDITY_HOURS",
-						value: parsed.validityHours,
-					},
-				});
-				await queryClient.invalidateQueries({
-					queryKey: adminSettingQueryOptions("INVITATION_VALIDITY_HOURS")
-						.queryKey,
-				});
-				toast.success("Invitation settings saved");
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save settings"));
-			}
+			await save(
+				() =>
+					setSettingFn({
+						data: {
+							key: "INVITATION_VALIDITY_HOURS",
+							value: parsed.validityHours,
+						},
+					}),
+				"Invitation settings saved",
+			);
 		},
 	});
 

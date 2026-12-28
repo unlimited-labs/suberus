@@ -6,6 +6,7 @@ import {
 	authorCardClassName,
 	presenterBadgeClassName,
 } from "@/shared/components/author-card-styles";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import { cn, formatFileSize } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Card, CardContent } from "@/shared/ui/card";
@@ -19,26 +20,18 @@ interface SubmissionAuthor {
 	isPresenter: boolean;
 }
 
-interface SubmissionFile {
-	id: string;
-	fileName: string;
-	originalName: string;
-	mimeType: string;
-	size: number;
-}
-
 interface SubmissionPreviewProps {
 	submission: {
 		title: string;
 		type: SubmissionType | string;
 		authors: SubmissionAuthor[];
 		content?: string;
-		file?: SubmissionFile | null;
+		file?: FileSummary | null;
 		keywords?: string[];
 		previousVersion?: {
 			title: string;
 			content: string;
-			file?: SubmissionFile | null;
+			file?: FileSummary | null;
 			keywords?: string[];
 		} | null;
 	};
@@ -160,7 +153,7 @@ function ContentCard({
 	content,
 	isFileSubmission,
 }: {
-	file?: SubmissionFile | null;
+	file?: FileSummary | null;
 	content?: string;
 	isFileSubmission: boolean;
 }) {

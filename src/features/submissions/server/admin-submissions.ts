@@ -1,6 +1,6 @@
 import type { z } from "zod";
-import { env } from "@/env";
 import {
+	detachSubmissionHistory,
 	logActivity,
 	logActivityTx,
 } from "@/features/activity-log/server/activity-log";
@@ -10,45 +10,65 @@ import {
 	getSetting,
 	getSubmissionTypeConfigs,
 } from "@/features/settings/server/settings";
-import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
+import {
+	SUBMISSION_TYPE_TO_KEY,
+	type SubmissionTypeConfig,
+} from "@/features/settings/types";
 import {
 	type SubmissionTodo,
 	statusChangeOptions,
 } from "@/features/submissions/labels";
-import { adminEditSubmission } from "@/features/submissions/server/submissions";
 import {
-	isNonSubmittable,
-	NON_SUBMITTABLE_TYPES,
-} from "@/features/submissions/submittable";
+	adminEditSubmission,
+	authorSnapshotQuery,
+} from "@/features/submissions/server/submissions";
 import type {
 	adminSubmissionsListInput,
 	submissionUpdateInput,
 } from "@/features/submissions/validations";
-import type { SubmissionEvent } from "@/features/workflow";
-import { hasMinReviewers } from "@/features/workflow/guards";
-import { executeSubmissionTransition } from "@/features/workflow/server/workflow";
+import {
+	hasMinReviewers,
+	isActiveInRound,
+	isAssignmentOverdue,
+} from "@/features/workflow/guards";
+import {
+	refuseUndecidable,
+	submitEditorDecision,
+} from "@/features/workflow/server/decisions";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 import type {
-	EmailEventType,
 	SubmissionStatus,
 	SubmissionType,
 } from "@/generated/prisma/enums";
-import { lookup } from "@/shared/lib/lookup";
+import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
-import { sendEmail } from "@/shared/server/email";
 import { deleteFile } from "@/shared/server/storage";
-import { decisionTypeFor } from "./bulk-decision-rules";
 
-export interface SubmissionDeleteWarnings {
+export interface SubmissionDeleteCheck {
+	/** Must be cleared first; the database would refuse. */
+	blockers: string[];
 	warnings: string[];
+}
+
+function programmeBlockers(
+	slot: { session: { title: string } } | null,
+): string[] {
+	return slot
+		? [
+				`It is in the programme, in the session “${slot.session.title}”. Remove it there first.`,
+			]
+		: [];
 }
 
 export async function checkSubmissionDeleteWarnings(
 	submissionId: string,
-): Promise<SubmissionDeleteWarnings> {
+): Promise<SubmissionDeleteCheck> {
 	const submission = await prisma.submission.findUnique({
 		where: { id: submissionId },
 		select: {
 			status: true,
+			presentationSlot: { select: { session: { select: { title: true } } } },
 			_count: {
 				select: {
 					reviews: true,
@@ -92,7 +112,7 @@ export async function checkSubmissionDeleteWarnings(
 		);
 	}
 
-	return { warnings };
+	return { blockers: programmeBlockers(submission.presentationSlot), warnings };
 }
 
 export async function deleteSubmission(
@@ -106,6 +126,8 @@ export async function deleteSubmission(
 			title: true,
 			sequentialNumber: true,
 			userId: true,
+			cameraReadyFile: { select: { id: true, storageKey: true } },
+			presentationSlot: { select: { session: { select: { title: true } } } },
 			versions: {
 				select: { file: { select: { id: true, storageKey: true } } },
 			},
@@ -119,9 +141,17 @@ export async function deleteSubmission(
 		throw new Response("Submission not found", { status: 404 });
 	}
 
-	const versionFileKeys = submission.versions
-		.map((v) => v.file)
-		.filter((f): f is { id: string; storageKey: string } => f !== null);
+	const [blocker] = programmeBlockers(submission.presentationSlot);
+	if (blocker) {
+		throw new Response(`Cannot delete the submission. ${blocker}`, {
+			status: 409,
+		});
+	}
+
+	const versionFileKeys = [
+		submission.cameraReadyFile,
+		...submission.versions.map((v) => v.file),
+	].filter((f): f is { id: string; storageKey: string } => f !== null);
 
 	const reviewIds = submission.reviews.map((r) => r.id);
 	const reviewFiles =
@@ -154,7 +184,11 @@ export async function deleteSubmission(
 		// Null out self-referential FKs to avoid circular constraint issues
 		await tx.submission.update({
 			where: { id: submissionId },
-			data: { presenterId: null, currentVersionId: null },
+			data: {
+				presenterId: null,
+				currentVersionId: null,
+				cameraReadyFileId: null,
+			},
 		});
 
 		// Unlink files from versions before deleting file records
@@ -168,8 +202,12 @@ export async function deleteSubmission(
 			});
 		}
 
-		// Delete submission (cascade handles: versions, authors, keywords,
-		// assignments, reviews, decisions, activity logs)
+		await detachSubmissionHistory(
+			tx,
+			submissionId,
+			`#${submission.sequentialNumber} ${submission.title}`,
+		);
+		// Cascades to versions, authors, keywords, assignments, reviews and decisions.
 		await tx.submission.delete({ where: { id: submissionId } });
 	});
 
@@ -177,13 +215,6 @@ export async function deleteSubmission(
 
 	return { success: true };
 }
-
-const bulkDecisionEmailMap = {
-	ACCEPTED: "DECISION_ACCEPTED",
-	CONDITIONALLY_ACCEPTED: "DECISION_CONDITIONALLY_ACCEPTED",
-	REVISE_REQUIRED: "DECISION_REVISE_REQUIRED",
-	REJECTED: "DECISION_REJECTED",
-} satisfies Partial<Record<SubmissionStatus, EmailEventType>>;
 
 export async function validateActiveTrack(trackId: string) {
 	const track = await prisma.conferenceTrack.findUnique({
@@ -400,7 +431,6 @@ export async function getAdminSubmissions(
 					select: { firstName: true, lastName: true, email: true },
 				},
 				reviewAssignments: {
-					where: { status: { notIn: ["CANCELLED"] } },
 					select: { status: true, round: true, deadline: true },
 				},
 			},
@@ -420,24 +450,18 @@ export async function getAdminSubmissions(
 	const now = new Date();
 
 	const result: AdminSubmission[] = submissions.map((s) => {
-		const presenterName = s.presenterAuthor
-			? `${s.presenterAuthor.firstName} ${s.presenterAuthor.lastName}`.trim()
-			: `${s.user.firstName ?? ""} ${s.user.lastName ?? ""}`.trim();
+		const presenterName = personName(s.presenterAuthor ?? s.user);
 
 		const presenterEmail = s.presenterAuthor?.email ?? s.user.email;
 
-		const currentRoundAssignments = s.reviewAssignments.filter(
-			(a) => a.round === s.currentRound,
+		const currentRoundAssignments = s.reviewAssignments.filter((a) =>
+			isActiveInRound(a, s.currentRound),
 		);
 		const completedAssignments = currentRoundAssignments.filter(
 			(a) => a.status === "COMPLETED",
 		);
-		// Overdue = reviewer still owes a review past deadline. A COMPLETED
-		// assignment is done regardless of its (now-passed) deadline.
-		const overdueCount = currentRoundAssignments.filter(
-			(a) =>
-				a.status === "OVERDUE" ||
-				(a.status === "PENDING" && a.deadline !== null && a.deadline < now),
+		const overdueCount = currentRoundAssignments.filter((a) =>
+			isAssignmentOverdue(a, now),
 		).length;
 
 		return {
@@ -481,14 +505,10 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		currentVersionNumber: number;
 		trackId: string | null;
 		createdAt: Date;
-		file: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file: FileSummary | null;
 	};
+	/** Of the submission's own type, active or not. */
+	typeConfig: SubmissionTypeConfig;
 	versions: Array<{
 		id: string;
 		version: number;
@@ -496,13 +516,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		content: string;
 		comment: string | null;
 		createdAt: Date;
-		file: {
-			id: string;
-			fileName: string;
-			originalName: string;
-			mimeType: string;
-			size: number;
-		} | null;
+		file: FileSummary | null;
 		authors: Array<{
 			firstName: string;
 			lastName: string;
@@ -564,28 +578,16 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 			currentVersion: {
 				include: {
 					file: {
-						select: {
-							id: true,
-							fileName: true,
-							originalName: true,
-							mimeType: true,
-							size: true,
-						},
+						select: fileSummarySelect,
 					},
 				},
 			},
 			versions: {
 				include: {
 					file: {
-						select: {
-							id: true,
-							fileName: true,
-							originalName: true,
-							mimeType: true,
-							size: true,
-						},
+						select: fileSummarySelect,
 					},
-					authorsSnapshot: { orderBy: { orderIndex: "asc" } },
+					authorsSnapshot: authorSnapshotQuery,
 					keywordsSnapshot: true,
 				},
 				orderBy: { version: "asc" },
@@ -660,6 +662,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 			createdAt: submission.createdAt,
 			file: submission.currentVersion?.file ?? null,
 		},
+		typeConfig: await getSetting(SUBMISSION_TYPE_TO_KEY[submission.type]),
 		versions: submission.versions.map((v) => ({
 			id: v.id,
 			version: v.version,
@@ -668,13 +671,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 			comment: v.comment,
 			createdAt: v.createdAt,
 			file: v.file,
-			authors: v.authorsSnapshot.map((a) => ({
-				firstName: a.firstName,
-				lastName: a.lastName,
-				email: a.email,
-				affiliation: a.affiliation,
-				isPresenter: a.isPresenter,
-			})),
+			authors: v.authorsSnapshot,
 			keywords: v.keywordsSnapshot.map((k) => k.name),
 		})),
 		submitter: {
@@ -693,9 +690,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		assignments: submission.reviewAssignments.map((a) => ({
 			id: a.id,
 			reviewerId: a.reviewerId,
-			reviewerName:
-				`${a.reviewer.firstName ?? ""} ${a.reviewer.lastName ?? ""}`.trim() ||
-				a.reviewer.email,
+			reviewerName: personName(a.reviewer) || a.reviewer.email,
 			reviewerEmail: a.reviewer.email,
 			status: a.status,
 			round: a.round,
@@ -726,9 +721,7 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 				const att = attMap.get(r.id);
 				return {
 					id: r.id,
-					reviewerName:
-						`${r.reviewer.firstName ?? ""} ${r.reviewer.lastName ?? ""}`.trim() ||
-						r.reviewer.email,
+					reviewerName: personName(r.reviewer) || r.reviewer.email,
 					decision: r.decision,
 					comments: r.comments,
 					privateNotes: r.privateNotes,
@@ -750,13 +743,8 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 		activityHistory: submission.activityLog.map((h) => ({
 			activityType: h.type,
 			createdAt: h.createdAt,
-			performerName: h.performer
-				? `${h.performer.firstName ?? ""} ${h.performer.lastName ?? ""}`.trim() ||
-					null
-				: null,
-			targetUserName: h.user
-				? `${h.user.firstName ?? ""} ${h.user.lastName ?? ""}`.trim() || null
-				: null,
+			performerName: personName(h.performer) || null,
+			targetUserName: personName(h.user) || null,
 			detail:
 				// SAFETY: activity detail is written through activityDetail(), which emits JSON scalars.
 				(h.detail as Record<string, string | number | boolean | null>) ?? {},
@@ -764,141 +752,72 @@ export async function getSubmissionForEditor(submissionId: string): Promise<{
 	};
 }
 
-async function recordBulkDecision(
+export interface BulkFailure {
+	submissionId: string;
+	message: string;
+}
+
+async function describeFailure(
 	submissionId: string,
-	targetStatus: SubmissionStatus,
-	emailEvent: EmailEventType,
-	triggeredBy: string,
-): Promise<void> {
+	reason = "It could not be changed",
+): Promise<BulkFailure> {
 	const submission = await prisma.submission.findUnique({
 		where: { id: submissionId },
-		select: { title: true, currentRound: true },
+		select: { title: true },
 	});
-	const decision = decisionTypeFor(targetStatus);
-	const reasoning = `Bulk status change to ${targetStatus}`;
-
-	await prisma.editorDecision.create({
-		data: {
-			submissionId,
-			editorId: triggeredBy,
-			round: submission?.currentRound ?? 1,
-			decision,
-			reasoning,
-			basedOnReviews: [],
-		},
-	});
-
-	await logActivity({
-		type: "DECISION_SUBMITTED",
+	return {
 		submissionId,
-		performedBy: triggeredBy,
-		detail: activityDetail("DECISION_SUBMITTED", { decision, reasoning }),
-	});
-
-	const presenter = await prisma.submissionAuthor.findFirst({
-		where: { submissionId, isPresenter: true },
-	});
-	if (presenter) {
-		void sendEmail(emailEvent, presenter.email, {
-			authorName: `${presenter.firstName} ${presenter.lastName}`,
-			submissionTitle: submission?.title ?? "",
-			letterToAuthor: `Bulk decision: ${targetStatus}`,
-			submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-		});
-	}
+		message: `"${submission?.title ?? submissionId}": ${reason}`,
+	};
 }
 
 export async function bulkChangeStatus(
 	submissionIds: string[],
 	targetStatus: SubmissionStatus,
 	triggeredBy: string,
-): Promise<{ updated: number; errors: string[] }> {
+): Promise<{ updated: number; failures: BulkFailure[] }> {
 	const option = statusChangeOptions.find((o) => o.value === targetStatus);
 	if (!option) {
-		return { updated: 0, errors: [`Invalid target status: ${targetStatus}`] };
+		throw new Response(`Invalid target status: ${targetStatus}`, {
+			status: 400,
+		});
 	}
 
-	// SAFETY: eventType comes from the bulk-action options, all of which are SubmissionEvent names.
-	const event = { type: option.eventType } as SubmissionEvent;
 	let updated = 0;
-	const errors: string[] = [];
-
-	// EXHIBITOR decisions must go through the exhibitor approve/reject flow,
-	// which also updates Exhibitor.status and sends exhibitor emails. INVITED
-	// placeholders have no decision to make at all.
-	const undecidable = await prisma.submission.findMany({
-		where: {
-			id: { in: submissionIds },
-			type: { in: NON_SUBMITTABLE_TYPES },
-		},
-		select: { id: true, title: true, type: true },
-	});
-	const undecidableIds = new Set(undecidable.map((s) => s.id));
-	for (const s of undecidable) {
-		errors.push(
-			s.type === "EXHIBITOR"
-				? `"${s.title}" is an exhibitor presentation — decide it via the exhibitor approve/reject flow`
-				: `"${s.title}" is an invited talk — it is managed in the programme planner`,
-		);
-	}
-
-	const emailEvent = lookup(bulkDecisionEmailMap, targetStatus);
+	const failures: BulkFailure[] = [];
 
 	for (const id of submissionIds) {
-		if (undecidableIds.has(id)) continue;
-		const result = await executeSubmissionTransition(
-			id,
-			event,
-			triggeredBy,
-			`Bulk status change to ${targetStatus}`,
-		);
+		const result =
+			(await refuseUndecidable(id)) ??
+			(await submitEditorDecision(
+				id,
+				triggeredBy,
+				option.decision,
+				`Bulk status change to ${targetStatus}`,
+			));
 
-		if (!result.success) {
-			const submission = await prisma.submission.findUnique({
-				where: { id },
-				select: { title: true },
-			});
-			errors.push(
-				result.error ??
-					`Failed to transition "${submission?.title ?? id}" to ${targetStatus}`,
-			);
-			continue;
-		}
-
-		updated++;
-		if (emailEvent) {
-			await recordBulkDecision(id, targetStatus, emailEvent, triggeredBy);
-		}
+		if (result.success) updated++;
+		else failures.push(await describeFailure(id, result.error));
 	}
 
-	return { updated, errors };
+	return { updated, failures };
 }
 
 export async function bulkAssignReviewer(
 	submissionIds: string[],
 	reviewerId: string,
 	assignedBy: string,
-): Promise<{ assigned: number; errors: string[] }> {
+): Promise<{ assigned: number; failures: BulkFailure[] }> {
 	let assigned = 0;
-	const errors: string[] = [];
+	const failures: BulkFailure[] = [];
 
 	for (const id of submissionIds) {
 		const result = await assignReviewer(id, reviewerId, assignedBy);
-		if (result.success) {
-			assigned++;
-		} else {
-			const submission = await prisma.submission.findUnique({
-				where: { id },
-				select: { title: true },
-			});
-			errors.push(
-				result.error ??
-					`Failed to assign reviewer to "${submission?.title ?? id}"`,
-			);
-		}
+		if (result.success) assigned++;
+		else failures.push(await describeFailure(id, result.error));
 	}
 
-	return { assigned, errors };
+	return { assigned, failures };
 }
 
 function displayName(user: {
@@ -906,7 +825,7 @@ function displayName(user: {
 	lastName: string | null;
 	email: string;
 }): string {
-	return `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email;
+	return personName(user) || user.email;
 }
 
 export async function changeSubmissionSubmitter(

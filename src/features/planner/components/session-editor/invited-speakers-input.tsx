@@ -189,12 +189,6 @@ export function InvitedSpeakersInput({
 											affiliationName: name,
 										})
 									}
-									onTextChange={(name) =>
-										updateSpeaker(index, {
-											affiliationId: null,
-											affiliationName: name,
-										})
-									}
 									testId={`invited-talk-speaker-${index}-affiliation`}
 									value={speaker.affiliationId ?? null}
 								/>

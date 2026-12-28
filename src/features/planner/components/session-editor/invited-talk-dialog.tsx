@@ -22,6 +22,7 @@ interface InvitedTalkDialogProps {
 	onOpenChange: (open: boolean) => void;
 	sessionId: string;
 	slotId?: string;
+	slotMin: number | null;
 	untimed: boolean;
 }
 
@@ -30,6 +31,7 @@ export function InvitedTalkDialog({
 	onOpenChange,
 	sessionId,
 	slotId,
+	slotMin,
 	untimed,
 }: InvitedTalkDialogProps) {
 	const detail = useQuery({
@@ -60,6 +62,7 @@ export function InvitedTalkDialog({
 					<InvitedTalkForm
 						onClose={() => onOpenChange(false)}
 						sessionId={sessionId}
+						slotMin={slotMin}
 						talk={detail.data ?? null}
 						untimed={untimed}
 					/>
@@ -79,11 +82,13 @@ export function InvitedTalkDialog({
 
 function InvitedTalkForm({
 	sessionId,
+	slotMin,
 	talk,
 	untimed,
 	onClose,
 }: {
 	sessionId: string;
+	slotMin: number | null;
 	talk: InvitedTalkDetail | null;
 	untimed: boolean;
 	onClose: () => void;
@@ -92,7 +97,7 @@ function InvitedTalkForm({
 	const { form, isEdit } = useInvitedTalkForm({
 		sessionId,
 		talk,
-		defaultDurationMin: settings.defaultPresentationMin,
+		defaultDurationMin: slotMin ?? settings.defaultPresentationMin,
 		onClose,
 	});
 

@@ -6,6 +6,7 @@ import {
 	createSubmission,
 	setSchedulePublished,
 } from "../../helpers/test-db";
+import { SubmissionStatus } from "../../../src/generated/prisma/enums";
 
 test.describe.serial("Public /program — preview & favorites", () => {
 	test.beforeEach(resetPlannerProgramDefaults);
@@ -22,6 +23,7 @@ test.describe.serial("Public /program — preview & favorites", () => {
 		const submission = await createSubmission({
 			testRunId,
 			title: "Quantum Steel Talk",
+			status: SubmissionStatus.ACCEPTED,
 			content: "Abstract body about quantum steel deformation under load.",
 			authorData: { firstName: "Ada", lastName: "Lovelace" },
 			keywords: ["thermodynamics"],

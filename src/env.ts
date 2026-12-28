@@ -41,6 +41,7 @@ export const env = createEnv({
 		SMTP_USER: z.string().optional(),
 		SMTP_PASSWORD: z.string().optional(),
 		SMTP_FROM_EMAIL: z.email(),
+		SMTP_FROM_NAME: z.string().default(""),
 
 		BULK_EMAIL_DELAY_SECONDS: z.coerce.number().nonnegative().default(5),
 

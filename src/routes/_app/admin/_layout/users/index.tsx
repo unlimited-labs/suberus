@@ -25,6 +25,7 @@ import { UserCreateDialog } from "@/features/users/components/user-create-dialog
 import { UserMobileCard } from "@/features/users/components/user-mobile-card";
 import { CHANGED_AFTER_PAYMENT } from "@/features/users/labels";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 import { DataTable, DataTableToolbar } from "@/shared/ui/data-table";
 
@@ -45,26 +46,11 @@ export const Route = createFileRoute("/_app/admin/_layout/users/")({
 	validateSearch: searchSchema,
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...adminUsersQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...feeTypesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...feeCurrencyQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSurveyQuestionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...billingDetailsConfigQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, adminUsersQueryOptions()),
+			ensureLoaded(context.queryClient, feeTypesQueryOptions()),
+			ensureLoaded(context.queryClient, feeCurrencyQueryOptions()),
+			ensureLoaded(context.queryClient, adminSurveyQuestionsQueryOptions()),
+			ensureLoaded(context.queryClient, billingDetailsConfigQueryOptions()),
 		]);
 	},
 	component: UsersPage,

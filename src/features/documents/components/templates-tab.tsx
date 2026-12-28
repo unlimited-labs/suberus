@@ -1,5 +1,9 @@
 import { IconFileCertificate, IconPlus } from "@tabler/icons-react";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+	useMutation,
+	useQueryClient,
+	useSuspenseQuery,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -7,10 +11,9 @@ import {
 	documentTemplatesQueryOptions,
 	uploadTemplateFn,
 } from "@/features/documents/api/documents";
-import { ConfirmDeleteDialog } from "@/features/documents/components/confirm-delete-dialog";
 import { TemplateCard } from "@/features/documents/components/template-card";
 import { TemplateUploadDialog } from "@/features/documents/components/template-upload-dialog";
-import { getErrorMessage } from "@/shared/lib/error-message";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { SectionCard } from "@/shared/ui/section-card";
@@ -28,7 +31,6 @@ export function TemplatesTab() {
 	const { data: templates } = useSuspenseQuery(documentTemplatesQueryOptions());
 	const [uploadOpen, setUploadOpen] = useState(false);
 	const [deleting, setDeleting] = useState<Template | null>(null);
-	const [busy, setBusy] = useState(false);
 
 	const invalidate = () =>
 		queryClient.invalidateQueries({
@@ -49,19 +51,15 @@ export function TemplatesTab() {
 		toast.success("Template uploaded");
 	};
 
-	const handleDelete = async () => {
-		if (!deleting) return;
-		setBusy(true);
-		try {
-			await deleteTemplateFn({ data: { id: deleting.id } });
+	const deletion = useMutation({
+		mutationFn: (id: string) => deleteTemplateFn({ data: { id } }),
+		onSuccess: async () => {
 			await invalidate();
 			setDeleting(null);
 			toast.success("Template deleted");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to delete template"));
-		}
-		setBusy(false);
-	};
+		},
+		meta: { errorMessage: "Failed to delete template" },
+	});
 
 	return (
 		<SectionCard
@@ -117,10 +115,12 @@ export function TemplatesTab() {
 				open={uploadOpen}
 			/>
 
-			<ConfirmDeleteDialog
-				busy={busy}
+			<ConfirmDialog
+				busy={deletion.isPending}
 				description={`“${deleting?.name}” will be removed. Already-generated documents are kept.`}
-				onConfirm={handleDelete}
+				onConfirm={() => {
+					if (deleting) deletion.mutate(deleting.id);
+				}}
 				onOpenChange={(o) => {
 					if (!o) setDeleting(null);
 				}}

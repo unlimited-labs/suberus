@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SubmissionTypeConfig } from "@/features/settings/types";
+import type {
+	SubmissionTypeConfig,
+	SubmissionLimits,
+} from "@/features/settings/types";
 import type {
 	ActiveSubmissionType,
 	SubmissionFormData,
-	ValidationSettings,
 } from "../submission-form-types";
 import { useSubmissionForm } from "./use-submission-form";
 
-vi.mock("@/shared/hooks/use-session", () => ({
-	useSession: () => ({ user: undefined }),
-}));
+const session = vi.hoisted(() => ({ user: undefined as object | undefined }));
+vi.mock("@/shared/hooks/use-session", () => ({ useSession: () => session }));
 
 vi.mock("@/shared/server/affiliations-fn", () => ({
 	getAffiliationById: vi.fn(),
@@ -61,7 +62,7 @@ const typeConfigs: ActiveSubmissionType[] = [
 	},
 ];
 
-const validationSettings: ValidationSettings = {
+const validationSettings: SubmissionLimits = {
 	minTitleLength: 10,
 	maxTitleLength: 200,
 	minAbstractLength: 500,
@@ -100,6 +101,17 @@ describe("useSubmissionForm", () => {
 			{ id: "t1", name: "Track 1" },
 		]);
 		expect(result.current.form.state.values.type).toBe("ABSTRACT");
+	});
+
+	it("filling in the author's own details is not an unsaved change", async () => {
+		session.user = { firstName: "Pat", lastName: "Kim", email: "p@test.local" };
+		const { result } = render();
+		session.user = undefined;
+
+		await waitFor(() =>
+			expect(result.current.form.state.values.authors[0].lastName).toBe("Kim"),
+		);
+		expect(result.current.form.state.isDirty).toBe(false);
 	});
 
 	it("seeds values from initialData", () => {

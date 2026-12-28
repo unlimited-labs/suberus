@@ -26,7 +26,6 @@ import {
 } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { useAdminAuth } from "@/shared/hooks/use-admin-auth";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { BulkActionDialog, BulkActionsToolbar } from "@/shared/ui/data-table";
 import type { AppTable } from "@/shared/ui/data-table/table-features";
 import {
@@ -46,8 +45,6 @@ interface BulkActionPayload {
 	action: "mark_fee" | "change_role";
 	userIds: string[];
 	feeType?: string;
-	feeAmount?: number;
-	feeCurrency?: string;
 	role?: AssignableUserRole;
 }
 
@@ -78,7 +75,12 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 	const mutation = useMutation({
 		mutationFn: (payload: BulkActionPayload) =>
 			bulkAdminAction({ data: payload }),
-		onSuccess: () => {
+		onSuccess: ({ updated, skipped }, { action }) => {
+			if (action === "mark_fee") {
+				toast.success(
+					`Fee marked as paid: ${updated}${skipped ? `, skipped as already paid: ${skipped}` : ""}`,
+				);
+			}
 			queryClient.invalidateQueries({
 				queryKey: adminUsersQueryOptions().queryKey,
 			});
@@ -97,8 +99,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 			});
 			navigate({ to: "/admin/bulk-email/$id", params: { id: campaignId } });
 		},
-		onError: (e) =>
-			toast.error(getErrorMessage(e, "Failed to start bulk email")),
+		meta: { errorMessage: "Failed to start bulk email" },
 	});
 
 	const announcementDraftMutation = useMutation({
@@ -113,8 +114,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 				params: { id: announcementId },
 			});
 		},
-		onError: (e) =>
-			toast.error(getErrorMessage(e, "Failed to start announcement")),
+		meta: { errorMessage: "Failed to start announcement" },
 	});
 
 	if (selectedCount === 0) return null;
@@ -141,9 +141,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 		mutation.mutate({
 			action: "mark_fee",
 			userIds,
-			feeType: selectedFeeType.name,
-			feeAmount: selectedFeeType.amount,
-			feeCurrency: currency,
+			feeType: selectedFeeType.id,
 		});
 	};
 
@@ -174,7 +172,7 @@ export function UserBulkActions({ table, rowSelection }: UserBulkActionsProps) {
 			/>
 
 			<BulkActionDialog
-				description={`Select fee type for ${selectedCount} selected users.`}
+				description={`Select fee type for ${selectedCount} selected users. Anyone already marked as paid is skipped.`}
 				isLoading={mutation.isPending}
 				onConfirm={handleMarkFeesPaid}
 				onOpenChange={setFeeDialogOpen}

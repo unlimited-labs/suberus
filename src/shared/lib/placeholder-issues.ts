@@ -67,6 +67,10 @@ export async function assertKnownPlaceholders(
 	const { unknown } = await loadIssues(
 		extractTokens(`${subject}\n${bodySource}`),
 	);
+	refuseUnknownPlaceholders(unknown);
+}
+
+export function refuseUnknownPlaceholders(unknown: string[]): void {
 	if (unknown.length > 0) {
 		throw new Response(
 			`Unknown placeholders: ${unknown.map((t) => `{{${t}}}`).join(", ")}`,

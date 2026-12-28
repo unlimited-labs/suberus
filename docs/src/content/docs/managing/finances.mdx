@@ -19,8 +19,6 @@ is final.
 It appears only while the feature is enabled on **[Settings › Finances](/settings/finances/)**.
 </Aside>
 
-🖼️ *[Screenshot placeholder — Finances board: expenses left, income right, net total at the bottom]*
-
 ## The board
 
 The screen splits in two: **Expenses** on the left, **Income** on the right. Each
@@ -32,8 +30,8 @@ because every conference is different. Name a line whatever fits (*Venue*,
 
 1. Click **Add expense** / **Add income** to append a line.
 
-2. Type a **name** and an **amount**. All amounts use the conference fee currency
-   (set on **[Settings › Fee](/settings/fee/)**).
+2. Type a **name** and an **amount**. All amounts use the conference currency
+   (set on **[Settings › Conference](/settings/conference/)**).
 
 3. The **Σ Expenses**, **Σ Income** and **Net** totals at the bottom update
    immediately. Net turns **green** when positive, **red** when you're under water.
@@ -58,7 +56,9 @@ prompt — clears the warning.
 **Export XLSX**, under the **Save** button, downloads the current board as a
 spreadsheet: every income and expense line (including the collected registration
 fees), plus a totals block — **Income**, **Expenses**, and **Net**. The export
-reflects the **saved** figures, not an unsaved simulation.
+reflects the **saved** figures, not an unsaved simulation. A line saved with an
+amount that can no longer be read keeps the recorded amount, and its name says
+**check the amount**.
 
 ### Registration fees are counted for you
 
@@ -73,7 +73,7 @@ sponsorships, anything else) you enter by hand.
 |---|---|
 | **Name** | Free text — whatever the line is (no preset category). Required to save. |
 | **Contractor** (expenses) | Who you paid. Type a new name, or pick from the suggestions of contractors you've used before — the field remembers past entries so you can reuse them. Optional. |
-| **Amount** | A number **or a formula** — type `500` or `2*250`, and the evaluated result (`= 500`) shows next to the field. Supports `+ - * / ( )`, `%`, `^`. The formula text is saved, so it's still there when you reopen. Blank or invalid counts as 0. |
+| **Amount** | A number **or a formula** — type `500` or `2*250`, and the evaluated result (`= 500`) shows next to the field. Supports `+ - * / ( )`, `%`, `^`. The formula text is saved, so it's still there when you reopen. Thousands may be separated with a space (`1 200`). A comma means the same as a dot: a decimal point, so `1200,50` is 1200.50. An amount that could be read two ways, such as `1,200` or `1,234.50`, turns the field red and the board can't be saved until you write it as `1200` or `1234.50`. Inside a formula a comma is always a decimal point: `2*1,200` is 2.40. Blank counts as 0. |
 | **✕** | Removes the line (a confirmation dialog asks first). |
 
 ### VAT on expenses — Netto / Gross
@@ -124,17 +124,15 @@ and a **break-even** readout appears under the totals.
 Simulation is a **throwaway scratchpad**: the projection and its numbers are never
 saved. Your recorded expense and income lines stay exactly as you left them.
 
-🖼️ *[Screenshot placeholder — Simulation mode: fee projection rows and the break-even readout]*
-
 <Aside type="caution">
-Amounts are shown in a single currency — the one set on **[Settings › Fee](/settings/fee/)**.
+Amounts are shown in a single currency — the one set on **[Settings › Conference](/settings/conference/)**.
 Finances does not convert between currencies.
 </Aside>
 
 ## Related
 
 <CardGrid>
-	<LinkCard title="Fee" href="/settings/fee/" description="Set the fee types, prices, and currency the board and simulation use." />
+	<LinkCard title="Fee" href="/settings/fee/" description="Set the fee types and prices the simulation uses." />
 	<LinkCard title="Users" href="/managing/users/" description="Mark a participant's registration fee as paid — it feeds the collected total." />
 	<LinkCard title="Dashboard" href="/managing/dashboard/" description="At-a-glance conference metrics, including fees collected." />
 </CardGrid>

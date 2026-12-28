@@ -1,5 +1,6 @@
 import { exhibitorStatusBadge } from "@/features/exhibitors/labels";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
+import { personName } from "@/shared/lib/person-name";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { SectionCard } from "@/shared/ui/section-card";
@@ -19,9 +20,7 @@ export function ExhibitorDecisionCard({
 	const { formatDate } = useDateFormat();
 	const badge = exhibitorStatusBadge(exhibitor.status, exhibitor.appliedAt);
 	const canDecide = exhibitor.status === "PENDING" && !!exhibitor.appliedAt;
-	const deciderName = exhibitor.decidedBy
-		? `${exhibitor.decidedBy.firstName ?? ""} ${exhibitor.decidedBy.lastName ?? ""}`.trim()
-		: null;
+	const deciderName = personName(exhibitor.decidedBy);
 
 	return (
 		<div data-testid="exhibitor-decision">

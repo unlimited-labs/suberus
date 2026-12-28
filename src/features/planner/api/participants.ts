@@ -7,6 +7,7 @@ import {
 	getPublicParticipants,
 	type PublicParticipant,
 } from "@/features/planner/server/participants";
+import { isStaff } from "@/shared/lib/roles";
 
 export type { PublicParticipant };
 
@@ -14,8 +15,7 @@ export const getPublicParticipantsFn = createServerFn({
 	method: "GET",
 }).handler(async (): Promise<PublicParticipant[] | null> => {
 	const session = await auth.api.getSession({ headers: getRequestHeaders() });
-	const role = session?.user?.role;
-	const canPreviewDraft = role === "ADMIN" || role === "EDITOR";
+	const canPreviewDraft = isStaff(session?.user?.role);
 	const viewerIsParticipant = session?.user
 		? canPreviewDraft || (await isParticipant(session.user.id))
 		: false;

@@ -10,7 +10,10 @@ import {
 	bulkUpdateSubmissionTrackFn,
 } from "@/features/submissions/api/admin-submissions";
 import { statusChangeOptions } from "@/features/submissions/labels";
-import type { AdminSubmission } from "@/features/submissions/server/admin-submissions";
+import type {
+	AdminSubmission,
+	BulkFailure,
+} from "@/features/submissions/server/admin-submissions";
 import type { AvailableTrack } from "@/features/submissions/types";
 import { submissionStatusFilterSchema } from "@/features/submissions/validations";
 import type { SubmissionStatus } from "@/generated/prisma/enums";
@@ -145,75 +148,76 @@ export function SubmissionBulkActions({
 		}
 	};
 
-	const handleChangeStatus = async () => {
+	const run = async (
+		setDialogOpen: (open: boolean) => void,
+		apply: (submissionIds: string[]) => Promise<{
+			done: number;
+			message: string;
+			failures?: BulkFailure[];
+		}>,
+	) => {
 		setIsLoading(true);
 		setErrors([]);
 		try {
-			const submissionIds = selectedRows.map((row) => row.original.id);
-			const result = await bulkChangeStatusFn({
+			const {
+				done,
+				message,
+				failures = [],
+			} = await apply(selectedRows.map((row) => row.original.id));
+			if (done > 0) onSuccess?.();
+			if (failures.length === 0) {
+				toast.success(message);
+				table.resetRowSelection();
+				setDialogOpen(false);
+				setSelectedAction("");
+			} else {
+				setErrors(failures.map((f) => f.message));
+				// Another click must not repeat what already went through.
+				const failed = new Set(failures.map((f) => f.submissionId));
+				table.setRowSelection(
+					Object.fromEntries(
+						selectedRows
+							.filter((row) => failed.has(row.original.id))
+							.map((row) => [row.id, true]),
+					),
+				);
+				if (done > 0) toast.warning(`${message}, failed ${failures.length}`);
+			}
+		} catch (error) {
+			setErrors([getErrorMessage(error)]);
+		}
+		setIsLoading(false);
+	};
+
+	const handleChangeStatus = () =>
+		run(setStatusDialogOpen, async (submissionIds) => {
+			const { updated, failures } = await bulkChangeStatusFn({
 				data: { submissionIds, status: selectedStatus },
 			});
-			if (result.errors.length > 0) {
-				setErrors(result.errors);
-			} else {
-				toast.success(`Updated ${result.updated} submission(s)`);
-				table.resetRowSelection();
-				setStatusDialogOpen(false);
-				setSelectedAction("");
-				onSuccess?.();
-			}
-		} catch (error) {
-			setErrors([getErrorMessage(error, "Failed to change status")]);
-		}
-		setIsLoading(false);
-	};
+			const message = `Updated ${updated} submission(s)`;
+			return { done: updated, message, failures };
+		});
 
-	const handleAssignReviewer = async () => {
-		setIsLoading(true);
-		setErrors([]);
-		try {
-			const submissionIds = selectedRows.map((row) => row.original.id);
-			const result = await bulkAssignReviewerFn({
+	const handleAssignReviewer = () =>
+		run(setReviewerDialogOpen, async (submissionIds) => {
+			const { assigned, failures } = await bulkAssignReviewerFn({
 				data: { submissionIds, reviewerId: selectedReviewer },
 			});
-			if (result.errors.length > 0) {
-				setErrors(result.errors);
-			} else {
-				toast.success(`Assigned reviewer to ${result.assigned} submission(s)`);
-				table.resetRowSelection();
-				setReviewerDialogOpen(false);
-				setSelectedAction("");
-				onSuccess?.();
+			const message = `Assigned reviewer to ${assigned} submission(s)`;
+			return { done: assigned, message, failures };
+		});
+
+	const handleAssignTrack = () =>
+		run(setTrackDialogOpen, async (submissionIds) => {
+			// The server refuses these too, but names them by id.
+			const otherTypes = selectedRows
+				.filter((row) => row.original.type !== "ABSTRACT")
+				.map((row) => row.original.title);
+			if (otherTypes.length > 0) {
+				throw new Error(
+					`The following submissions are not ABSTRACT type and cannot be assigned to tracks: ${otherTypes.join(", ")}`,
+				);
 			}
-		} catch (error) {
-			setErrors([getErrorMessage(error, "Failed to assign reviewer")]);
-		}
-		setIsLoading(false);
-	};
-
-	const handleAssignTrack = async () => {
-		setIsLoading(true);
-		setErrors([]);
-		try {
-			const submissionIds = selectedRows.map((row) => row.original.id);
-
-			// Validate all submissions are ABSTRACT (client-side guard needed because
-			// server throws Response which is handled at router level, not caught by try/catch)
-			const nonAbstractSubmissions = selectedRows.filter(
-				(row) => row.original.type !== "ABSTRACT",
-			);
-
-			if (nonAbstractSubmissions.length > 0) {
-				const titles = nonAbstractSubmissions
-					.map((row) => row.original.title)
-					.join(", ");
-				setErrors([
-					`The following submissions are not ABSTRACT type and cannot be assigned to tracks: ${titles}`,
-				]);
-				setIsLoading(false);
-				return;
-			}
-
 			await bulkUpdateSubmissionTrackFn({
 				data: {
 					submissionIds,
@@ -221,17 +225,9 @@ export function SubmissionBulkActions({
 						selectedTrack && selectedTrack !== "none" ? selectedTrack : null,
 				},
 			});
-
-			toast.success(`Updated ${submissionIds.length} submission(s)`);
-			table.resetRowSelection();
-			setTrackDialogOpen(false);
-			setSelectedAction("");
-			onSuccess?.();
-		} catch (error) {
-			setErrors([getErrorMessage(error, "Failed to assign track")]);
-		}
-		setIsLoading(false);
-	};
+			const done = submissionIds.length;
+			return { done, message: `Updated ${done} submission(s)` };
+		});
 
 	const actions = [
 		{ value: "change_status", label: "Change status" },

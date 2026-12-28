@@ -90,7 +90,7 @@ test.describe.serial("Task: mails:reminder", () => {
 		await cleanupSentReminders(assignmentId)
 	})
 
-	test("sends for multiple thresholds", async ({ page, testRun, cleanup }) => {
+	test("sends one reminder when several thresholds have passed", async ({ page, testRun, cleanup }) => {
 		await setAppSetting("REMINDER_REVIEWER_SETTINGS", { enabled: true, daysBefore: [7, 3] })
 		const { assignmentId, submissionId } = await createAssignmentWithDeadline({
 			testRunId: testRun.testRunId,
@@ -101,9 +101,9 @@ test.describe.serial("Task: mails:reminder", () => {
 		cleanup.track(submissionId)
 		await cleanupSentReminders(assignmentId)
 
-		const { result } = await runReminderTask(page)
+		await runReminderTask(page)
 
-		expect(result.reviewerReminders).toBeGreaterThanOrEqual(2)
+		expect(await countSentReminders(assignmentId, "REVIEWER_REMINDER")).toBe(1)
 
 		await cleanupSentReminders(assignmentId)
 	})

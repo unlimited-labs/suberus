@@ -1,5 +1,9 @@
 import { IconMailPlus } from "@tabler/icons-react";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+	useMutation,
+	useQueryClient,
+	useSuspenseQuery,
+} from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +17,7 @@ import { createInvitationColumns } from "@/features/invitations/components/colum
 import { InvitationMobileCard } from "@/features/invitations/components/invitation-mobile-card";
 import { InviteUserDialog } from "@/features/invitations/components/invite-user-dialog";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 import { DataTable, DataTableToolbar } from "@/shared/ui/data-table";
 
@@ -22,10 +27,7 @@ export const Route = createFileRoute("/_app/admin/_layout/invitations/")({
 		middleware: [adminOnlyRouteMiddleware],
 	},
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...adminInvitationsQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, adminInvitationsQueryOptions());
 	},
 	component: InvitationsPage,
 });
@@ -43,39 +45,34 @@ function InvitationsPage() {
 			queryKey: adminInvitationsQueryOptions().queryKey,
 		});
 
-	const handleResend = async (id: string) => {
-		try {
-			const { success } = await resendInvitationFn({ data: { id } });
+	const { mutate: resend } = useMutation({
+		mutationFn: (id: string) => resendInvitationFn({ data: { id } }),
+		onSuccess: ({ success }) => {
 			invalidate();
-			if (!success) {
+			if (success) {
+				toast.success("Invitation resent");
+			} else {
 				toast.error(
 					"Could not send the invitation email — check SMTP and that the “Invitation” template is enabled",
 				);
-				return;
 			}
-			toast.success("Invitation resent");
-		} catch {
-			toast.error("Failed to resend invitation");
-		}
-	};
+		},
+		meta: { errorMessage: "Failed to resend invitation" },
+	});
 
-	const handleCancel = async (id: string) => {
-		try {
-			const { success } = await cancelInvitationFn({ data: { id } });
+	const { mutate: cancel } = useMutation({
+		mutationFn: (id: string) => cancelInvitationFn({ data: { id } }),
+		onSuccess: ({ success }) => {
 			invalidate();
-			if (!success) {
-				toast.error("Failed to cancel invitation");
-				return;
-			}
-			toast.success("Invitation cancelled");
-		} catch {
-			toast.error("Failed to cancel invitation");
-		}
-	};
+			if (success) toast.success("Invitation cancelled");
+			else toast.error("Failed to cancel invitation");
+		},
+		meta: { errorMessage: "Failed to cancel invitation" },
+	});
 
 	const columns = createInvitationColumns({
-		onResend: handleResend,
-		onCancel: handleCancel,
+		onResend: resend,
+		onCancel: cancel,
 	});
 
 	return (
@@ -94,8 +91,8 @@ function InvitationsPage() {
 					mobileCard={(invitation) => (
 						<InvitationMobileCard
 							invitation={invitation}
-							onCancel={handleCancel}
-							onResend={handleResend}
+							onCancel={cancel}
+							onResend={resend}
 						/>
 					)}
 					rowDataTestId="invitation-item"

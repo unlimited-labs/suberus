@@ -1,4 +1,5 @@
 import type { EmailEventType } from "../src/generated/prisma/enums";
+import { EMAIL_EVENT_PLACEHOLDERS } from "../src/shared/lib/email-placeholders";
 
 export interface DefaultEmailTemplate {
 	eventType: EmailEventType;
@@ -12,7 +13,7 @@ export interface DefaultEmailTemplate {
 	description: string;
 }
 
-export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
+const TEMPLATES: Omit<DefaultEmailTemplate, "availablePlaceholders">[] = [
 	{
 		eventType: "SUBMISSION_RECEIVED",
 		subject: "Submission Received: {{submissionTitle}}",
@@ -21,7 +22,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["authorName", "submissionTitle", "submissionUrl"],
 		description: "Sent when a new submission is created",
 	},
 	{
@@ -32,7 +32,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["firstName", "verificationUrl", "conferenceName"],
 		description: "Sent when a new user registers to verify their email",
 	},
 	{
@@ -43,7 +42,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["firstName", "resetUrl", "conferenceName"],
 		description: "Sent when a user requests a password reset",
 	},
 	{
@@ -54,25 +52,19 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"firstName",
-			"change",
-			"resetUrl",
-			"conferenceName",
-		],
 		description:
 			"Sent to the account's current address when its password, e-mail address or passkeys change",
 	},
 	{
 		eventType: "SUBMISSION_WITHDRAWN",
 		subject: "Submission Withdrawn: {{submissionTitle}}",
-		body: 'Dear {{authorName}},\n\nYour submission "{{submissionTitle}}" has been withdrawn.\n\nView: {{submissionUrl}}\n\nIf you did not request this, please contact us immediately.',
+		body: 'Dear Organizer,\n\nThe submission "{{submissionTitle}}" by {{authorName}} has been withdrawn.\n\nView: {{submissionUrl}}',
 		isEnabled: true,
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["authorName", "submissionTitle", "submissionUrl"],
-		description: "Sent when an author withdraws their submission",
+		description:
+			"Sent to the handling editor and administrators when an author withdraws a submission",
 	},
 	{
 		eventType: "REVIEWER_ASSIGNED",
@@ -82,12 +74,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"reviewerName",
-			"submissionTitle",
-			"deadline",
-			"reviewUrl",
-		],
 		description: "Sent when a reviewer is assigned to a submission",
 	},
 	{
@@ -98,13 +84,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"reviewerName",
-			"submissionTitle",
-			"deadline",
-			"reviewUrl",
-			"daysRemaining",
-		],
 		description: "Sent as a reminder to reviewers about upcoming deadlines",
 	},
 	{
@@ -115,7 +94,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["submissionTitle", "reviewerName", "submissionUrl"],
 		description: "Sent to editors when a reviewer submits their review",
 	},
 	{
@@ -126,7 +104,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["submissionTitle", "submissionUrl", "note"],
 		description:
 			"Sent to editors when all reviews for a submission are complete. {{note}} contains a warning when reviewers disagree.",
 	},
@@ -138,12 +115,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"authorName",
-			"submissionTitle",
-			"letterToAuthor",
-			"submissionUrl",
-		],
 		description: "Sent when a submission is accepted",
 	},
 	{
@@ -154,12 +125,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"authorName",
-			"submissionTitle",
-			"letterToAuthor",
-			"submissionUrl",
-		],
 		description: "Sent when a submission is conditionally accepted",
 	},
 	{
@@ -170,12 +135,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"authorName",
-			"submissionTitle",
-			"letterToAuthor",
-			"submissionUrl",
-		],
 		description: "Sent when a submission requires revisions",
 	},
 	{
@@ -186,12 +145,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"authorName",
-			"submissionTitle",
-			"letterToAuthor",
-			"submissionUrl",
-		],
 		description: "Sent when a submission is rejected",
 	},
 	{
@@ -202,12 +155,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"authorName",
-			"submissionTitle",
-			"previousDecision",
-			"submissionUrl",
-		],
 		description: "Sent when an editor overrides a previous decision",
 	},
 	{
@@ -218,12 +165,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"submissionTitle",
-			"authorName",
-			"versionNumber",
-			"submissionUrl",
-		],
 		description:
 			"Sent to editors when an author resubmits a revised submission",
 	},
@@ -235,7 +176,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["authorName", "submissionTitle", "submissionUrl"],
 		description: "Sent as a reminder to authors about pending revisions",
 	},
 	{
@@ -246,13 +186,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"recipientName",
-			"submissionTitle",
-			"deadline",
-			"submissionUrl",
-			"daysRemaining",
-		],
 		description: "Sent when a deadline is approaching",
 	},
 	{
@@ -263,12 +196,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"conferenceName",
-			"roleName",
-			"registrationUrl",
-			"expiresAt",
-		],
 		description: "Sent when an admin invites a user to register",
 	},
 	{
@@ -279,7 +206,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["firstName", "conferenceName"],
 		description: "Sent when a new user account is created",
 	},
 	{
@@ -290,12 +216,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"firstName",
-			"email",
-			"setPasswordUrl",
-			"conferenceName",
-		],
 		description:
 			"Sent when an organizer creates a user account from the admin panel",
 	},
@@ -307,7 +227,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["firstName", "lastName", "affiliation"],
 		description: "Sent to the contact email when a new user registers",
 	},
 	{
@@ -318,7 +237,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: ["submissionTitle", "authors", "submissionUrl"],
 		description: "Sent to the contact email when a new submission is created",
 	},
 	{
@@ -330,12 +248,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"firstName",
-			"companyName",
-			"reason",
-			"conferenceName",
-		],
 		description:
 			"Sent to the exhibitor when the organizer approves the application",
 	},
@@ -347,12 +259,6 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"firstName",
-			"companyName",
-			"reason",
-			"conferenceName",
-		],
 		description:
 			"Sent to the exhibitor when the organizer rejects the application",
 	},
@@ -364,13 +270,14 @@ export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		availablePlaceholders: [
-			"firstName",
-			"documentName",
-			"documentsUrl",
-			"conferenceName",
-		],
 		description:
 			"Sent to a participant when an organizer generates a document for them",
 	},
 ];
+
+export const DEFAULT_EMAIL_TEMPLATES: DefaultEmailTemplate[] = TEMPLATES.map(
+	(template) => ({
+		...template,
+		availablePlaceholders: EMAIL_EVENT_PLACEHOLDERS[template.eventType],
+	}),
+);

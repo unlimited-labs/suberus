@@ -1,4 +1,3 @@
-import { EMAIL_ATTACHMENT_EXTENSIONS } from "@/features/settings/file-types";
 import { logger } from "@/logger.ts";
 import { prisma } from "@/shared/server/db.server";
 import {
@@ -12,6 +11,7 @@ import {
 	validateUpload,
 } from "@/shared/server/validate-upload";
 import {
+	EMAIL_ATTACHMENT_EXTENSIONS,
 	assertTotalWithinCap,
 	MAX_ATTACHMENT_FILE_BYTES,
 } from "../lib/attachment-limits";

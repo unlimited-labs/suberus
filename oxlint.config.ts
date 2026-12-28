@@ -300,7 +300,7 @@ export default defineConfig({
 		{
 			// anti-slop was triaged for production code only; the rest mirrors the
 			// exemptions biome.jsonc carried for tests.
-			files: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+			files: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "test/**"],
 			rules: {
 				"anti-slop/no-chained-type-assertions": "off",
 				"anti-slop/no-conditional-empty-object-spread": "off",

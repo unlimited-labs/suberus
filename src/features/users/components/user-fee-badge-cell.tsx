@@ -4,7 +4,6 @@ import {
 	useSuspenseQuery,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	feeCurrencyQueryOptions,
 	feeTypesQueryOptions,
@@ -14,6 +13,7 @@ import {
 	adminUsersQueryOptions,
 	patchAdminUser,
 } from "@/features/users/api/users";
+import { userDisplayName } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { Badge } from "@/shared/ui/badge";
 import { UserFeeDialog } from "./user-fee-dialog";
@@ -54,7 +54,7 @@ export function UserFeeBadgeCell({
 			});
 			setOpen(false);
 		},
-		onError: () => toast.error("Could not update the fee status"),
+		meta: { errorMessage: "Could not update the fee status" },
 	});
 
 	const paid = user.fee?.paid ?? false;
@@ -99,9 +99,7 @@ export function UserFeeBadgeCell({
 						mutation.mutate({
 							id: user.id,
 							markFeePaid: true,
-							feeType: selectedFeeType.name,
-							feeAmount: selectedFeeType.amount,
-							feeCurrency: currency,
+							feeType: selectedFeeType.id,
 						});
 					}}
 					onFeeTypeChange={setSelectedFeeTypeId}
@@ -114,10 +112,7 @@ export function UserFeeBadgeCell({
 					open={open}
 					selectedFeeType={selectedFeeType}
 					selectedFeeTypeId={selectedFeeTypeId}
-					userName={
-						`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() ||
-						user.email
-					}
+					userName={userDisplayName(user)}
 				/>
 			)}
 		</>

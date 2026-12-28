@@ -2,6 +2,7 @@ import { getSetting, setSetting } from "@/features/settings/server/settings";
 import type { ProgramBadge } from "@/features/settings/types";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/server/db.server";
+import { deleteSlots } from "./delete-slots";
 import { getPlannerIncludedTypes } from "./included-types";
 import { computeSessionUsage } from "./session-usage";
 
@@ -38,12 +39,25 @@ export async function reserveSlotOrder(
 	return (last?.order ?? -1) + 1;
 }
 
+async function getSessionSlotMin(sessionId: string): Promise<number> {
+	const session = await prisma.programSession.findUnique({
+		where: { id: sessionId },
+		select: { slotMin: true },
+	});
+	return (
+		session?.slotMin ??
+		(await getSetting("CONFERENCE_DEFAULT_PRESENTATION_MIN"))
+	);
+}
+
 export async function createPresentation(data: {
 	sessionId: string;
 	submissionId: string;
-	durationMin: number;
+	durationMin?: number;
 }): Promise<{ id: string }> {
 	const includedTypes = await getPlannerIncludedTypes();
+	const durationMin =
+		data.durationMin ?? (await getSessionSlotMin(data.sessionId));
 	return prisma.$transaction(async (tx) => {
 		const submission = await tx.submission.findFirst({
 			where: {
@@ -57,17 +71,13 @@ export async function createPresentation(data: {
 			throw new Error("Submission is not accepted or not presentable");
 		}
 
-		const nextOrder = await reserveSlotOrder(
-			tx,
-			data.sessionId,
-			data.durationMin,
-		);
+		const nextOrder = await reserveSlotOrder(tx, data.sessionId, durationMin);
 		const presentation = await tx.presentationSlot.create({
 			data: {
 				sessionId: data.sessionId,
 				submissionId: data.submissionId,
 				order: nextOrder,
-				durationMin: data.durationMin,
+				durationMin,
 			},
 			select: { id: true },
 		});
@@ -143,29 +153,30 @@ export async function setPresentationBadge(
 	await prisma.presentationSlot.update({ where: { id }, data: { badgeId } });
 }
 
-/** An INVITED placeholder exists only to back its slot, so it dies with it. */
-export async function deletePresentation(id: string): Promise<void> {
-	const presentation = await prisma.presentationSlot.findUnique({
-		where: { id },
-		select: {
-			sessionId: true,
-			order: true,
-			submissionId: true,
-			submission: { select: { type: true } },
-		},
-	});
-	if (!presentation) return;
-
+/** Keeps the row, so favourites, badge, duration and cancellation move with it. */
+export async function movePresentation(
+	id: string,
+	sessionId: string,
+): Promise<void> {
 	await prisma.$transaction(async (tx) => {
-		await tx.presentationSlot.delete({ where: { id } });
-		await tx.$executeRaw`
-			UPDATE presentation_slots
-			SET "order" = "order" - 1
-			WHERE "sessionId" = ${presentation.sessionId}::uuid AND "order" > ${presentation.order}
-		`;
-		if (presentation.submission.type === "INVITED") {
-			await tx.submission.delete({ where: { id: presentation.submissionId } });
-		}
+		const slot = await tx.presentationSlot.findUnique({
+			where: { id },
+			select: { sessionId: true, durationMin: true },
+		});
+		if (!slot) throw new Error("Presentation not found");
+		if (slot.sessionId === sessionId) return;
+		const order = await reserveSlotOrder(tx, sessionId, slot.durationMin);
+		await tx.presentationSlot.update({
+			where: { id },
+			data: { sessionId, order },
+		});
+	});
+}
+
+/** The gap left in `order` stays: closing it trips the per-row unique check. */
+export async function deletePresentation(id: string): Promise<void> {
+	await deleteSlots({ id }, async (tx) => {
+		await tx.presentationSlot.deleteMany({ where: { id } });
 	});
 }
 

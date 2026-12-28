@@ -413,6 +413,8 @@ enum ActivityType {
   MCP_CLIENT_UPDATED
   // Settings
   SETTINGS_CONFERENCE_UPDATED
+  // E-mail
+  EMAIL_FAILED
 }
 
 model ActivityLog {
@@ -425,7 +427,7 @@ model ActivityLog {
   createdAt    DateTime     @default(now())
 
   user       User?       @relation("ActivityTarget", fields: [userId], references: [id])
-  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
   performer  User?       @relation("ActivityPerformer", fields: [performedBy], references: [id])
 
   @@index([createdAt])
@@ -756,6 +758,8 @@ model ProgramSession {
   endAt        DateTime
   /// Presentations share the session window instead of back-to-back slots (poster / lightning).
   untimedSlots Boolean  @default(false)
+  /// Slot length chosen for the session; null on sessions created before it was stored.
+  slotMin      Int?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

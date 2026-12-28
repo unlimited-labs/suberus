@@ -5,6 +5,8 @@ import { Textarea } from "@/shared/ui/textarea";
 
 interface FormTextareaFieldProps {
 	label: string;
+	labelClassName?: string;
+	id?: string;
 	placeholder?: string;
 	rows?: number;
 	disabled?: boolean;
@@ -16,6 +18,8 @@ interface FormTextareaFieldProps {
 
 export function FormTextareaField({
 	label,
+	labelClassName,
+	id,
 	placeholder,
 	rows,
 	disabled,
@@ -25,6 +29,7 @@ export function FormTextareaField({
 	testId,
 }: FormTextareaFieldProps) {
 	const { field, errors, hasError } = useFieldError();
+	const textareaId = id ?? field.name;
 	const length = field.state.value.length;
 
 	return (
@@ -32,7 +37,7 @@ export function FormTextareaField({
 			description={description}
 			errors={errors}
 			hasError={hasError}
-			htmlFor={field.name}
+			htmlFor={textareaId}
 			label={label}
 			labelAddon={
 				charCount && (
@@ -51,13 +56,14 @@ export function FormTextareaField({
 					</span>
 				)
 			}
+			labelClassName={labelClassName}
 		>
 			<Textarea
-				{...fieldAria(field.name, hasError, !!description)}
+				{...fieldAria(textareaId, hasError, !!description)}
 				className={cn("resize-none", className)}
 				data-testid={testId}
 				disabled={disabled}
-				id={field.name}
+				id={textareaId}
 				onBlur={field.handleBlur}
 				onChange={(e) => field.handleChange(e.target.value)}
 				placeholder={placeholder}

@@ -31,7 +31,7 @@ document issued to any participant).
 1. **Upload a template** — a `.docx` file containing `{placeholder}` tokens — or skip
    straight to uploading a finished PDF.
 2. **Generate** for one participant (from their profile) or for **many** at once
-   (from the template); or **upload** a PDF for one participant, or **import a ZIP** for
+   (select them on the **[Users](/managing/users/)** list); or **upload** a PDF for one participant, or **import a ZIP** for
    many.
 3. When generating, Suberus checks the participant has all the data each placeholder
    needs. If anything is missing, generation is **blocked** and you're told what's missing.
@@ -78,7 +78,7 @@ Each template row shows its name, the placeholders it uses, and actions:
 | Action | What it does |
 |---|---|
 | **Download** | Downloads the original `.docx` you uploaded. |
-| **Delete** | Removes the template. Documents already generated from it are kept. |
+| **Delete** | Removes the template. Documents already generated from it are kept, but can no longer be re-signed after a certificate change. |
 
 ## Generating for one participant
 
@@ -111,7 +111,8 @@ a live **progress** view shows ready / pending / failed counts as the batch runs
 
 <Aside type="note">
 Each document renders independently in the background, so a single failure doesn't stop
-the rest of the batch. Failed rows show the reason; you can regenerate them later.
+the rest of the batch. Failed rows show the reason; you can regenerate them later. When the
+document service is busy, documents stay **pending** and are tried again on their own.
 </Aside>
 
 ## Uploading a ready-made PDF
@@ -121,8 +122,6 @@ signed by the organising committee — you attach the finished file instead of g
 
 Open a participant from **Users**, click **Add document** in the **Documents** section,
 and switch to the **Upload a PDF** tab.
-
-🖼️ [Screenshot placeholder: 72 — Add-document dialog on the "Upload a PDF" tab, with the file picker, title, and the sign / visible seal / notify checkboxes]
 
 | Field | What it does |
 |---|---|
@@ -150,8 +149,6 @@ certificates.zip
 ├─ 8b71f0a2-33c5-41de-9d4a-2e40b6c7d812.pdf
 └─ c9042f6e-71b8-4c93-a0e5-77aa1b2c3d4e.pdf
 ```
-
-🖼️ [Screenshot placeholder: 73 — Import-ZIP dialog with the archive picker, the shared title, the sign / visible seal / notify checkboxes, and the imported / skipped summary]
 
 | Field | What it does |
 |---|---|

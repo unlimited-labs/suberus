@@ -5,14 +5,14 @@ import { env } from "@/env";
 import { activityLogMcpTools } from "@/features/activity-log/mcp/tools";
 import { announcementMcpTools } from "@/features/announcements/mcp/tools";
 import { auth, MCP_RESOURCE } from "@/features/auth/server/auth.server";
-import { hasAdminRole } from "@/features/auth/server/middleware";
 import { bulkEmailMcpTools } from "@/features/bulk-email/mcp/tools";
 import { documentsMcpTools } from "@/features/documents/mcp/tools";
-import { MCP_CAPABILITY_SCOPES } from "@/features/mcp/scopes";
 import { plannerMcpTools } from "@/features/planner/mcp/tools";
 import { settingsMcpTools } from "@/features/settings/mcp/tools";
 import { submissionsMcpTools } from "@/features/submissions/mcp/tools";
 import { usersMcpTools } from "@/features/users/mcp/tools";
+import { MCP_CAPABILITY_SCOPES } from "@/shared/lib/mcp-scopes";
+import { isStaff } from "@/shared/lib/roles";
 import { prisma } from "@/shared/server/db.server";
 import { createSuberusMcpHandler } from "@/shared/server/mcp/server";
 
@@ -57,7 +57,7 @@ async function serve(request: Request): Promise<Response> {
 					})
 				: null;
 
-			if (!user?.isActive || !hasAdminRole(user.role)) {
+			if (!user?.isActive || !isStaff(user.role)) {
 				return new Response("Forbidden", { status: 403 });
 			}
 

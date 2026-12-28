@@ -19,6 +19,7 @@ import { PRINT_FORMATS } from "@/features/planner/print/print-options-schema";
 import { buildPrintProgram } from "@/features/planner/print/print-program-rules";
 import { buildXlsxSheets } from "@/features/planner/print/print-xlsx-rules";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 
 const searchSchema = z.object({ format: z.enum(PRINT_FORMATS).catch("docx") });
@@ -33,14 +34,8 @@ export const Route = createFileRoute(
 	ssr: "data-only",
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...printExportDataQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...scheduleIssuesQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, printExportDataQueryOptions()),
+			ensureLoaded(context.queryClient, scheduleIssuesQueryOptions()),
 		]);
 	},
 	component: PrintExportPage,

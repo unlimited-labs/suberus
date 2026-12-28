@@ -81,8 +81,6 @@ everyone at once. What you can still change is one person's copy — see below.
 Turn on **Schedule for later** in the **Actions** panel and pick a date and time; the
 button becomes **Schedule publish**, and the confirmation dialog names the exact moment.
 
-🖼️ [Screenshot placeholder: the Actions panel with Schedule for later turned on]
-
 The time is read in **your browser's timezone** — the line under the picker spells out
 the resolved date, time and zone.
 
@@ -140,8 +138,17 @@ announcement is published:
 A token that matches no key is flagged in the **Placeholders** panel and blocks
 publishing until you fix it.
 
+A placeholder also works inside a link address, for example `[Your form]({{link}})`.
+The finished address must be a web (`http`, `https`) or `mailto:` one, written out in
+full; for anyone whose value is empty or something else, only the link text is shown.
+
 ## Saving an email in the profile too
 
 An email campaign can leave the same message in the recipients' dashboards. Turn on
 **Save in user profile** in the campaign composer before sending — see
 [email campaigns](/managing/bulk-email/).
+
+## Using an AI assistant
+
+A connected [AI assistant](/managing/ai-assistant/) can write, schedule and publish
+announcements too, once you approve that access.

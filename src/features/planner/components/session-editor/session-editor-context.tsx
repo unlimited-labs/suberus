@@ -6,13 +6,16 @@ import {
 	type RefObject,
 	useContext,
 	useEffect,
-	useState,
 } from "react";
 import { allRoomsQueryOptions } from "@/features/planner/api/rooms";
-import { allSessionsQueryOptions } from "@/features/planner/api/sessions";
+import {
+	allSessionsQueryOptions,
+	deleteSessionFn,
+} from "@/features/planner/api/sessions";
 import { allProgramTracksQueryOptions } from "@/features/planner/api/tracks";
 import { formatDurationMin } from "@/features/planner/tz-datetime";
 import { conferenceSettingsQueryOptions } from "@/features/settings/api/settings";
+import { useConfirmDelete } from "../program/use-confirm-delete";
 import type { ChairCandidate, PlannerSession } from "../types";
 import { useSessionEditorForm } from "./use-session-editor-form";
 import { useSessionEditorMutations } from "./use-session-editor-mutations";
@@ -22,6 +25,8 @@ type SessionForm = ReturnType<typeof useSessionEditorForm>;
 
 interface SessionEditorContextValue {
 	session: PlannerSession;
+	otherSessions: PlannerSession[];
+	tz: string;
 	rooms: Array<{ id: string; name: string; order: number }>;
 	tracks: NonNullable<PlannerSession["track"]>[];
 	users: ChairCandidate[];
@@ -29,9 +34,8 @@ interface SessionEditorContextValue {
 	sessionDurationMin: number;
 	usedMin: number;
 	form: SessionForm;
-	deleting: boolean;
+	deletion: ReturnType<typeof useConfirmDelete>;
 	mutations: Mutations;
-	onDelete: () => Promise<void>;
 }
 
 const Context = createContext<SessionEditorContextValue | null>(null);
@@ -67,7 +71,15 @@ export function SessionEditorProvider({
 		settings.defaultPresentationMin,
 		mutations,
 	);
-	const [deleting, setDeleting] = useState(false);
+	const deletion = useConfirmDelete({
+		onDelete: (id) => deleteSessionFn({ data: { id } }),
+		successMessage: "Session deleted",
+		fallbackErrorMessage: "Failed to delete session",
+		onMutated: () => {
+			mutations.invalidate();
+			onClose();
+		},
+	});
 
 	const isDirty = useStore(form.store, (s) => s.isDirty);
 	useEffect(() => {
@@ -85,15 +97,10 @@ export function SessionEditorProvider({
 	);
 	const usedMin = sortedPresentations.reduce((s, p) => s + p.durationMin, 0);
 
-	const onDelete = async () => {
-		setDeleting(true);
-		const result = await mutations.deleteSession();
-		setDeleting(false);
-		if (result !== null) onClose();
-	};
-
 	const value: SessionEditorContextValue = {
 		session,
+		otherSessions: sessions.filter((s) => s.id !== sessionId),
+		tz,
 		rooms,
 		tracks,
 		users,
@@ -101,9 +108,8 @@ export function SessionEditorProvider({
 		sessionDurationMin,
 		usedMin,
 		form,
-		deleting,
+		deletion,
 		mutations,
-		onDelete,
 	};
 	return <Context.Provider value={value}>{children}</Context.Provider>;
 }

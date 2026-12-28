@@ -1,4 +1,4 @@
-import type { Job, PgBoss } from "pg-boss";
+import type { JobWithMetadata, PgBoss } from "pg-boss";
 import { env } from "@/env.ts";
 import {
 	deliverCampaignAnnouncement,
@@ -7,24 +7,36 @@ import {
 import { logger } from "@/logger.ts";
 import { parseRecipientData, recipientValues } from "@/shared/lib/placeholders";
 import { prisma } from "@/shared/server/db.server";
-import { sendRawEmail } from "@/shared/server/email";
+import {
+	classifyMailFailure,
+	describeMailFailure,
+	type MailFailure,
+	sendRawEmail,
+} from "@/shared/server/email";
 import {
 	completeJob,
 	failJob,
 	setJobCurrent,
 	setJobStage,
 } from "@/shared/server/job-progress";
+import { isLastAttempt } from "@/shared/server/queue";
 import { loadAttachmentBuffers } from "../attachments";
 import { buildRecipientMail, type CampaignContent } from "../bulk-email-send";
 import {
 	finalCampaignStatus,
 	RESUMABLE_CAMPAIGN_STATUSES,
 } from "../bulk-email-status";
+import { stopCampaign, stopOrphanedCampaigns } from "../campaign-job";
 
 export interface BulkEmailJobData {
 	campaignId: string;
 	scheduledAt?: string | null;
 }
+
+const ORPHAN_QUEUE = "bulk-email-orphans";
+
+/** One slow mailbox is skipped, this many lost connections in a row is an outage. */
+const OUTAGE_STREAK = 3;
 
 const sleep = (ms: number): Promise<void> =>
 	new Promise((resolve) => setTimeout(resolve, ms));
@@ -33,9 +45,23 @@ type Campaign = NonNullable<
 	Awaited<ReturnType<typeof prisma.emailCampaign.findUnique>>
 >;
 
-async function handleBulkEmail(jobs: Job<BulkEmailJobData>[]): Promise<void> {
+export async function handleBulkEmail(
+	jobs: JobWithMetadata<BulkEmailJobData>[],
+): Promise<void> {
 	for (const job of jobs) {
-		await processCampaign(job.data.campaignId, job.data.scheduledAt ?? null);
+		const { campaignId, scheduledAt } = job.data;
+		const lastAttempt = isLastAttempt(job);
+		try {
+			await processCampaign(
+				campaignId,
+				scheduledAt ?? null,
+				lastAttempt,
+				job.signal,
+			);
+		} catch (error) {
+			if (lastAttempt) await stopCampaign(campaignId);
+			throw error;
+		}
 	}
 }
 
@@ -76,11 +102,7 @@ async function recordResult(
 	]);
 }
 
-/**
- * Outside the send's try/catch on purpose: the mail is already out and counted,
- * so a failure here must not turn a delivered recipient into FAILED (which would
- * double-count and offer a "sent" preview on a failed row).
- */
+/** Never throws: the mail is already out, so a failure here must not fail the campaign. */
 async function deliverCopy(
 	announcement: AnnouncementCopy | null,
 	recipient: Parameters<typeof buildRecipientMail>[1] & {
@@ -105,6 +127,7 @@ async function deliverCopy(
 	}
 }
 
+/** Null once the mail is out. A mail that is certain to be still here leaves its recipient PENDING. */
 async function sendToRecipient(
 	campaignId: string,
 	content: CampaignContent,
@@ -113,27 +136,32 @@ async function sendToRecipient(
 		userId: string | null;
 	},
 	announcement: AnnouncementCopy | null,
-): Promise<void> {
+	lastAttempt: boolean,
+): Promise<MailFailure | null> {
+	const mail = buildRecipientMail(content, recipient);
 	try {
-		const mail = buildRecipientMail(content, recipient);
 		await sendRawEmail(mail);
-		await recordResult(campaignId, recipient.id, {
-			status: "SENT",
-			subject: mail.subject,
-			body: mail.html ?? mail.text ?? "",
-		});
-		await deliverCopy(announcement, recipient, mail.subject);
 	} catch (error) {
-		const message =
-			error instanceof Error ? error.message : "Unknown send error";
+		const failure = classifyMailFailure(error);
+		const message = describeMailFailure(error);
 		logger.error(
 			`[bulk-email] ${campaignId} -> ${recipient.email}: ${message}`,
 		);
-		await recordResult(campaignId, recipient.id, {
-			status: "FAILED",
-			error: message,
-		});
+		if (failure !== "unavailable" && (failure !== "deferred" || lastAttempt)) {
+			await recordResult(campaignId, recipient.id, {
+				status: "FAILED",
+				error: message,
+			});
+		}
+		return failure;
 	}
+	await recordResult(campaignId, recipient.id, {
+		status: "SENT",
+		subject: mail.subject,
+		body: mail.html ?? mail.text ?? "",
+	});
+	await deliverCopy(announcement, recipient, mail.subject);
+	return null;
 }
 
 async function reportProgress(
@@ -215,17 +243,47 @@ async function failMissingBody(campaign: Campaign): Promise<void> {
 	if (campaign.jobProgressId) await failJob(campaign.jobProgressId, msg);
 }
 
+async function loadContent(
+	campaign: Campaign,
+	body: string,
+): Promise<{
+	content: CampaignContent;
+	announcement: AnnouncementCopy | null;
+}> {
+	// ponytail: attachment bytes held in memory once for the whole run (capped at
+	// MAX_CAMPAIGN_ATTACHMENTS_BYTES=25MB); stream from S3 per-recipient if that grows.
+	const [attachments, copy] = await Promise.all([
+		loadAttachmentBuffers(campaign.id),
+		campaign.saveToProfile ? findCampaignAnnouncement(campaign.id) : null,
+	]);
+	return {
+		content: {
+			subject: campaign.subject,
+			body,
+			isHtml: campaign.format !== "PLAIN",
+			replyTo: campaign.replyTo || undefined,
+			attachments: attachments.length ? attachments : undefined,
+		},
+		announcement:
+			copy?.renderedHtml == null
+				? null
+				: { id: copy.id, bodyTemplate: copy.renderedHtml },
+	};
+}
+
 /**
  * Sends a campaign one recipient at a time, pausing `BULK_EMAIL_DELAY_SECONDS`
  * between each. Idempotent and resume-safe: only `PENDING` recipients are
- * processed and each is marked the instant it succeeds, so a restart (or
- * pg-boss retry after expiry) continues where it left off instead of
- * re-sending. At-least-once: a crash in the tiny window between SMTP accept and
- * the status write may resend that one recipient.
+ * processed and each is marked the instant it succeeds, so a restart or a
+ * pg-boss retry (mail server down, mail put off) continues where it left off
+ * instead of re-sending. At-least-once: a crash between SMTP accept and the
+ * status write may resend that one recipient.
  */
 async function processCampaign(
 	campaignId: string,
 	scheduledAt: string | null,
+	lastAttempt: boolean,
+	signal: AbortSignal,
 ): Promise<void> {
 	const campaign = await prisma.emailCampaign.findUnique({
 		where: { id: campaignId },
@@ -242,47 +300,48 @@ async function processCampaign(
 
 	await beginSending(campaign);
 
-	// ponytail: attachment bytes held in memory once for the whole run (capped at
-	// MAX_CAMPAIGN_ATTACHMENTS_BYTES=25MB); stream from S3 per-recipient if that grows.
-	const [pending, attachments, copy] = await Promise.all([
-		prisma.emailCampaignRecipient.findMany({
-			where: { campaignId, status: "PENDING" },
-			orderBy: [{ email: "asc" }, { id: "asc" }],
-		}),
-		loadAttachmentBuffers(campaignId),
-		campaign.saveToProfile ? findCampaignAnnouncement(campaignId) : null,
-	]);
-	const announcement: AnnouncementCopy | null =
-		copy?.renderedHtml == null
-			? null
-			: { id: copy.id, bodyTemplate: copy.renderedHtml };
-	const content: CampaignContent = {
-		subject: campaign.subject,
-		body: campaign.renderedHtml,
-		isHtml: campaign.format !== "PLAIN",
-		replyTo: campaign.replyTo || undefined,
-		attachments: attachments.length ? attachments : undefined,
-	};
+	const { content, announcement } = await loadContent(
+		campaign,
+		campaign.renderedHtml,
+	);
+	const pending = await prisma.emailCampaignRecipient.findMany({
+		where: { campaignId, status: "PENDING" },
+		orderBy: [{ email: "asc" }, { id: "asc" }],
+	});
 	const delayMs = env.BULK_EMAIL_DELAY_SECONDS * 1000;
 
+	let lostInARow = 0;
 	for (const recipient of pending) {
-		await sendToRecipient(
+		signal.throwIfAborted();
+		const failure = await sendToRecipient(
 			campaignId,
 			content,
 			{ ...recipient, data: parseRecipientData(recipient.data) },
 			announcement,
+			lastAttempt,
 		);
 		await reportProgress(campaign.jobProgressId, campaignId);
+		const lost = failure === "unavailable" || failure === "uncertain";
+		lostInARow = lost ? lostInARow + 1 : 0;
+		if (lostInARow === OUTAGE_STREAK) break;
 		await sleep(delayMs);
 	}
 
+	const left = await prisma.emailCampaignRecipient.count({
+		where: { campaignId, status: "PENDING" },
+	});
+	if (left > 0) {
+		throw new Error(`the mail server left ${left} recipients unserved`);
+	}
 	await finishCampaign(campaignId, campaign.jobProgressId);
 }
 
 export async function registerBulkEmailWorker(boss: PgBoss): Promise<void> {
-	await boss.work<BulkEmailJobData>(
+	await boss.work(
 		"bulk-email",
-		{ localConcurrency: 1 },
+		{ localConcurrency: 1, includeMetadata: true },
 		handleBulkEmail,
 	);
+	await boss.work(ORPHAN_QUEUE, () => stopOrphanedCampaigns(boss));
+	await boss.schedule(ORPHAN_QUEUE, "*/5 * * * *");
 }

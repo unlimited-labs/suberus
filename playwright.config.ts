@@ -121,6 +121,10 @@ export default defineConfig<TestOptions>({
 			role: "admin",
 			testIgnore: /mobile-planner\.spec\.ts/,
 		}),
+		roleProject("mobile-planner", /mobile-planner\.spec\.ts/, {
+			role: "admin",
+			device: "mobile",
+		}),
 
 		roleProject("screenshots", /e2e\/screenshots\/.*\.spec\.ts/, {
 			role: "admin",
@@ -243,11 +247,6 @@ export default defineConfig<TestOptions>({
 		{
 			name: "chromium-file-access",
 			testMatch: /file-access\.spec\.ts/,
-			use: { ...devices["Desktop Chrome"] },
-		},
-		{
-			name: "reminder-emails",
-			testMatch: /e2e\/reminders\/reminder-emails\.spec\.ts/,
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{

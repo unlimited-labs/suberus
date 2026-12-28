@@ -8,6 +8,7 @@ import { updateUserAuditingBilling } from "@/features/activity-log/server/billin
 import { activityDetail } from "@/features/activity-log/types";
 import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
+import { userDocumentKeys } from "@/features/documents/server/storage-keys";
 import {
 	billingColumnsToDb,
 	type InvoiceState,
@@ -32,6 +33,7 @@ import type {
 } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
 import type { BillingChanges } from "@/shared/lib/billing-changes";
+import { notInvited } from "@/shared/lib/submitted-work";
 import { normalizeVatIdOrThrow } from "@/shared/lib/vat-id";
 import { upsertAffiliation } from "@/shared/server/affiliations";
 import { prisma } from "@/shared/server/db.server";
@@ -39,7 +41,6 @@ import { linkCoAuthorsByEmail } from "@/shared/server/link-coauthors";
 import { deleteFile } from "@/shared/server/storage";
 import { billingChangesAfterPayment } from "./billing-after-payment";
 import {
-	extractFeePayment,
 	type PatchUserData,
 	selectFeeType,
 	summarizeUserChanges,
@@ -127,7 +128,6 @@ export interface GetUsersResponse {
 
 // INVITED rows are programme placeholders owned by whichever admin created them;
 // they must never surface as that admin's submissions.
-const notInvited = { type: { not: "INVITED" } } as const;
 
 const submissionRolesInclude = {
 	submissions: { where: notInvited, select: { type: true, status: true } },
@@ -300,8 +300,21 @@ export async function getUsers(data: UsersFilters): Promise<GetUsersResponse> {
 	]);
 
 	const billing = await billingStatusLookup(users);
-	const mapped: AdminUser[] = users.map((u) => ({
-		...billing(u),
+	return { users: users.map((u) => toAdminUser(u, billing(u))), total };
+}
+
+type UserForAdmin = UserWithSubmissionRoles &
+	Prisma.UserGetPayload<{ include: { fee: true; affiliation: true } }>;
+
+function toAdminUser(
+	u: UserForAdmin,
+	billing: Pick<
+		AdminUser,
+		"invoiceState" | "vatIdCheck" | "billingChangedAfterPaymentAt"
+	>,
+): AdminUser {
+	return {
+		...billing,
 		id: u.id,
 		email: u.email,
 		firstName: u.firstName,
@@ -337,9 +350,7 @@ export async function getUsers(data: UsersFilters): Promise<GetUsersResponse> {
 			: null,
 		submissionRoles: buildSubmissionRoles(u),
 		surveyAnswers: u.surveyAnswers,
-	}));
-
-	return { users: mapped, total };
+	};
 }
 
 type BillingStatusSource = Parameters<typeof invoiceState>[0] & {
@@ -386,98 +397,44 @@ export async function getUserById(id: string): Promise<AdminUserDetail | null> {
 	]);
 
 	return {
-		...billing(user),
+		...toAdminUser(user, billing(user)),
 		billingChangesAfterPayment: afterPayment?.changes ?? null,
 		billingLastChangeAt: afterPayment?.lastChangeAt ?? null,
 		vatIdConsultations,
-		id: user.id,
-		email: user.email,
-		firstName: user.firstName,
-		lastName: user.lastName,
-		title: user.title,
-		affiliation: user.affiliation?.name ?? null,
-		affiliationId: user.affiliationId,
-		orcid: user.orcid,
-		billingText: user.billingText,
-		billingOrganization: user.billingOrganization,
-		billingStreet: user.billingStreet,
-		billingPostalCode: user.billingPostalCode,
-		billingCity: user.billingCity,
-		vatId: user.vatId,
-		country: user.country,
-		needInvoice: user.needInvoice,
-		role: user.role,
-		isActive: user.isActive,
-		allowLateSubmission: user.allowLateSubmission,
-		emailVerified: user.emailVerified,
-		createdAt: user.createdAt,
-		lastLoginAt: user.lastLoginAt,
-		fee: user.fee
-			? {
-					id: user.fee.id,
-					userId: user.fee.userId,
-					paid: user.fee.paid,
-					type: user.fee.type,
-					amount: user.fee.amount ? Number(user.fee.amount) : null,
-					currency: user.fee.currency,
-					paidAt: user.fee.paidAt,
-				}
-			: null,
-		submissionRoles: buildSubmissionRoles(user),
 		submissions: buildUserSubmissions(user),
-		surveyAnswers: user.surveyAnswers,
 	};
 }
 
-export interface BulkMarkFeesPaidInput {
-	userIds: string[];
-	feeType: string;
-	amount: number;
-	currency: string;
-}
-
 export async function bulkMarkFeesPaid(
-	data: BulkMarkFeesPaidInput,
+	userIds: string[],
+	feeType: string | undefined,
 	performedBy?: string,
-): Promise<{ success: boolean; updated: number }> {
-	const now = new Date();
-	let updated = 0;
-
-	await prisma.$transaction(async (tx) => {
-		for (const userId of data.userIds) {
-			await tx.fee.upsert({
-				where: { userId },
-				update: {
-					paid: true,
-					type: data.feeType,
-					amount: data.amount,
-					currency: data.currency,
-					paidAt: now,
-				},
-				create: {
-					userId,
-					paid: true,
-					type: data.feeType,
-					amount: data.amount,
-					currency: data.currency,
-					paidAt: now,
-				},
-			});
-			await logActivityTx(tx, {
-				type: "FEE_MARKED_PAID",
-				userId,
-				performedBy,
-				detail: activityDetail("FEE_MARKED_PAID", {
-					feeType: data.feeType,
-					amount: data.amount,
-					currency: data.currency,
-				}),
-			});
-			updated++;
+): Promise<{ success: boolean; updated: number; skipped: number }> {
+	const paid = await configuredPayment(feeType);
+	return prisma.$transaction(async (tx) => {
+		const select = { userId: true };
+		// The writes decide who is unpaid, so a payment recorded meanwhile stays.
+		const marked = [
+			...(await tx.fee.updateManyAndReturn({
+				where: { userId: { in: userIds }, paid: false },
+				data: paid,
+				select,
+			})),
+			...(await tx.fee.createManyAndReturn({
+				data: userIds.map((userId) => ({ userId, ...paid })),
+				skipDuplicates: true,
+				select,
+			})),
+		];
+		for (const { userId } of marked) {
+			await logFeePaidTx(tx, userId, paid, performedBy);
 		}
+		return {
+			success: true,
+			updated: marked.length,
+			skipped: userIds.length - marked.length,
+		};
 	});
-
-	return { success: true, updated };
 }
 
 export interface BulkChangeRoleInput {
@@ -681,59 +638,8 @@ export async function toggleUserLateSubmission(
 	return { success: true };
 }
 
-export interface MarkFeePaidInput {
-	userId: string;
-	feeType: string;
-	amount: number;
-	currency: string;
-}
-
-export async function markFeePaid(
-	data: MarkFeePaidInput,
-	performedBy?: string,
-): Promise<{ success: boolean }> {
-	const now = new Date();
-
-	await prisma.$transaction(async (tx) => {
-		await tx.fee.upsert({
-			where: { userId: data.userId },
-			update: {
-				paid: true,
-				type: data.feeType,
-				amount: data.amount,
-				currency: data.currency,
-				paidAt: now,
-			},
-			create: {
-				userId: data.userId,
-				paid: true,
-				type: data.feeType,
-				amount: data.amount,
-				currency: data.currency,
-				paidAt: now,
-			},
-		});
-
-		await logActivityTx(tx, {
-			type: "FEE_MARKED_PAID",
-			userId: data.userId,
-			performedBy,
-			detail: activityDetail("FEE_MARKED_PAID", {
-				feeType: data.feeType,
-				amount: data.amount,
-				currency: data.currency,
-			}),
-		});
-	});
-
-	return { success: true };
-}
-
 /** Amount and currency come from the configured types, never from the caller. */
-export async function markConfiguredFeePaid(
-	{ id, feeType }: z.infer<typeof feeMarkPaidInput>,
-	performedBy?: string,
-): Promise<{ success: boolean; feeType: string; amount: number }> {
+async function configuredPayment(feeType?: string) {
 	const [feeTypes, currency] = await Promise.all([
 		getSetting("FEE_TYPES"),
 		getSetting("FEE_CURRENCY"),
@@ -742,19 +648,52 @@ export async function markConfiguredFeePaid(
 	if ("error" in picked) {
 		throw new Response(picked.error, { status: 400 });
 	}
-	const selected = picked.type;
+	const { name, amount } = picked.type;
+	return { paid: true, type: name, amount, currency, paidAt: new Date() };
+}
 
-	await markFeePaid(
-		{
-			userId: id,
-			feeType: selected.name,
-			amount: selected.amount,
-			currency,
-		},
+type FeePayment = Awaited<ReturnType<typeof configuredPayment>>;
+
+function logFeePaidTx(
+	tx: Prisma.TransactionClient,
+	userId: string,
+	{ type, amount, currency }: FeePayment,
+	performedBy?: string,
+) {
+	return logActivityTx(tx, {
+		type: "FEE_MARKED_PAID",
+		userId,
 		performedBy,
-	);
+		detail: activityDetail("FEE_MARKED_PAID", {
+			feeType: type,
+			amount,
+			currency,
+		}),
+	});
+}
 
-	return { success: true, feeType: selected.name, amount: selected.amount };
+async function markFeePaid(
+	userId: string,
+	paid: FeePayment,
+	performedBy?: string,
+) {
+	await prisma.$transaction(async (tx) => {
+		await tx.fee.upsert({
+			where: { userId },
+			update: paid,
+			create: { userId, ...paid },
+		});
+		await logFeePaidTx(tx, userId, paid, performedBy);
+	});
+}
+
+export async function markConfiguredFeePaid(
+	{ id, feeType }: z.infer<typeof feeMarkPaidInput>,
+	performedBy?: string,
+): Promise<{ success: boolean; feeType: string; amount: number }> {
+	const paid = await configuredPayment(feeType);
+	await markFeePaid(id, paid, performedBy);
+	return { success: true, feeType: paid.type, amount: paid.amount };
 }
 
 export async function unmarkFeePaid(
@@ -821,16 +760,18 @@ export async function updateUserProfile(
 		country: emptyToNull(data.country),
 	};
 
-	if (data.email !== undefined && data.email !== currentUser.email) {
-		const existing = await prisma.user.findUnique({
-			where: { email: data.email },
-		});
+	// better-auth looks accounts up by the lowercased address.
+	const email = data.email?.trim().toLowerCase();
+	const addressChanged =
+		email !== undefined && email !== currentUser.email.toLowerCase();
+	if (addressChanged) {
+		const existing = await prisma.user.findUnique({ where: { email } });
 		if (existing) {
 			throw new Response("Email already in use", { status: 409 });
 		}
-		updateData.email = data.email;
 		updateData.emailVerified = false;
 	}
+	if (email !== currentUser.email) updateData.email = email;
 
 	if (data.affiliation) {
 		const affiliation = await upsertAffiliation(data.affiliation);
@@ -848,7 +789,7 @@ export async function updateUserProfile(
 		},
 	);
 	if (after.vatId !== before.vatId) checkVatIdInBackground(after.vatId);
-	if (updateData.email) {
+	if (addressChanged) {
 		sendSecurityNotice(
 			currentUser,
 			"An organizer changed the account's e-mail address. This address can no longer be used to sign in.",
@@ -888,13 +829,23 @@ export interface DeletableCheck {
 export async function checkUserDeletable(
 	userId: string,
 ): Promise<DeletableCheck> {
-	const [submissions, invitedTalks, reviews, editorDecisions] =
-		await Promise.all([
-			prisma.submission.count({ where: { userId, ...notInvited } }),
-			prisma.submission.count({ where: { userId, type: "INVITED" } }),
-			prisma.review.count({ where: { reviewerId: userId } }),
-			prisma.editorDecision.count({ where: { editorId: userId } }),
-		]);
+	const [
+		submissions,
+		invitedTalks,
+		reviews,
+		openAssignments,
+		editorDecisions,
+		paidFees,
+	] = await Promise.all([
+		prisma.submission.count({ where: { userId, ...notInvited } }),
+		prisma.submission.count({ where: { userId, type: "INVITED" } }),
+		prisma.review.count({ where: { reviewerId: userId } }),
+		prisma.reviewAssignment.count({
+			where: { reviewerId: userId, status: { in: ["PENDING", "OVERDUE"] } },
+		}),
+		prisma.editorDecision.count({ where: { editorId: userId } }),
+		prisma.fee.count({ where: { userId, paid: true } }),
+	]);
 
 	const reasons: string[] = [];
 	if (submissions > 0) reasons.push(`${submissions} submission(s) as owner`);
@@ -903,8 +854,14 @@ export async function checkUserDeletable(
 			`${invitedTalks} invited talk(s) created in the programme — remove them from their sessions first`,
 		);
 	if (reviews > 0) reasons.push(`${reviews} review(s) as reviewer`);
+	if (openAssignments > 0)
+		reasons.push(
+			`${openAssignments} open review assignment(s) — cancel them first`,
+		);
 	if (editorDecisions > 0)
 		reasons.push(`${editorDecisions} editor decision(s)`);
+	if (paidFees > 0)
+		reasons.push("a paid conference fee — mark it as unpaid to delete anyway");
 
 	return { deletable: reasons.length === 0, reasons };
 }
@@ -935,12 +892,7 @@ export async function deleteUser(
 		});
 	}
 
-	// Generated-document PDFs cascade-delete by row but not in object storage;
-	// collect their keys now so we can purge them after the user is gone.
-	const documentKeys = await prisma.generatedDocument.findMany({
-		where: { userId, storageKey: { not: null } },
-		select: { storageKey: true },
-	});
+	const documentKeys = await userDocumentKeys(userId);
 
 	await prisma.$transaction(async (tx) => {
 		await tx.submissionAuthor.updateMany({
@@ -961,6 +913,9 @@ export async function deleteUser(
 		});
 		await tx.sentReminder.deleteMany({ where: { userId } });
 		await tx.invitation.deleteMany({ where: { createdById: userId } });
+		// What the check let through: a cancelled fee and closed, review-less assignments.
+		await tx.fee.deleteMany({ where: { userId } });
+		await tx.reviewAssignment.deleteMany({ where: { reviewerId: userId } });
 
 		const userToDelete = await tx.user.findUniqueOrThrow({
 			where: { id: userId },
@@ -981,11 +936,7 @@ export async function deleteUser(
 		await tx.user.delete({ where: { id: userId } });
 	});
 
-	await Promise.all(
-		documentKeys.flatMap(({ storageKey }) =>
-			storageKey ? [deleteFile(storageKey).catch(() => {})] : [],
-		),
-	);
+	await Promise.all(documentKeys.map((key) => deleteFile(key).catch(() => {})));
 
 	return { success: true };
 }
@@ -998,13 +949,9 @@ export async function patchUser(
 
 	// Before any write: the mutations below are sequential and uncoordinated, so
 	// rejecting mid-way would leave the earlier ones committed.
-	const feePayment = extractFeePayment(data);
-	if (data.markFeePaid && !feePayment) {
-		throw new Response(
-			"markFeePaid needs feeType, feeAmount and feeCurrency; to take them from the configured fee types, use the mark-fee-paid action instead",
-			{ status: 400 },
-		);
-	}
+	const feePayment = data.markFeePaid
+		? await configuredPayment(data.feeType)
+		: null;
 
 	// Fee status is bookkeeping, not account access, so editors keep it for admins too.
 	const managesAccount = [
@@ -1045,7 +992,7 @@ export async function patchUser(
 	}
 
 	if (feePayment) {
-		await markFeePaid({ userId: data.id, ...feePayment }, performedBy);
+		await markFeePaid(data.id, feePayment, performedBy);
 	}
 
 	if (data.unmarkFeePaid) {
@@ -1066,24 +1013,11 @@ export type BulkActionData = z.infer<typeof userBulkActionInput>;
 export async function executeBulkAction(
 	data: BulkActionData,
 	performer: RoleChangePerformer,
-): Promise<{ success: boolean; updated: number }> {
+): Promise<{ success: boolean; updated: number; skipped?: number }> {
 	const performedBy = performer.id;
 	if (data.action === "mark_fee") {
-		if (!data.feeType || data.feeAmount === undefined || !data.feeCurrency) {
-			throw new Response("Fee type, amount and currency are required", {
-				status: 400,
-			});
-		}
 		logger.info(`[admin] bulk mark_fee for ${data.userIds.length} users`);
-		return bulkMarkFeesPaid(
-			{
-				userIds: data.userIds,
-				feeType: data.feeType,
-				amount: data.feeAmount,
-				currency: data.feeCurrency,
-			},
-			performedBy,
-		);
+		return bulkMarkFeesPaid(data.userIds, data.feeType, performedBy);
 	}
 
 	if (data.action === "change_role") {

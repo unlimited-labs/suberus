@@ -6,7 +6,7 @@ import {
 	IconShieldCheck,
 	IconUpload,
 } from "@tabler/icons-react";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -19,10 +19,8 @@ import {
 	uploadSigningCertFn,
 } from "@/features/settings/api/document-signing";
 import { SettingsSection } from "@/features/settings/components/settings-section";
-import type {
-	DocumentSigningSettings,
-	SafeSigningConfig,
-} from "@/features/settings/types";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
+import type { SafeSigningConfig } from "@/features/settings/types";
 import {
 	type SigningCertFormValues,
 	signingAppearanceSchema,
@@ -31,52 +29,30 @@ import {
 	signingTimestampSchema,
 } from "@/features/settings/validations";
 import { Form } from "@/shared/components/composable/form";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/shared/ui/dialog";
 import { FieldError } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/shared/ui/select";
 import { Switch } from "@/shared/ui/switch";
 
 const DEFAULT_TSA_URL = "https://freetsa.org/tsr";
-const CORNERS: DocumentSigningSettings["sealCorner"][] = [
-	"bottom-right",
-	"bottom-left",
-	"top-right",
-	"top-left",
-];
+const CORNERS = ["bottom-right", "bottom-left", "top-right", "top-left"].map(
+	(corner) => ({ value: corner, label: corner.replace("-", " ") }),
+);
 
 interface Props {
 	conferenceName: string;
 }
 
 export function DocumentSigningTab({ conferenceName }: Props) {
-	const queryClient = useQueryClient();
 	const { formatDate } = useDateFormat();
 	const { data: cfg } = useSuspenseQuery(documentSigningQueryOptions());
-	const invalidate = () =>
-		queryClient.invalidateQueries({
-			queryKey: documentSigningQueryOptions().queryKey,
-		});
 
 	return (
 		<div className="space-y-6">
@@ -84,16 +60,19 @@ export function DocumentSigningTab({ conferenceName }: Props) {
 				cfg={cfg}
 				conferenceName={conferenceName}
 				formatDate={formatDate}
-				onChanged={invalidate}
 			/>
 			{cfg && (
 				<>
-					<AppearanceSection cfg={cfg} onChanged={invalidate} />
-					<TimestampSection cfg={cfg} onChanged={invalidate} />
+					<AppearanceSection cfg={cfg} />
+					<TimestampSection cfg={cfg} />
 				</>
 			)}
 		</div>
 	);
+}
+
+function useSigningSave() {
+	return useSettingsSave([documentSigningQueryOptions().queryKey]);
 }
 
 function daysUntil(iso: string): number {
@@ -104,19 +83,22 @@ const resignAfterRotation = async () => {
 	try {
 		const res = await fetch("/api/documents/resign", { method: "POST" });
 		if (!res.ok) {
-			toast.error(
-				getErrorMessage(
-					new Error(String(res.status)),
-					"Certificate rotated, but re-signing failed to start",
-				),
-			);
+			toast.error("Certificate rotated, but re-signing failed to start");
 			return;
 		}
 		// SAFETY: shape is the service's documented response contract; a mismatch surfaces on first field read.
-		const { count } = (await res.json()) as { count: number };
+		const { count, skipped } = (await res.json()) as {
+			count: number;
+			skipped: number;
+		};
 		if (count > 0) {
 			toast.success(
 				`Re-signing ${count} previously signed document(s) with the new certificate`,
+			);
+		}
+		if (skipped > 0) {
+			toast.warning(
+				`${skipped} document(s) keep the old signature: their template was deleted, so they can't be re-issued`,
 			);
 		}
 	} catch (e) {
@@ -130,13 +112,12 @@ function CertificateSection({
 	cfg,
 	conferenceName,
 	formatDate,
-	onChanged,
 }: {
 	cfg: SafeSigningConfig | null;
 	conferenceName: string;
 	formatDate: (d: Date) => string;
-	onChanged: () => Promise<void>;
 }) {
+	const save = useSigningSave();
 	const certForm = useAppForm({
 		defaultValues: {
 			commonName: conferenceName,
@@ -150,20 +131,18 @@ function CertificateSection({
 		onSubmit: async ({ value }) => {
 			const parsed = signingCertFormSchema.parse(value);
 			const wasRotation = Boolean(cfg);
-			try {
-				await generateSigningCertFn({
-					data: {
-						commonName: parsed.commonName,
-						org: parsed.org,
-						validDays: parsed.validYears * 365,
-					},
-				});
-				await onChanged();
-				toast.success("Certificate generated");
-				if (wasRotation) await resignAfterRotation();
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to generate certificate"));
-			}
+			const saved = await save(
+				() =>
+					generateSigningCertFn({
+						data: {
+							commonName: parsed.commonName,
+							org: parsed.org,
+							validDays: parsed.validYears * 365,
+						},
+					}),
+				"Certificate generated",
+			);
+			if (saved && wasRotation) await resignAfterRotation();
 			setConfirm(null);
 		},
 	});
@@ -178,18 +157,17 @@ function CertificateSection({
 		onSubmit: async ({ value }) => {
 			if (!value.file) return;
 			const wasRotation = Boolean(cfg);
-			try {
-				const body = new FormData();
-				body.append("p12", value.file);
-				body.append("password", value.password);
-				await uploadSigningCertFn({ data: body });
-				await onChanged();
-				toast.success("Certificate uploaded");
+			const body = new FormData();
+			body.append("p12", value.file);
+			body.append("password", value.password);
+			const saved = await save(
+				() => uploadSigningCertFn({ data: body }),
+				"Certificate uploaded",
+			);
+			if (saved) {
 				uploadForm.reset();
 				if (fileRef.current) fileRef.current.value = "";
 				if (wasRotation) await resignAfterRotation();
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to upload certificate"));
 			}
 			setConfirm(null);
 		},
@@ -199,7 +177,6 @@ function CertificateSection({
 	const fileRef = useRef<HTMLInputElement>(null);
 	const [confirm, setConfirm] = useState<null | "generate" | "upload">(null);
 
-	const certAttempts = useSelector(certForm.store, (s) => s.submissionAttempts);
 	const uploadAttempts = useSelector(
 		uploadForm.store,
 		(s) => s.submissionAttempts,
@@ -224,12 +201,7 @@ function CertificateSection({
 
 	const toggleEnabled = async (enabled: boolean) => {
 		setBusy(true);
-		try {
-			await setSigningEnabledFn({ data: { enabled } });
-			await onChanged();
-		} catch (e) {
-			toast.error(getErrorMessage(e, "Failed to update"));
-		}
+		await save(() => setSigningEnabledFn({ data: { enabled } }));
 		setBusy(false);
 	};
 	return (
@@ -339,80 +311,28 @@ function CertificateSection({
 								? "Regenerate self-signed certificate"
 								: "Generate certificate"}
 						</h3>
-						<certForm.Field name="commonName">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									certAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="commonName">Common name</Label>
-										<Input
-											aria-invalid={hasError}
-											data-testid="signing-common-name"
-											id="commonName"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</certForm.Field>
-						<certForm.Field name="org">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									certAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="org">Organization</Label>
-										<Input
-											aria-invalid={hasError}
-											id="org"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</certForm.Field>
-						<certForm.Field name="validYears">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									certAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="validYears">Validity (years)</Label>
-										<Input
-											aria-invalid={hasError}
-											className="max-w-[140px]"
-											id="validYears"
-											max={10}
-											min={1}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											type="number"
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</certForm.Field>
+						<certForm.AppField name="commonName">
+							{(field) => (
+								<field.InputField
+									label="Common name"
+									testId="signing-common-name"
+								/>
+							)}
+						</certForm.AppField>
+						<certForm.AppField name="org">
+							{(field) => <field.InputField label="Organization" />}
+						</certForm.AppField>
+						<certForm.AppField name="validYears">
+							{(field) => (
+								<field.InputField
+									className="max-w-[140px]"
+									label="Validity (years)"
+									max={10}
+									min={1}
+									type="number"
+								/>
+							)}
+						</certForm.AppField>
 						<Button
 							data-testid="generate-cert-button"
 							disabled={working}
@@ -459,30 +379,9 @@ function CertificateSection({
 								);
 							}}
 						</uploadForm.Field>
-						<uploadForm.Field name="password">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									uploadAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="p12pw">Password</Label>
-										<Input
-											aria-invalid={hasError}
-											id="p12pw"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											type="password"
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-									</div>
-								);
-							}}
-						</uploadForm.Field>
+						<uploadForm.AppField name="password">
+							{(field) => <field.InputField label="Password" type="password" />}
+						</uploadForm.AppField>
 						<Button
 							data-testid="upload-cert-button"
 							disabled={working}
@@ -497,70 +396,48 @@ function CertificateSection({
 				</div>
 			</div>
 
-			<Dialog
-				onOpenChange={(o) => {
-					if (!working && !o) setConfirm(null);
+			<ConfirmDialog
+				busy={working}
+				busyLabel="Replacing..."
+				confirmLabel="Replace & re-sign"
+				confirmTestId="rotate-cert-confirm"
+				description={
+					<>
+						<span className="mb-2 block">
+							This invalidates verification of every document signed with the
+							current certificate — including copies participants have{" "}
+							<strong className="text-foreground">already downloaded</strong>,
+							which cannot be recalled.
+						</span>
+						<span className="block">
+							Documents still stored here will be{" "}
+							<strong className="text-foreground">
+								re-signed with the new certificate
+							</strong>{" "}
+							and the participants re-notified. Already-distributed copies stay
+							unverifiable until you re-share the re-issued ones.
+						</span>
+					</>
+				}
+				onConfirm={() =>
+					void (confirm === "generate"
+						? certForm.handleSubmit()
+						: uploadForm.handleSubmit())
+				}
+				onOpenChange={(open) => {
+					if (!open) setConfirm(null);
 				}}
 				open={confirm !== null}
-			>
-				<DialogContent data-testid="rotate-cert-dialog">
-					<DialogHeader>
-						<DialogTitle>Replace the signing certificate?</DialogTitle>
-						<DialogDescription asChild>
-							<div className="space-y-2">
-								<p>
-									This invalidates verification of every document signed with
-									the current certificate — including copies participants have{" "}
-									<strong className="text-foreground">
-										already downloaded
-									</strong>
-									, which cannot be recalled.
-								</p>
-								<p>
-									Documents still stored here will be{" "}
-									<strong className="text-foreground">
-										re-signed with the new certificate
-									</strong>{" "}
-									and the participants re-notified. Already-distributed copies
-									stay unverifiable until you re-share the re-issued ones.
-								</p>
-							</div>
-						</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button
-							disabled={working}
-							onClick={() => setConfirm(null)}
-							variant="outline"
-						>
-							Cancel
-						</Button>
-						<Button
-							data-testid="rotate-cert-confirm"
-							disabled={working}
-							onClick={() =>
-								void (confirm === "generate"
-									? certForm.handleSubmit()
-									: uploadForm.handleSubmit())
-							}
-						>
-							{working && <IconLoader2 className="mr-2 size-4 animate-spin" />}
-							Replace &amp; re-sign
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+				testId="rotate-cert-dialog"
+				title="Replace the signing certificate?"
+				variant="default"
+			/>
 		</SettingsSection>
 	);
 }
 
-function AppearanceSection({
-	cfg,
-	onChanged,
-}: {
-	cfg: SafeSigningConfig;
-	onChanged: () => Promise<void>;
-}) {
+function AppearanceSection({ cfg }: { cfg: SafeSigningConfig }) {
+	const save = useSigningSave();
 	const form = useAppForm({
 		defaultValues: {
 			sealReason: cfg.sealReason,
@@ -573,19 +450,12 @@ function AppearanceSection({
 			onSubmit: signingAppearanceSchema,
 		},
 		onSubmit: async ({ value }) => {
-			try {
-				await setSigningAppearanceFn({ data: value });
-				await onChanged();
-				toast.success("Appearance saved");
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to save"));
-			}
+			await save(
+				() => setSigningAppearanceFn({ data: value }),
+				"Appearance saved",
+			);
 		},
 	});
-	const submissionAttempts = useSelector(
-		form.store,
-		(s) => s.submissionAttempts,
-	);
 
 	return (
 		<SettingsSection
@@ -594,87 +464,33 @@ function AppearanceSection({
 			title="Seal appearance"
 		>
 			<Form className="space-y-4" onSubmit={() => void form.handleSubmit()}>
-				<form.Field name="sealReason">
-					{(field) => {
-						const hasError = isFieldErrorVisible(
-							field.state.meta,
-							submissionAttempts,
-						);
-						return (
-							<div className="space-y-2">
-								<Label htmlFor="reason">Reason / issuer text</Label>
-								<Input
-									aria-invalid={hasError}
-									id="reason"
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									placeholder="e.g. Issued by the conference"
-									value={field.state.value}
-								/>
-								<FieldError
-									errors={hasError ? field.state.meta.errors : undefined}
-								/>
-							</div>
-						);
-					}}
-				</form.Field>
-				<form.Field name="sealCorner">
+				<form.AppField name="sealReason">
 					{(field) => (
-						<div className="space-y-2">
-							<Label htmlFor="corner">Stamp position</Label>
-							<Select
-								items={CORNERS.map((c) => ({
-									value: c,
-									label: c.replace("-", " "),
-								}))}
-								onValueChange={(v) =>
-									// SAFETY: the select renders only the four corner values.
-									field.handleChange(v as DocumentSigningSettings["sealCorner"])
-								}
-								value={field.state.value}
-							>
-								<SelectTrigger className="max-w-[220px]" id="corner">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{CORNERS.map((c) => (
-										<SelectItem key={c} value={c}>
-											{c.replace("-", " ")}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+						<field.InputField
+							label="Reason / issuer text"
+							placeholder="e.g. Issued by the conference"
+						/>
 					)}
-				</form.Field>
-				<div className="flex items-center gap-3 text-sm">
-					<form.Field name="sealQrEnabled">
-						{(field) => (
-							<Switch
-								checked={field.state.value}
-								id="seal-qr"
-								onCheckedChange={(v) => field.handleChange(v === true)}
-							/>
-						)}
-					</form.Field>
-					<Label className="font-normal" htmlFor="seal-qr">
-						Embed a QR code linking to the verification page
-					</Label>
-				</div>
-				<div className="flex items-center gap-3 text-sm">
-					<form.Field name="certifying">
-						{(field) => (
-							<Switch
-								checked={field.state.value}
-								id="seal-certify"
-								onCheckedChange={(v) => field.handleChange(v === true)}
-							/>
-						)}
-					</form.Field>
-					<Label className="font-normal" htmlFor="seal-certify">
-						Certifying signature (locks the PDF against further edits)
-					</Label>
-				</div>
+				</form.AppField>
+				<form.AppField name="sealCorner">
+					{(field) => (
+						<field.SelectField
+							className="max-w-[220px]"
+							label="Stamp position"
+							options={CORNERS}
+						/>
+					)}
+				</form.AppField>
+				<form.AppField name="sealQrEnabled">
+					{(field) => (
+						<field.SwitchField label="Embed a QR code linking to the verification page" />
+					)}
+				</form.AppField>
+				<form.AppField name="certifying">
+					{(field) => (
+						<field.SwitchField label="Certifying signature (locks the PDF against further edits)" />
+					)}
+				</form.AppField>
 				<div className="flex justify-end">
 					<form.Subscribe selector={(st) => st.isSubmitting}>
 						{(isSubmitting) => (
@@ -692,13 +508,8 @@ function AppearanceSection({
 	);
 }
 
-function TimestampSection({
-	cfg,
-	onChanged,
-}: {
-	cfg: SafeSigningConfig;
-	onChanged: () => Promise<void>;
-}) {
+function TimestampSection({ cfg }: { cfg: SafeSigningConfig }) {
+	const save = useSigningSave();
 	const form = useAppForm({
 		defaultValues: {
 			enabled: cfg.timestampEnabled,
@@ -709,19 +520,12 @@ function TimestampSection({
 			onSubmit: signingTimestampSchema,
 		},
 		onSubmit: async ({ value }) => {
-			try {
-				await setSigningTimestampFn({ data: value });
-				await onChanged();
-				toast.success("Timestamp settings saved");
-			} catch (e) {
-				toast.error(getErrorMessage(e, "Failed to save"));
-			}
+			await save(
+				() => setSigningTimestampFn({ data: value }),
+				"Timestamp settings saved",
+			);
 		},
 	});
-	const submissionAttempts = useSelector(
-		form.store,
-		(s) => s.submissionAttempts,
-	);
 
 	return (
 		<SettingsSection
@@ -730,51 +534,25 @@ function TimestampSection({
 			title="Trusted timestamp (RFC 3161)"
 		>
 			<Form className="space-y-4" onSubmit={() => void form.handleSubmit()}>
-				<div className="flex items-center gap-3 text-sm">
-					<form.Field name="enabled">
-						{(field) => (
-							<Switch
-								checked={field.state.value}
-								data-testid="timestamp-switch"
-								id="ts-enabled"
-								onCheckedChange={(v) => field.handleChange(v === true)}
-							/>
-						)}
-					</form.Field>
-					<Label className="font-normal" htmlFor="ts-enabled">
-						Add a timestamp from a public time-stamping authority
-					</Label>
-				</div>
+				<form.AppField name="enabled">
+					{(field) => (
+						<field.SwitchField
+							label="Add a timestamp from a public time-stamping authority"
+							testId="timestamp-switch"
+						/>
+					)}
+				</form.AppField>
 				<form.Subscribe selector={(st) => st.values.enabled}>
 					{(enabled) => (
-						<form.Field name="url">
-							{(field) => {
-								const hasError = isFieldErrorVisible(
-									field.state.meta,
-									submissionAttempts,
-								);
-								return (
-									<div className="space-y-2">
-										<Label htmlFor="tsa">TSA URL</Label>
-										<Input
-											aria-invalid={hasError}
-											disabled={!enabled}
-											id="tsa"
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											value={field.state.value}
-										/>
-										<FieldError
-											errors={hasError ? field.state.meta.errors : undefined}
-										/>
-										<p className="text-muted-foreground text-xs">
-											Free options: {DEFAULT_TSA_URL},
-											http://timestamp.digicert.com
-										</p>
-									</div>
-								);
-							}}
-						</form.Field>
+						<form.AppField name="url">
+							{(field) => (
+								<field.InputField
+									description={`Free options: ${DEFAULT_TSA_URL}, http://timestamp.digicert.com`}
+									disabled={!enabled}
+									label="TSA URL"
+								/>
+							)}
+						</form.AppField>
 					)}
 				</form.Subscribe>
 				<div className="flex justify-end">

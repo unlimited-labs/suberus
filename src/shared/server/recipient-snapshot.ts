@@ -3,6 +3,7 @@ import {
 	buildRecipientSnapshot,
 	type SnapshotUser,
 } from "@/shared/lib/recipient-snapshot";
+import { notInvited } from "@/shared/lib/submitted-work";
 import { prisma } from "@/shared/server/db.server";
 
 const RECIPIENT_USER_SELECT = {
@@ -11,7 +12,7 @@ const RECIPIENT_USER_SELECT = {
 	firstName: true,
 	lastName: true,
 	submissions: {
-		where: { type: { not: "INVITED" } },
+		where: notInvited,
 		select: { title: true },
 	},
 } as const;

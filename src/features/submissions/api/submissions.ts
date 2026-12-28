@@ -6,38 +6,35 @@ import {
 	adminOnlyMiddleware,
 	authMiddleware,
 } from "@/features/auth/server/middleware";
+import { getActiveSubmissionTypes } from "@/features/settings/server/settings";
 import {
-	getActiveSubmissionTypes,
-	getSetting,
-} from "@/features/settings/server/settings";
-import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
-import { submissionKeys } from "@/features/submissions/api/admin-submissions";
-import {
-	attachFileToVersion,
 	checkEmailVerified,
 	checkSubmissionWindow,
 	createSubmissionOfFormat,
 	type SubmissionResult,
 	toSubmissionError,
-	validateSubmissionInput,
-	validateUploadFile,
 } from "@/features/submissions/server/create-submission";
+import {
+	type RevisionResult,
+	submitRevision,
+} from "@/features/submissions/server/revisions";
+import { validateSubmissionInput } from "@/features/submissions/server/submission-validation";
 import {
 	checkSubmissionLimit,
 	getSubmissionById,
 	getSubmissionsForUser,
-	resubmitSubmission,
 	type SubmissionDetail,
-	submitConditionalRevision,
 	submitDraft,
 	type UserSubmission,
 	updateDraftSubmission,
 } from "@/features/submissions/server/submissions";
+import { attachFileToVersion } from "@/features/submissions/server/version-file";
 import {
 	submissionCreateInput,
 	submissionIdInput,
 	keywordListSchema,
 } from "@/features/submissions/validations";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { logger } from "@/logger";
 import { authorListSchema } from "@/shared/lib/author-schema";
 import { prisma } from "@/shared/server/db.server";
@@ -267,80 +264,16 @@ function parseRevisionFormData(data: FormData) {
 	});
 }
 
-type RevisionResult = {
-	success: boolean;
-	versionNumber: number;
-	error?: string;
-};
-
-/**
- * Gates a revision on its file: FILE-format submissions require a valid new file
- * (validated upfront so we never transition to a file-less/invalid revision),
- * then runs the version-creating `run()` and attaches the file to it.
- */
-async function reviseWithFile(
-	submissionId: string,
-	userId: string,
-	file: File | null,
-	run: () => Promise<RevisionResult>,
-): Promise<RevisionResult> {
-	const submission = await prisma.submission.findFirst({
-		where: { id: submissionId, userId },
-		select: { type: true },
-	});
-	if (!submission) {
-		return { success: false, versionNumber: 0, error: "Submission not found" };
-	}
-
-	const config = await getSetting(SUBMISSION_TYPE_TO_KEY[submission.type]);
-	if (config.contentFormat === "FILE") {
-		if (!file) {
-			return { success: false, versionNumber: 0, error: "A file is required." };
-		}
-		const valid = await validateUploadFile(file, config);
-		if (!valid.ok) {
-			return { success: false, versionNumber: 0, error: valid.error };
-		}
-	}
-
-	const result = await run();
-	if (!result.success) return result;
-
-	if (file) {
-		const attached = await attachFileToVersion({
-			submissionId,
-			versionNumber: result.versionNumber,
-			file,
-			userId,
-		});
-		if (!attached.success) {
-			return {
-				success: false,
-				versionNumber: result.versionNumber,
-				error: attached.error,
-			};
-		}
-	}
-
-	return result;
-}
-
 export const resubmitSubmissionFn = createServerFn({ method: "POST" })
 	.middleware([authMiddleware])
 	.validator(parseRevisionFormData)
 	.handler(async ({ data, context }): Promise<RevisionResult> => {
-		return reviseWithFile(
-			data.submissionId,
+		const { submissionId, ...revision } = data;
+		return submitRevision(
+			submissionId,
 			context.user.id,
-			data.file ?? null,
-			() =>
-				resubmitSubmission(data.submissionId, context.user.id, {
-					title: data.title,
-					content: data.content,
-					comment: data.comment,
-					authors: data.authors,
-					keywords: data.keywords,
-				}),
+			"REVISE_REQUIRED",
+			revision,
 		);
 	});
 
@@ -349,18 +282,12 @@ export const submitConditionalRevisionFn = createServerFn({ method: "POST" })
 	.middleware([authMiddleware])
 	.validator(parseRevisionFormData)
 	.handler(async ({ data, context }): Promise<RevisionResult> => {
-		return reviseWithFile(
-			data.submissionId,
+		const { submissionId, ...revision } = data;
+		return submitRevision(
+			submissionId,
 			context.user.id,
-			data.file ?? null,
-			() =>
-				submitConditionalRevision(data.submissionId, context.user.id, {
-					title: data.title,
-					content: data.content,
-					comment: data.comment,
-					authors: data.authors,
-					keywords: data.keywords,
-				}),
+			"CONDITIONALLY_ACCEPTED",
+			revision,
 		);
 	});
 
@@ -470,7 +397,6 @@ export type {
 	UserSubmission,
 	UserSubmissionAuthor,
 	UserSubmissionDecision,
-	UserSubmissionFile,
 	UserSubmissionReview,
 	UserSubmissionStatusHistory,
 	UserSubmissionVersion,

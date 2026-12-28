@@ -22,7 +22,9 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { deletePresentationFn } from "@/features/planner/api/presentations";
 import { adminSettingQueryOptions } from "@/features/settings/api/settings";
+import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -35,7 +37,9 @@ import {
 	SelectValue,
 } from "@/shared/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { useConfirmDelete } from "../program/use-confirm-delete";
 import { InvitedTalkDialog } from "./invited-talk-dialog";
+import { MoveToSessionMenu } from "./move-to-session-menu";
 import { useSessionEditor } from "./session-editor-context";
 
 const NO_BADGE = "none";
@@ -60,6 +64,8 @@ interface PresentationRowProps {
 	badges: Badge[] | undefined;
 	onEditInvited: (id: string) => void;
 	onMove: (offset: number) => void;
+	onRemove: () => void;
+	removing: boolean;
 }
 
 function PresentationRow({
@@ -69,6 +75,8 @@ function PresentationRow({
 	badges,
 	onEditInvited,
 	onMove,
+	onRemove,
+	removing,
 }: PresentationRowProps) {
 	const { mutations } = useSessionEditor();
 	const {
@@ -218,6 +226,7 @@ function PresentationRow({
 							<TooltipContent>Edit invited talk</TooltipContent>
 						</Tooltip>
 					)}
+					<MoveToSessionMenu presentation={p} />
 				</div>
 			</div>
 
@@ -226,7 +235,8 @@ function PresentationRow({
 					<Button
 						aria-label={`Remove ${p.submissionTitle}`}
 						data-testid={`presentation-remove-${p.id}`}
-						onClick={() => mutations.removePresentation(p.id)}
+						disabled={removing}
+						onClick={onRemove}
 						size="icon-sm"
 						variant="ghost"
 					>
@@ -236,7 +246,7 @@ function PresentationRow({
 				<TooltipContent>
 					{p.invited
 						? "Delete this invited talk"
-						: "Remove from this session - the abstract returns to the unscheduled queue"}
+						: "Remove from this session - the abstract returns to the unscheduled queue and attendees lose it from their favourites"}
 				</TooltipContent>
 			</Tooltip>
 		</div>
@@ -256,6 +266,15 @@ export function PresentationsSection() {
 	const capacityFull = usedMin >= sessionDurationMin;
 	const [invitedTalk, setInvitedTalk] = useState<InvitedTalkTarget>(null);
 	const { data: badges } = useQuery(adminSettingQueryOptions("PROGRAM_BADGES"));
+	const invitedDeletion = useConfirmDelete({
+		onDelete: (id) => deletePresentationFn({ data: { id } }),
+		successMessage: "Invited talk deleted",
+		fallbackErrorMessage: "Failed to delete invited talk",
+		onMutated: mutations.invalidate,
+	});
+	const doomedTalk = presentations.find(
+		(p) => p.id === invitedDeletion.confirmId,
+	);
 
 	const sensors = useSensors(
 		useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -334,7 +353,13 @@ export function PresentationsSection() {
 									key={p.id}
 									onEditInvited={(id) => setInvitedTalk({ mode: "edit", id })}
 									onMove={(offset) => move(i, i + offset)}
+									onRemove={() =>
+										p.invited
+											? invitedDeletion.askDelete(p.id)
+											: mutations.removePresentation(p.id)
+									}
 									presentation={p}
+									removing={invitedDeletion.pendingId === p.id}
 									untimed={untimed}
 								/>
 							))}
@@ -349,8 +374,28 @@ export function PresentationsSection() {
 					open
 					sessionId={session.id}
 					slotId={invitedTalk.mode === "edit" ? invitedTalk.id : undefined}
+					slotMin={session.slotMin}
 					untimed={untimed}
 				/>
+			)}
+
+			{doomedTalk && (
+				<DeleteConfirmDialog
+					confirmLabel="Delete invited talk"
+					description="This cannot be undone."
+					isChecking={false}
+					isPending={false}
+					onConfirm={() => invitedDeletion.remove(doomedTalk.id)}
+					onOpenChange={(open) => !open && invitedDeletion.cancelDelete()}
+					open
+					title={`Delete "${doomedTalk.submissionTitle}"?`}
+				>
+					<p className="text-sm">
+						An invited talk exists only in the program, so its speakers and
+						abstract are deleted with it. Attendees lose it from their
+						favourites.
+					</p>
+				</DeleteConfirmDialog>
 			)}
 		</div>
 	);

@@ -9,19 +9,8 @@ import {
 import { SubmissionStatus } from "../../src/generated/prisma/enums";
 import { TEST_USER, ADMIN_USER, REVIEWER_USER } from "../helpers/test-users";
 import { loginAs } from "../helpers/auth";
-import { runSubmissionAction } from "../helpers/submission-actions";
+import { fillSubmissionForm, runSubmissionAction } from "../helpers/submission-actions";
 import { openReviewFromAssignmentList } from "../helpers/reviews";
-
-async function addKeyword(page: Page, keyword: string) {
-	const keywordsHeading = page.getByRole("heading", { name: "Keywords", exact: true });
-	await expect(keywordsHeading).toBeVisible({ timeout: 10000 });
-
-	const keywordInput = page.getByTestId("keywords-section").locator("input");
-	await expect(keywordInput).toBeVisible();
-	await keywordInput.fill(keyword);
-	await keywordInput.press("Enter");
-	await expect(page.getByText(keyword, { exact: true })).toBeVisible();
-}
 
 async function findSubmissionInAdmin(page: Page, title: string): Promise<string> {
 	await page.goto("/admin/submissions");
@@ -47,32 +36,7 @@ test.describe("Complete Submission Workflow", () => {
 		test.slow();
 		const submissionTitle = `${testRun.testRunId}_E2E Workflow`;
 		await loginAs(page, TEST_USER, { clearCookies: true });
-		await page.goto("/submissions/new");
-		await page.getByLabel("Title").waitFor({ state: "visible", timeout: 30000 });
-		const authorCard = page.locator('[data-testid="author-card-0"]');
-		await expect(authorCard.getByLabel("First name")).not.toHaveValue("", { timeout: 10000 });
-
-		await page.getByLabel("Title").fill(submissionTitle);
-		await page.getByLabel("Abstract").fill(
-			"This is a comprehensive test submission for the complete workflow test. " +
-				"The purpose of this submission is to validate the entire lifecycle from " +
-				"creation through review to final acceptance. This abstract discusses the " +
-				"methodology, results, and conclusions of our testing approach. The testing " +
-				"framework ensures that all components are functioning as expected and that " +
-				"the user experience is smooth and intuitive throughout the entire process. " +
-				"Additional context is provided here to meet the minimum character requirements."
-		);
-
-		const affiliationInput = authorCard.getByLabel("Affiliation");
-		await affiliationInput.fill("Test University");
-		const affiliationOption = page.getByRole("option").filter({ hasText: "Test University" }).first();
-		await affiliationOption.waitFor({ state: "visible", timeout: 10000 });
-		await affiliationOption.click();
-		await expect(affiliationInput).toHaveValue("Test University", { timeout: 5000 });
-
-		await addKeyword(page, "workflow-test");
-		await addKeyword(page, "e2e");
-		await addKeyword(page, "acceptance");
+		await fillSubmissionForm(page, submissionTitle);
 
 		await page.getByRole("button", { name: "Submit" }).click();
 

@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { authRouteMiddleware } from "@/features/auth/server/middleware";
 import { myDocumentsCountQueryOptions } from "@/features/documents/api/documents";
 import { exhibitorSignupAvailableQueryOptions } from "@/features/exhibitors/api/exhibitors";
+import { mcpConnectionQueryOptions } from "@/features/mcp/api/mcp-connection";
+import { McpMenuItem } from "@/features/mcp/components/mcp-menu-item";
 import { scheduleStateQueryOptions } from "@/features/planner/api/schedule";
+import { clearOfflineProgramCache } from "@/features/planner/offline";
 import { PasskeyNudge } from "@/features/profile/components/passkey-nudge";
 import type { AppBranding } from "@/features/settings/api/settings";
 import {
@@ -15,11 +18,20 @@ import {
 } from "@/features/settings/api/settings";
 import { APP_SETTINGS_DEFAULTS } from "@/features/settings/defaults";
 import { AppLayout } from "@/shared/components/layout/app-layout";
+import { UserMenu } from "@/shared/components/layout/user-menu";
 import { SpinnerSvg } from "@/shared/components/spinner-svg";
 import { VersionSkewBanner } from "@/shared/components/version-skew-banner";
 import { DateFormatProvider } from "@/shared/hooks/use-date-format";
 import { useSession } from "@/shared/hooks/use-session";
 import { pageTitle } from "@/shared/lib/page-title";
+import { isStaff } from "@/shared/lib/roles";
+
+// Admin-only and rarely opened: keep it out of every user's layout chunk.
+const McpConnectDialog = lazy(() =>
+	import("@/features/mcp/components/mcp-connect-dialog").then((m) => ({
+		default: m.McpConnectDialog,
+	})),
+);
 
 const defaults: AppBranding = {
 	conferenceName: APP_SETTINGS_DEFAULTS.CONFERENCE_NAME,
@@ -80,6 +92,33 @@ function buildCssVarOverrides(branding: AppBranding): CSSProperties {
 	return vars as CSSProperties;
 }
 
+function AppUserMenu() {
+	const { user } = useSession();
+	const [mcpOpen, setMcpOpen] = useState(false);
+
+	// Fetched here, not in the item: the item mounts only on menu open, so its own
+	// query would pop it in. Not useAdminAuth — that hook becomes its own Vite
+	// chunk, which e2e/bundle/admin-code-splitting.spec.ts forbids in this layout.
+	const { data: mcp } = useQuery({
+		...mcpConnectionQueryOptions(),
+		enabled: isStaff(user?.role),
+		staleTime: 5 * 60 * 1000,
+	});
+
+	return (
+		<>
+			<UserMenu onSignOut={clearOfflineProgramCache}>
+				{mcp?.enabled && <McpMenuItem onOpen={() => setMcpOpen(true)} />}
+			</UserMenu>
+			{mcpOpen && (
+				<Suspense fallback={null}>
+					<McpConnectDialog onOpenChange={setMcpOpen} open />
+				</Suspense>
+			)}
+		</>
+	);
+}
+
 function AppLayoutRoute() {
 	const navigate = useNavigate();
 	const { user, isPending } = useSession();
@@ -130,6 +169,7 @@ function AppLayoutRoute() {
 					logoDarkInvert={branding.logoDarkInvert}
 					logoUrl={branding.logoUrl}
 					scheduleStatus={scheduleState?.status}
+					userMenu={<AppUserMenu />}
 				>
 					<Outlet />
 				</AppLayout>

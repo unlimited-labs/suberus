@@ -13,15 +13,13 @@ import { SubmissionBulkActions } from "@/features/submissions/components/admin/s
 import { SubmissionMobileCard } from "@/features/submissions/components/admin/submission-mobile-card";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { DataTable, DataTableToolbar } from "@/shared/ui/data-table";
 
 export const Route = createFileRoute("/_app/admin/_layout/submissions/")({
 	staticData: { title: "Submissions" },
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...adminSubmissionsQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, adminSubmissionsQueryOptions());
 	},
 	component: AdminSubmissionsPage,
 });

@@ -187,6 +187,16 @@ describe("createInvitation", () => {
 		expect(prismaMock.invitation.create).not.toHaveBeenCalled();
 	});
 
+	it("reports that the e-mail did not go out while keeping the invitation", async () => {
+		prismaMock.user.findUnique.mockResolvedValue(null);
+		sendEmailMock.mockResolvedValueOnce(false);
+
+		await expect(
+			createInvitation("alice@uni.edu", "EDITOR", "admin-1"),
+		).resolves.toEqual({ emailSent: false });
+		expect(prismaMock.invitation.create).toHaveBeenCalledOnce();
+	});
+
 	it("looks the existing account up by the normalized address", async () => {
 		prismaMock.user.findUnique.mockResolvedValue(null);
 

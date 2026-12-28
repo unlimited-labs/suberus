@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { toast } from "sonner";
-import { getErrorMessage } from "@/shared/lib/error-message";
+import { useMutationRun } from "../hooks/use-mutation-run";
 
 interface UseConfirmDeleteOptions {
 	onDelete: (id: string) => Promise<void>;
@@ -18,16 +17,12 @@ export function useConfirmDelete({
 	const [pendingId, setPendingId] = useState<string | null>(null);
 	const [confirmId, setConfirmId] = useState<string | null>(null);
 
+	const run = useMutationRun(onMutated);
+
 	const remove = async (id: string) => {
 		setPendingId(id);
 		setConfirmId(null);
-		try {
-			await onDelete(id);
-			toast.success(successMessage);
-			onMutated();
-		} catch (error) {
-			toast.error(getErrorMessage(error, fallbackErrorMessage));
-		}
+		await run(() => onDelete(id), fallbackErrorMessage, successMessage);
 		setPendingId(null);
 	};
 

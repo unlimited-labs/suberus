@@ -6,11 +6,14 @@ import {
 	type RefObject,
 	useContext,
 	useEffect,
-	useState,
 } from "react";
-import { allBreaksQueryOptions } from "@/features/planner/api/breaks";
+import {
+	allBreaksQueryOptions,
+	deleteBreakFn,
+} from "@/features/planner/api/breaks";
 import { allRoomsQueryOptions } from "@/features/planner/api/rooms";
 import { conferenceSettingsQueryOptions } from "@/features/settings/api/settings";
+import { useConfirmDelete } from "../program/use-confirm-delete";
 import type { PlannerBreak } from "../types";
 import { useBreakEditorForm } from "./use-break-editor-form";
 import { useBreakEditorMutations } from "./use-break-editor-mutations";
@@ -21,8 +24,7 @@ interface BreakEditorContextValue {
 	breakItem: PlannerBreak;
 	rooms: Array<{ id: string; name: string; order: number }>;
 	form: BreakForm;
-	deleting: boolean;
-	onDelete: () => Promise<void>;
+	deletion: ReturnType<typeof useConfirmDelete>;
 }
 
 const Context = createContext<BreakEditorContextValue | null>(null);
@@ -50,7 +52,16 @@ export function BreakEditorProvider({
 
 	const breakItem = breaks.find((b) => b.id === breakId);
 	const form = useBreakEditorForm(breakItem, tz, mutations);
-	const [deleting, setDeleting] = useState(false);
+	const itemLabel = breakItem?.kind === "EVENT" ? "event" : "break";
+	const deletion = useConfirmDelete({
+		onDelete: (id) => deleteBreakFn({ data: { id } }),
+		successMessage: `Deleted the ${itemLabel}`,
+		fallbackErrorMessage: `Failed to delete the ${itemLabel}`,
+		onMutated: () => {
+			mutations.invalidate();
+			onClose();
+		},
+	});
 
 	const isDirty = useStore(form.store, (s) => s.isDirty);
 	useEffect(() => {
@@ -59,19 +70,11 @@ export function BreakEditorProvider({
 
 	if (!breakItem) return <>{fallback}</>;
 
-	const onDelete = async () => {
-		setDeleting(true);
-		const r = await mutations.deleteBreak();
-		if (r !== null) onClose();
-		setDeleting(false);
-	};
-
 	const value: BreakEditorContextValue = {
 		breakItem,
 		rooms,
 		form,
-		deleting,
-		onDelete,
+		deletion,
 	};
 	return <Context.Provider value={value}>{children}</Context.Provider>;
 }

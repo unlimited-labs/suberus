@@ -1,7 +1,5 @@
-import type {
-	SubmissionFormData,
-	ValidationSettings,
-} from "./submission-form-types";
+import type { SubmissionLimits } from "@/features/settings/types";
+import type { SubmissionFormData } from "./submission-form-types";
 
 export interface SubmissionProgress {
 	hasType: boolean;
@@ -12,7 +10,7 @@ export interface SubmissionProgress {
 
 export function computeSubmissionProgress(
 	values: SubmissionFormData,
-	settings: ValidationSettings,
+	settings: SubmissionLimits,
 	isFileFormat: boolean,
 ): SubmissionProgress {
 	const hasType = !!values.type;

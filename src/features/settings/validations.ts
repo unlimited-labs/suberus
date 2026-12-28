@@ -12,8 +12,6 @@ export const conferenceSettingsSchema = z.object({
 	conferenceEndDate: z.string(),
 	submissionDeadline: z.string(),
 	submissionsLocked: z.boolean(),
-	reviewDeadline: z.string(),
-	notificationDate: z.string(),
 	registrationDeadline: z.string(),
 	registrationLocked: z.boolean(),
 	subtitle: z.string(),
@@ -45,8 +43,6 @@ export const conferenceDatesSchema = conferenceSettingsSchema.pick({
 	conferenceEndDate: true,
 	submissionDeadline: true,
 	submissionsLocked: true,
-	reviewDeadline: true,
-	notificationDate: true,
 	registrationDeadline: true,
 	registrationLocked: true,
 });
@@ -293,7 +289,7 @@ export const brandingLogoSchema = brandingSchema.pick({
 export type BrandingFormValues = z.infer<typeof brandingSchema>;
 
 export const tosContentSchema = z.object({
-	content: z.string().min(1, "Terms of Service cannot be empty"),
+	content: z.string().trim(),
 });
 
 export const programFooterHtmlSchema = z.object({

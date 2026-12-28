@@ -22,7 +22,6 @@ import { adminUserCreateSchema } from "@/features/users/validations";
 import { Form } from "@/shared/components/composable/form";
 import { SurveyQuestionField } from "@/shared/components/survey-question-field";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { surveyAnswerRequiredError } from "@/shared/lib/validations/survey";
 import { Button } from "@/shared/ui/button";
 import {
@@ -94,9 +93,7 @@ export function UserCreateDialog({
 				);
 			}
 		},
-		onError: (error) => {
-			toast.error(getErrorMessage(error, "Failed to create user"));
-		},
+		meta: { errorMessage: "Failed to create user" },
 	});
 
 	const form = useAppForm({

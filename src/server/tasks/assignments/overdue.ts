@@ -1,5 +1,6 @@
 import { defineTask } from "nitro/task";
 import { markOverdueAssignments } from "@/features/reviews/server/assignments";
+import { completeStalledReviews } from "@/features/workflow/server/workflow";
 import { logger } from "@/logger";
 
 export default defineTask({
@@ -10,7 +11,10 @@ export default defineTask({
 	async run() {
 		logger.info("[task:assignments:overdue] started");
 		const overdue = await markOverdueAssignments();
-		logger.info(`[task:assignments:overdue] done, marked ${overdue}`);
-		return { result: { overdue } };
+		const unblocked = await completeStalledReviews();
+		logger.info(
+			`[task:assignments:overdue] done, marked ${overdue}, unblocked ${unblocked}`,
+		);
+		return { result: { overdue, unblocked } };
 	},
 });

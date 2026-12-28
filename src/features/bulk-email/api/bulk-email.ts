@@ -22,6 +22,7 @@ import {
 	saveDraft,
 	sendCampaignTest,
 } from "@/features/bulk-email/server/bulk-email";
+import { retryFailedRecipients } from "@/features/bulk-email/server/campaign-job";
 import {
 	campaignCheckInput,
 	campaignCreateInput,
@@ -36,11 +37,8 @@ import {
 import { sheetMatchInput } from "@/shared/lib/sheet-mapping";
 import { fileToBuffer, getUploadedFile } from "@/shared/server/form-upload";
 import { matchSheetRows } from "@/shared/server/sheet-match";
-import { parseSheetBuffer } from "@/shared/server/sheet-parse";
-import {
-	UploadValidationError,
-	validateUpload,
-} from "@/shared/server/validate-upload";
+import { parseUploadedSheet } from "@/shared/server/sheet-parse";
+import { UploadValidationError } from "@/shared/server/validate-upload";
 
 export const createBulkEmailDraft = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
@@ -99,6 +97,13 @@ export const sendBulkEmailCampaign = createServerFn({ method: "POST" })
 	.handler(async ({ data, context }) => {
 		return finalizeAndEnqueue(data.id, context.user.id, data.scheduledAt);
 	});
+
+export const retryFailedBulkEmail = createServerFn({ method: "POST" })
+	.middleware([adminMiddleware])
+	.validator(campaignIdInput)
+	.handler(({ data, context }) =>
+		retryFailedRecipients(data.id, context.user.id),
+	);
 
 export const cancelScheduledBulkEmail = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
@@ -170,22 +175,10 @@ export const deleteBulkEmailAttachment = createServerFn({ method: "POST" })
 		}
 	});
 
-// A legacy .xls is a CFB container, which is all file-type can tell us; a
-// non-workbook that reaches parseSheetBuffer is rejected there.
-const SHEET_EXTENSIONS = ["xlsx", "cfb"] as const;
-const MAX_SHEET_BYTES = 5 * 1024 * 1024;
-
 export const parseBulkEmailSheet = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
 	.validator((data: FormData) => ({ file: getUploadedFile(data) }))
-	.handler(async ({ data }) => {
-		const buffer = await fileToBuffer(data.file);
-		await validateUpload(buffer, {
-			allowedExtensions: SHEET_EXTENSIONS,
-			maxBytes: MAX_SHEET_BYTES,
-		});
-		return parseSheetBuffer(buffer);
-	});
+	.handler(({ data }) => parseUploadedSheet(data.file));
 
 export const matchBulkEmailSheet = createServerFn({ method: "POST" })
 	.middleware([adminMiddleware])
@@ -233,15 +226,3 @@ export const bulkEmailPreviewQueryOptions = (
 		queryFn: () => previewBulkEmail({ data: { format, bodySource } }),
 		staleTime: Number.POSITIVE_INFINITY,
 	});
-
-export const bulkEmailPlaceholderIssuesQueryOptions = (
-	id: string,
-	tokens: string[],
-) => {
-	const sorted = tokens.toSorted();
-	return queryOptions({
-		queryKey: ["bulk-email", "placeholder-issues", id, sorted] as const,
-		queryFn: () => checkBulkEmailPlaceholders({ data: { id, tokens: sorted } }),
-		staleTime: Number.POSITIVE_INFINITY,
-	});
-};

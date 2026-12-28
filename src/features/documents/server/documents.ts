@@ -1,6 +1,6 @@
 import { activityDetail } from "@/features/activity-log/types";
-import { uploadedDocumentKey } from "@/features/documents/server/generate";
 import { displayName } from "@/features/documents/server/resolve";
+import { uploadedDocumentKey } from "@/features/documents/server/storage-keys";
 import type { DocumentStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/shared/server/db.server";
 import { deleteFile } from "@/shared/server/storage";

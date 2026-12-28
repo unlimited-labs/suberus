@@ -4,14 +4,14 @@ import { logActivity } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
 import { getSetting } from "@/features/settings/server/settings";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
-import { isNonSubmittable } from "@/features/submissions/submittable";
-import { canAssignReviewer } from "@/features/workflow";
+import { canAssignReviewer, isActiveInRound } from "@/features/workflow/guards";
 import {
 	checkAndTriggerReviewCompletion,
 	executeAssignmentTransition,
 	executeSubmissionTransition,
 	revertToPreReviewIfNoReviewers,
 } from "@/features/workflow/server/workflow";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 import type {
 	AssignmentStatus,
 	SubmissionType,
@@ -19,6 +19,7 @@ import type {
 import { logger } from "@/logger.ts";
 import { deadlineCutoff } from "@/shared/lib/deadline";
 import { dateForPattern, formatDate } from "@/shared/lib/format-date";
+import { personName } from "@/shared/lib/person-name";
 import { todayInZone } from "@/shared/lib/zoned";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
@@ -64,9 +65,7 @@ export async function getAvailableReviewers(
 	);
 
 	const assignedReviewerIds = submission.reviewAssignments.flatMap((a) =>
-		a.round === submission.currentRound && a.status !== "CANCELLED"
-			? [a.reviewerId]
-			: [],
+		isActiveInRound(a, submission.currentRound) ? [a.reviewerId] : [],
 	);
 
 	const reviewers = await prisma.user.findMany({
@@ -122,9 +121,7 @@ export async function getSubmissionAssignments(
 	return assignments.map((a) => ({
 		id: a.id,
 		reviewerId: a.reviewerId,
-		reviewerName:
-			`${a.reviewer.firstName ?? ""} ${a.reviewer.lastName ?? ""}`.trim() ||
-			a.reviewer.email,
+		reviewerName: personName(a.reviewer) || a.reviewer.email,
 		reviewerEmail: a.reviewer.email,
 		round: a.round,
 		status: a.status,
@@ -135,27 +132,55 @@ export async function getSubmissionAssignments(
 	}));
 }
 
+/** Null when the reviewer already has an active assignment in this round. */
+async function openAssignment(data: {
+	submissionId: string;
+	reviewerId: string;
+	round: number;
+	deadline: Date;
+	assignedBy: string | null;
+	orderIndex: number;
+}): Promise<{ id: string } | null> {
+	const { submissionId, reviewerId, round, ...fresh } = data;
+	return prisma.$transaction(async (tx) => {
+		// One row per reviewer and round, so a cancelled one is reused.
+		const [revived] = await tx.reviewAssignment.updateManyAndReturn({
+			where: { submissionId, reviewerId, round, status: "CANCELLED" },
+			data: {
+				...fresh,
+				status: "PENDING",
+				assignedAt: new Date(),
+				startedAt: null,
+				completedAt: null,
+				cancelledAt: null,
+			},
+			select: { id: true },
+		});
+		if (revived) {
+			await tx.sentReminder.deleteMany({ where: { entityId: revived.id } });
+			return revived;
+		}
+		const [created] = await tx.reviewAssignment.createManyAndReturn({
+			data: [data],
+			skipDuplicates: true,
+			select: { id: true },
+		});
+		return created ?? null;
+	});
+}
+
 export async function assignReviewer(
 	submissionId: string,
 	reviewerId: string,
-	assignedBy: string,
+	/** Null when the editor who first assigned them is gone. */
+	assignedBy: string | null,
 	customDeadline?: string,
 ): Promise<{ success: boolean; assignmentId?: string; error?: string }> {
-	const submissionWithRelations = await prisma.submission.findUniqueOrThrow({
+	const submission = await prisma.submission.findUnique({
 		where: { id: submissionId },
-		include: {
-			reviewAssignments: true,
-		},
+		include: { reviewAssignments: true },
 	});
-
-	const submission = {
-		...submissionWithRelations,
-		reviewAssignments: submissionWithRelations.reviewAssignments.filter(
-			(a) =>
-				a.round === submissionWithRelations.currentRound &&
-				a.status !== "CANCELLED",
-		),
-	};
+	if (!submission) return { success: false, error: "Submission not found" };
 
 	if (isNonSubmittable(submission.type)) {
 		logger.warn(
@@ -170,7 +195,9 @@ export async function assignReviewer(
 	const configKey = SUBMISSION_TYPE_TO_KEY[submission.type];
 	const config = await getSetting(configKey);
 
-	const currentCount = submission.reviewAssignments.length;
+	const currentCount = submission.reviewAssignments.filter((a) =>
+		isActiveInRound(a, submission.currentRound),
+	).length;
 	if (!canAssignReviewer(submission.status)) {
 		logger.warn(
 			`[assignment] cannot assign reviewer to ${submissionId}: invalid status ${submission.status}`,
@@ -181,10 +208,20 @@ export async function assignReviewer(
 		};
 	}
 
-	const existingAssignment = submission.reviewAssignments.find(
-		(a) => a.reviewerId === reviewerId,
-	);
-	if (existingAssignment) {
+	const zone = await getSetting("CONFERENCE_TIMEZONE");
+	const deadlineDay =
+		customDeadline ?? todayInZone(zone, config.reviewDeadlineDays);
+	const deadline = deadlineCutoff(deadlineDay, zone);
+
+	const assignment = await openAssignment({
+		submissionId,
+		reviewerId,
+		round: submission.currentRound,
+		deadline,
+		assignedBy,
+		orderIndex: currentCount,
+	});
+	if (!assignment) {
 		logger.warn(
 			`[assignment] reviewer ${reviewerId} already assigned to ${submissionId}`,
 		);
@@ -194,23 +231,6 @@ export async function assignReviewer(
 		};
 	}
 
-	const zone = await getSetting("CONFERENCE_TIMEZONE");
-	const deadlineDay =
-		customDeadline ?? todayInZone(zone, config.reviewDeadlineDays);
-	const deadline = deadlineCutoff(deadlineDay, zone);
-
-	const assignment = await prisma.reviewAssignment.create({
-		data: {
-			submissionId,
-			reviewerId,
-			round: submission.currentRound,
-			status: "PENDING",
-			deadline,
-			assignedBy,
-			orderIndex: currentCount,
-		},
-	});
-
 	const newCount = currentCount + 1;
 	if (
 		newCount >= config.requiredReviewers &&
@@ -219,7 +239,7 @@ export async function assignReviewer(
 		await executeSubmissionTransition(
 			submissionId,
 			{ type: "ASSIGN_REVIEWER" },
-			assignedBy,
+			assignedBy ?? undefined,
 			`Assigned reviewer (${newCount}/${config.requiredReviewers} required)`,
 		);
 	}
@@ -233,9 +253,7 @@ export async function assignReviewer(
 	]);
 
 	void sendEmail("REVIEWER_ASSIGNED", reviewer.email, {
-		reviewerName:
-			`${reviewer.firstName ?? ""} ${reviewer.lastName ?? ""}`.trim() ||
-			reviewer.email,
+		reviewerName: personName(reviewer) || reviewer.email,
 		submissionTitle: submission.title,
 		deadline: formatDate(dateForPattern(deadlineDay), dateFormat),
 		reviewUrl: `${env.APP_BASE_URL}/reviews/${assignment.id}`,
@@ -249,7 +267,7 @@ export async function assignReviewer(
 		type: "REVIEW_ASSIGNED",
 		submissionId,
 		userId: reviewerId,
-		performedBy: assignedBy,
+		performedBy: assignedBy ?? undefined,
 		detail: activityDetail("REVIEW_ASSIGNED", {
 			assignmentId: assignment.id,
 			deadline: customDeadline,

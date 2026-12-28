@@ -1,5 +1,5 @@
 import { IconFileText, IconLock } from "@tabler/icons-react";
-import { type QueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { extractionSettingsQueryOptions } from "@/features/extraction/api/extraction";
 import {
@@ -14,6 +14,7 @@ import {
 import type { AvailableTrack } from "@/features/submissions/types";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useSession } from "@/shared/hooks/use-session";
+import { personName } from "@/shared/lib/person-name";
 import type { Author } from "@/shared/types/author";
 import {
 	buildCreateSubmissionFormData,
@@ -91,7 +92,7 @@ export function SubmissionCreateView(props: SubmissionCreateViewProps) {
 	};
 
 	const title = onBehalf
-		? `New Submission — ${onBehalf.firstName ?? ""} ${onBehalf.lastName ?? ""}`.trim()
+		? `New Submission — ${personName(onBehalf)}`.trim()
 		: "New Submission";
 
 	if (typeConfigs.length === 0) {
@@ -131,27 +132,4 @@ export function SubmissionCreateView(props: SubmissionCreateViewProps) {
 			</div>
 		</div>
 	);
-}
-
-export function ensureSubmissionCreateData(
-	queryClient: QueryClient,
-): Promise<unknown[]> {
-	return Promise.all([
-		queryClient.query({
-			...activeSubmissionTypesQueryOptions(),
-			staleTime: "static",
-		}),
-		queryClient.query({
-			...submissionValidationQueryOptions(),
-			staleTime: "static",
-		}),
-		queryClient.query({
-			...submissionGuidelinesQueryOptions(),
-			staleTime: "static",
-		}),
-		queryClient.query({
-			...extractionSettingsQueryOptions(),
-			staleTime: "static",
-		}),
-	]);
 }

@@ -6,6 +6,8 @@ const QUEUES = [
 	"extraction",
 	"autoplan",
 	"bulk-email",
+	"bulk-email-orphans",
+	"email",
 	"announcement-publish",
 	"submission-diff",
 	"document-generate",
@@ -24,7 +26,7 @@ async function initBoss(): Promise<PgBoss> {
 
 	boss.on("error", (err: Error) => logger.error("[pg-boss] error:", err));
 
-	await boss.start();
+	await boss.start({ attempts: 10 });
 	logger.info("[pg-boss] started");
 
 	for (const q of QUEUES) {
@@ -56,8 +58,21 @@ export interface QueueSendOptions {
 	retryBackoff?: boolean;
 	retryDelayMax?: number;
 	expireInSeconds?: number;
+	heartbeatSeconds?: number;
 	/** Compared against the DB clock, not ours. */
 	startAfter?: Date;
+}
+
+// pg-boss refreshes this itself, so a job orphaned by a restart is retried within
+// minutes instead of after expireInSeconds. Above the longest event-loop block (autoplan).
+const HEARTBEAT_SECONDS = 120;
+
+/** Needs a worker registered with `includeMetadata`. */
+export function isLastAttempt(job: {
+	retryCount: number;
+	retryLimit: number;
+}): boolean {
+	return job.retryCount >= job.retryLimit;
 }
 
 // A Shared service answers 503 when busy; background jobs back off and retry instead of failing.
@@ -80,7 +95,10 @@ export async function ensureQueueAndSend<Data extends object>(
 		logger.info(`[pg-boss] queue ${name} not found, creating...`);
 		await boss.createQueue(name);
 	}
-	const jobId = await boss.send(name, data, options ?? {});
+	const jobId = await boss.send(name, data, {
+		heartbeatSeconds: HEARTBEAT_SECONDS,
+		...options,
+	});
 	logger.info(`[pg-boss] sent job ${jobId} to ${name}`);
 	return jobId;
 }

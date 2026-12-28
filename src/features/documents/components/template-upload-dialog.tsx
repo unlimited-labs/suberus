@@ -1,8 +1,7 @@
 import { IconUpload } from "@tabler/icons-react";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { DOCUMENT_PLACEHOLDERS } from "@/features/documents/lib/placeholders";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -31,7 +30,6 @@ export function TemplateUploadDialog({
 	const [file, setFile] = useState<File | null>(null);
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
-	const [busy, setBusy] = useState(false);
 
 	const reset = () => {
 		setFile(null);
@@ -39,18 +37,15 @@ export function TemplateUploadDialog({
 		setDescription("");
 	};
 
-	const handleSubmit = async () => {
-		if (!file || !name.trim()) return;
-		setBusy(true);
-		try {
-			await onUpload(file, name.trim(), description.trim());
+	const { mutate, isPending: busy } = useMutation({
+		mutationFn: (template: File) =>
+			onUpload(template, name.trim(), description.trim()),
+		onSuccess: () => {
 			reset();
 			onOpenChange(false);
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to upload template"));
-		}
-		setBusy(false);
-	};
+		},
+		meta: { errorMessage: "Failed to upload template" },
+	});
 
 	return (
 		<Dialog
@@ -133,7 +128,9 @@ export function TemplateUploadDialog({
 					<Button
 						data-testid="template-upload-submit"
 						disabled={busy || !file || !name.trim()}
-						onClick={handleSubmit}
+						onClick={() => {
+							if (file) mutate(file);
+						}}
 					>
 						<IconUpload className="mr-2 size-4" />
 						{busy ? "Uploading…" : "Upload"}

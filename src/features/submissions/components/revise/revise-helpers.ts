@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { FILE_ACCEPT_ATTRIBUTE } from "@/features/settings/file-types";
-import type {
-	UserSubmissionAuthor,
-	UserSubmissionFile,
-} from "@/features/submissions/server/submissions";
+import type { SubmissionLimits } from "@/features/settings/types";
+import {
+	buildContentSchema,
+	buildSubmissionFormSchema,
+} from "@/features/submissions/components/form/submission-form-schema";
+import type { UserSubmissionAuthor } from "@/features/submissions/server/submissions";
 import { authorListSchema } from "@/shared/lib/author-schema";
+import type { FileSummary } from "@/shared/lib/file-summary";
 import type { Author } from "@/shared/types/author";
 
 export interface RevisionFormData {
@@ -25,7 +28,7 @@ export interface RevisionRequest {
 	keywords: string[];
 }
 
-function toFormAuthors(authors: UserSubmissionAuthor[]): Author[] {
+export function toFormAuthors(authors: UserSubmissionAuthor[]): Author[] {
 	return authors.map((a) => ({
 		firstName: a.firstName,
 		lastName: a.lastName,
@@ -69,12 +72,6 @@ export function revisionReady(title: string, authors: Author[]): boolean {
 	);
 }
 
-export function resolveIsFileFormat(
-	typeConfig: { config: { contentFormat: string } } | undefined,
-): boolean {
-	return (typeConfig?.config.contentFormat ?? "TEXT") === "FILE";
-}
-
 export function buildAcceptString(allowedExtensions: string[]): string {
 	return allowedExtensions.length > 0
 		? allowedExtensions.map((ext) => `.${ext}`).join(",")
@@ -95,18 +92,13 @@ export function buildRevisionRequest(
 	};
 }
 
-interface RevisionTypeConfig {
-	type: string;
-	config: {
+interface RevisionViewData {
+	typeConfig: {
 		contentFormat: string;
 		allowedExtensions: string[];
-		maxFileSizeMb?: number;
+		maxFileSizeMb: number;
 	};
-}
-
-interface RevisionViewData {
 	submission: {
-		type: string;
 		status: string;
 		title: string;
 		content: string;
@@ -118,15 +110,13 @@ interface RevisionViewData {
 		version: number;
 		title: string;
 		content: string;
-		file: UserSubmissionFile | null;
+		file: FileSummary | null;
 		authors: UserSubmissionAuthor[];
 		keywords: string[];
 	}[];
 }
 
 export interface RevisionViewSettings {
-	enableKeywords: boolean;
-	maxKeywords: number;
 	extractionEnabled: boolean;
 }
 
@@ -135,13 +125,11 @@ export interface RevisionView {
 	isFileFormat: boolean;
 	title: string;
 	content: string;
-	currentFile: UserSubmissionFile | null;
+	currentFile: FileSummary | null;
 	acceptString: string;
 	maxFileSize: number;
 	authors: Author[];
 	keywords: string[];
-	enableKeywords: boolean;
-	maxKeywords: number;
 	extractionEnabled: boolean;
 }
 
@@ -165,46 +153,58 @@ function resolveRevisionSeed(
 }
 
 /**
- * Resolves everything the revision form renders from the submission detail and
- * type config: the seeded title/content/file/authors/keywords, the file-accept
- * attribute, max size (from the type config), the keyword/extraction settings,
- * and the conditional/file-format flags. Null-safe so it can run before the
+ * Resolves everything the revision form renders from the submission detail: the
+ * seeded title/content/file/authors/keywords, the file-accept attribute, max
+ * size (from the type config), the keyword/extraction settings, and the conditional/file-format flags. Null-safe so it can run before the
  * page's not-revisable guard.
  */
 export function prepareRevisionView(
 	data: RevisionViewData | null,
-	typeConfigs: RevisionTypeConfig[],
 	settings: RevisionViewSettings,
 ): RevisionView {
 	const submission = data?.submission;
-	const typeConfig = submission
-		? typeConfigs.find((t) => t.type === submission.type)
-		: undefined;
+	const typeConfig = data?.typeConfig;
 	const currentVersion = data?.versions.find(
 		(v) => v.version === submission?.currentVersion,
 	);
 
 	return {
 		isConditional: submission?.status === "CONDITIONALLY_ACCEPTED",
-		isFileFormat: resolveIsFileFormat(typeConfig),
-		acceptString: buildAcceptString(typeConfig?.config.allowedExtensions ?? []),
-		maxFileSize: typeConfig?.config.maxFileSizeMb ?? 10,
+		isFileFormat: typeConfig?.contentFormat === "FILE",
+		acceptString: buildAcceptString(typeConfig?.allowedExtensions ?? []),
+		maxFileSize: typeConfig?.maxFileSizeMb ?? 10,
 		...resolveRevisionSeed(currentVersion, submission),
-		enableKeywords: settings.enableKeywords,
-		maxKeywords: settings.maxKeywords,
 		extractionEnabled: settings.extractionEnabled,
 	};
 }
 
-export const revisionFormSchema = z.object({
-	title: z.string().trim().min(1, "Title is required"),
-	content: z.string(),
-	comment: z.string(),
-	authors: authorListSchema
-		.min(1, "At least one author is required")
-		.refine(
-			(authors) => authors.filter((a) => a.isPresenter).length === 1,
-			"Exactly one author must be marked as the presenter",
-		),
-	keywords: z.array(z.string()),
-});
+export function buildRevisionFormSchema(
+	limits: SubmissionLimits,
+	isFileFormat: boolean,
+) {
+	return z.object({
+		title: buildSubmissionFormSchema(limits).shape.title,
+		content: isFileFormat
+			? z.string()
+			: buildContentSchema(limits).shape.content,
+		comment: z.string(),
+		authors: authorListSchema
+			.min(1, "At least one author is required")
+			.refine(
+				(authors) => authors.filter((a) => a.isPresenter).length === 1,
+				"Exactly one author must be marked as the presenter",
+			),
+		keywords: limits.enableKeywords
+			? z
+					.array(z.string())
+					.min(
+						limits.minKeywords,
+						`At least ${limits.minKeywords} keywords are required`,
+					)
+					.max(
+						limits.maxKeywords,
+						`Maximum ${limits.maxKeywords} keywords allowed`,
+					)
+			: z.array(z.string()),
+	});
+}

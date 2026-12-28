@@ -1,83 +1,108 @@
 import type { EventFormProps } from "@ilamy/calendar";
-import { addMinutes, differenceInMinutes, isAfter, isValid } from "date-fns";
-import { z } from "zod";
+import { addMinutes, differenceInMinutes } from "date-fns";
 import type { EventFormValues } from "@/features/planner/validations";
-import { utcToWallClock } from "@/shared/lib/zoned";
+import { utcToWallClock, wallClockToUtc } from "@/shared/lib/zoned";
 
-const dateBearerSchema = z.object({
-	toDate: z.custom<() => Date>((fn) => fn instanceof Function),
-});
-const primitiveDateSchema = z.union([z.string(), z.number()]);
+export const MAX_PRESENTATIONS = 20;
 
-export type IlamyDateInput =
-	| Date
-	| { toDate?: unknown }
-	| string
-	| number
-	| null
-	| undefined;
+type SelectedEvent = EventFormProps["selectedEvent"];
 
-export function toDate(raw: IlamyDateInput): Date | null {
-	if (raw == null) return null;
-	if (raw instanceof Date) return raw;
-	const bearer = dateBearerSchema.safeParse(raw);
-	if (bearer.success) {
-		const d = bearer.data.toDate();
-		return isValid(d) ? d : null;
-	}
-	const primitive = primitiveDateSchema.safeParse(raw);
-	if (!primitive.success) return null;
-	const d = new Date(primitive.data);
-	return isValid(d) ? d : null;
+/** "+ New" opens the form with the calendar's own time and no room; that is not a choice. */
+function pickedRange(selectedEvent: SelectedEvent) {
+	if (selectedEvent?.resourceId == null || selectedEvent.allDay) return null;
+	const start = selectedEvent.start.toDate();
+	const end = selectedEvent.end.toDate();
+	return { start, end, lengthMin: differenceInMinutes(end, start) };
 }
 
-function resolveResourceId(
-	rawResourceId: string | number | null | undefined,
-): string | undefined {
-	const id = primitiveDateSchema.safeParse(rawResourceId);
-	return id.success ? String(id.data) : undefined;
+/** Length picked on the grid. */
+export const selectedLengthMin = (
+	selectedEvent: SelectedEvent,
+): number | null => pickedRange(selectedEvent)?.lengthMin ?? null;
+
+type SlotValues = Pick<
+	EventFormValues,
+	"presentationCount" | "minutesPerPresentation"
+>;
+
+function initialSlots(
+	lengthMin: number | null,
+	defaultPresentationMin: number,
+): SlotValues {
+	if (lengthMin === null) {
+		return {
+			presentationCount: 4,
+			minutesPerPresentation: defaultPresentationMin,
+		};
+	}
+	const minutesPerPresentation = Math.min(defaultPresentationMin, lengthMin);
+	const fitting = Math.floor(lengthMin / minutesPerPresentation);
+	return {
+		presentationCount: Math.min(MAX_PRESENTATIONS, fitting),
+		minutesPerPresentation,
+	};
+}
+
+/** The drawn length stands until the organizer changes the slots. */
+export function sessionLengthMin(
+	slots: SlotValues,
+	drawn: { lengthMin: number | null; slots: SlotValues },
+): number {
+	const untouched =
+		slots.presentationCount === drawn.slots.presentationCount &&
+		slots.minutesPerPresentation === drawn.slots.minutesPerPresentation;
+	return untouched && drawn.lengthMin !== null
+		? drawn.lengthMin
+		: slots.presentationCount * slots.minutesPerPresentation;
 }
 
 interface EventFormDefaultsInput {
-	selectedEvent: EventFormProps["selectedEvent"];
+	selectedEvent: SelectedEvent;
 	timezone?: string;
 	defaultStartAt: Date;
 	rooms: { id: string }[];
 	defaultPresentationMin: number;
 }
 
+/** The all-day row says which day, not when. */
+function suggestedStart({
+	selectedEvent,
+	defaultStartAt,
+	timezone,
+}: EventFormDefaultsInput): Date {
+	if (selectedEvent?.resourceId == null || !selectedEvent.allDay) {
+		return defaultStartAt;
+	}
+	const day = utcToWallClock(selectedEvent.start.toDate(), timezone);
+	const time = utcToWallClock(defaultStartAt, timezone);
+	return wallClockToUtc(`${day.slice(0, 10)}${time.slice(10)}`, timezone);
+}
+
 export function buildEventFormDefaults(
 	input: EventFormDefaultsInput,
 ): EventFormValues {
-	const resourceId = resolveResourceId(input.selectedEvent?.resourceId);
-	const initialStart =
-		toDate(input.selectedEvent?.start) ?? input.defaultStartAt;
-	const clickedEnd = toDate(input.selectedEvent?.end);
-	const clickedDurationMin =
-		clickedEnd && isAfter(clickedEnd, initialStart)
-			? differenceInMinutes(clickedEnd, initialStart)
-			: null;
-	const initialEnd =
-		clickedEnd && isAfter(clickedEnd, initialStart)
-			? clickedEnd
-			: addMinutes(initialStart, 60);
+	const picked = pickedRange(input.selectedEvent);
+	const start = picked?.start ?? suggestedStart(input);
+	const resourceId = input.selectedEvent?.resourceId;
 
 	return {
 		type: "session",
 		title: "",
-		startInput: utcToWallClock(initialStart, input.timezone),
-		endInput: utcToWallClock(initialEnd, input.timezone),
+		startInput: utcToWallClock(start, input.timezone),
+		endInput: utcToWallClock(
+			picked?.end ?? addMinutes(start, 60),
+			input.timezone,
+		),
 		description: "",
 		location: "",
 		locationUrl: "",
-		roomId: resourceId ?? input.rooms[0]?.id ?? null,
+		roomId:
+			resourceId == null ? (input.rooms[0]?.id ?? null) : String(resourceId),
 		trackId: null,
 		untimedSlots: false,
-		presentationCount: 4,
-		minutesPerPresentation: input.defaultPresentationMin,
-		breakDurationMin:
-			clickedDurationMin != null
-				? Math.min(180, Math.max(5, clickedDurationMin))
-				: 30,
+		...initialSlots(picked?.lengthMin ?? null, input.defaultPresentationMin),
+		breakDurationMin: picked
+			? Math.min(180, Math.max(5, picked.lengthMin))
+			: 30,
 	};
 }

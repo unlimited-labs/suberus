@@ -5,13 +5,12 @@ import {
 	useSuspenseQuery,
 } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-	ensureSubmissionCreateData,
-	SubmissionCreateView,
-} from "@/features/submissions/components/form/submission-create-view";
+import { ensureSubmissionFormData } from "@/features/submissions/api/submission-form-data";
+import { SubmissionCreateView } from "@/features/submissions/components/form/submission-create-view";
 import { activeTracksQueryOptions } from "@/features/tracks/api/tracks";
 import { adminUserDetailQueryOptions } from "@/features/users/api/users";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 
 export const Route = createFileRoute(
@@ -20,11 +19,8 @@ export const Route = createFileRoute(
 	staticData: { title: "New submission" },
 	loader: async ({ params, context }) => {
 		await Promise.all([
-			ensureSubmissionCreateData(context.queryClient),
-			context.queryClient.query({
-				...adminUserDetailQueryOptions(params.id),
-				staleTime: "static",
-			}),
+			ensureSubmissionFormData(context.queryClient),
+			ensureLoaded(context.queryClient, adminUserDetailQueryOptions(params.id)),
 		]);
 	},
 	component: AdminCreateSubmissionPage,
@@ -41,7 +37,11 @@ function AdminCreateSubmissionPage() {
 		await queryClient.invalidateQueries({
 			queryKey: adminUserDetailQueryOptions(id).queryKey,
 		});
-		navigate({ to: "/admin/users/$id", params: { id } });
+		navigate({
+			to: "/admin/users/$id",
+			params: { id },
+			ignoreBlocker: true,
+		});
 	};
 
 	if (!user) {

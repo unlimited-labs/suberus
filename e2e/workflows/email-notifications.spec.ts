@@ -1,4 +1,3 @@
-import { type Page } from "@playwright/test";
 import { test, expect } from "../helpers/base-fixtures";
 import { RegisterPage } from "../auth/fixtures";
 import {
@@ -9,16 +8,8 @@ import { SubmissionStatus } from "../../src/generated/prisma/enums";
 import { clearMailpitForAddress, waitForEmail, getMailpitMessage, mailpit } from "../helpers/mailpit";
 import { TEST_USER, ADMIN_USER, REVIEWER_USER, CONTACT_EMAIL } from "../helpers/test-users";
 import { loginAs } from "../helpers/auth";
-import { runSubmissionAction } from "../helpers/submission-actions";
+import { fillSubmissionForm, runSubmissionAction, withdrawAsAuthor } from "../helpers/submission-actions";
 import { waitForDialogToClose } from "../helpers/dialog";
-
-async function addKeyword(page: Page, keyword: string) {
-	const keywordInput = page.getByTestId("keywords-section").locator("input");
-	await expect(keywordInput).toBeVisible();
-	await keywordInput.fill(keyword);
-	await keywordInput.press("Enter");
-	await expect(page.getByText(keyword, { exact: true })).toBeVisible();
-}
 
 // Email tests must run serially: they share Mailpit inbox and clearMailpitForAddress
 // deletes all emails for an address, which interferes with concurrent tests.
@@ -33,36 +24,7 @@ test.describe("Submission Emails", () => {
 		await clearMailpitForAddress(TEST_USER.email);
 		const submissionTitle = `${testRun.testRunId}_Email Confirm Test`;
 		await loginAs(page, TEST_USER, { clearCookies: true });
-		await page.goto("/submissions/new");
-		await page.getByLabel("Title").waitFor({ state: "visible", timeout: 30000 });
-
-		await page.getByRole("button", { name: "Oral Presentation" }).click();
-
-		// Wait for session auto-fill to populate author data
-		const authorCard = page.locator('[data-testid="author-card-0"]');
-		await expect(authorCard.getByLabel("First name")).not.toBeEmpty({ timeout: 15000 });
-
-		await page.getByLabel("Title").fill(submissionTitle);
-		await page.getByLabel("Abstract").fill(
-			"This is a comprehensive test submission for email notification testing. " +
-				"The purpose is to validate that submission confirmation emails are sent correctly. " +
-				"This abstract discusses methodology and results of the testing approach in detail. " +
-				"The testing framework ensures all components function as expected in production. " +
-				"Additional context is provided here to meet minimum character requirements. " +
-				"More content added here to ensure we pass all validation checks successfully. " +
-				"The notification system is a critical part of the submission workflow pipeline."
-		);
-
-		const affiliationInput = authorCard.getByLabel("Affiliation");
-		await affiliationInput.fill("Test University");
-		const affiliationOption = page.getByRole("option").filter({ hasText: "Test University" }).first();
-		await affiliationOption.waitFor({ state: "visible", timeout: 10000 });
-		await affiliationOption.click();
-		await expect(affiliationInput).toHaveValue("Test University", { timeout: 5000 });
-
-		await addKeyword(page, "email-test");
-		await addKeyword(page, "notification");
-		await addKeyword(page, "e2e-verify");
+		await fillSubmissionForm(page, submissionTitle);
 
 		await page.getByRole("button", { name: "Submit" }).click();
 		// Wait for success toast (appears before page redirect completes)
@@ -86,36 +48,7 @@ test.describe("Submission Emails", () => {
 		await clearMailpitForAddress(TEST_USER.email);
 		const submissionTitle = `${testRun.testRunId}_Draft No Email Test`;
 		await loginAs(page, TEST_USER, { clearCookies: true });
-		await page.goto("/submissions/new");
-		await page.getByLabel("Title").waitFor({ state: "visible", timeout: 30000 });
-
-		await page.getByRole("button", { name: "Oral Presentation" }).click();
-
-		// Wait for session auto-fill to populate author data
-		const authorCard = page.locator('[data-testid="author-card-0"]');
-		await expect(authorCard.getByLabel("First name")).not.toBeEmpty({ timeout: 15000 });
-
-		await page.getByLabel("Title").fill(submissionTitle);
-		await page.getByLabel("Abstract").fill(
-			"This is a comprehensive test submission for draft email testing purposes. " +
-				"The purpose is to validate that draft saves do NOT send any emails to users. " +
-				"This abstract discusses methodology and results of the testing approach in detail. " +
-				"The testing framework ensures all components function as expected in production. " +
-				"Additional context is provided here to meet minimum character requirements. " +
-				"More content added here to ensure we pass all validation checks successfully. " +
-				"The draft save mechanism should silently persist without triggering notifications."
-		);
-
-		const affiliationInput2 = authorCard.getByLabel("Affiliation");
-		await affiliationInput2.fill("Test University");
-		const affiliationOption2 = page.getByRole("option").filter({ hasText: "Test University" }).first();
-		await affiliationOption2.waitFor({ state: "visible", timeout: 10000 });
-		await affiliationOption2.click();
-		await expect(affiliationInput2).toHaveValue("Test University", { timeout: 5000 });
-
-		await addKeyword(page, "draft-email-test");
-		await addKeyword(page, "no-notify");
-		await addKeyword(page, "e2e-draft");
+		await fillSubmissionForm(page, submissionTitle);
 
 		await page.getByRole("button", { name: "Save Draft" }).click();
 		await expect(page.locator('[data-testid="submission-status"]').first()).toContainText("Draft", { timeout: 60000 });
@@ -139,11 +72,7 @@ test.describe("Workflow Emails", () => {
 			authorData: { firstName: "Test", lastName: "User", email: TEST_USER.email },
 		});
 		cleanup.track(id);
-		await loginAs(page, TEST_USER, { clearCookies: true });
-		await page.goto(`/submissions/${id}`);
-
-		await page.getByRole("button", { name: "Withdraw Submission" }).click();
-		await page.locator("[role=dialog]").getByRole("button", { name: "Withdraw Submission" }).click();
+		await withdrawAsAuthor(page, id);
 		await expect(page.locator("[data-sonner-toast]")).toBeVisible({ timeout: 10000 });
 
 		// Assert — no email sent for unhandled submissions
@@ -164,11 +93,7 @@ test.describe("Workflow Emails", () => {
 			status: SubmissionStatus.ACCEPTED,
 		});
 		cleanup.track(id);
-		await loginAs(page, TEST_USER, { clearCookies: true });
-		await page.goto(`/submissions/${id}`);
-
-		await page.getByRole("button", { name: "Withdraw Submission" }).click();
-		await page.locator("[role=dialog]").getByRole("button", { name: "Withdraw Submission" }).click();
+		await withdrawAsAuthor(page, id);
 		await expect(page.locator('[data-testid="submission-status"]').first()).toContainText("Withdrawn", { timeout: 10000 });
 
 		const email = await waitForEmail(ADMIN_USER.email, testRun.testRunId, 15000);
@@ -291,34 +216,7 @@ test.describe("Admin Notification Emails", () => {
 		await clearMailpitForAddress(CONTACT_EMAIL);
 		const submissionTitle = `${testRun.testRunId}_Admin Notify Test`;
 		await loginAs(page, TEST_USER, { clearCookies: true });
-		await page.goto("/submissions/new");
-		await page.getByLabel("Title").waitFor({ state: "visible", timeout: 30000 });
-
-		await page.getByRole("button", { name: "Oral Presentation" }).click();
-		const authorCard = page.locator('[data-testid="author-card-0"]');
-		await expect(authorCard.getByLabel("First name")).not.toBeEmpty({ timeout: 15000 });
-
-		await page.getByLabel("Title").fill(submissionTitle);
-		await page.getByLabel("Abstract").fill(
-			"This is a comprehensive test submission for admin notification testing. " +
-				"The purpose is to validate that admin receives an email when a new submission is created. " +
-				"This abstract discusses methodology and results of the testing approach in detail. " +
-				"The testing framework ensures all components function as expected in production. " +
-				"Additional context is provided here to meet minimum character requirements. " +
-				"More content added here to ensure we pass all validation checks successfully. " +
-				"The admin notification system is a critical part of the submission workflow pipeline."
-		);
-
-		const affiliationInput = authorCard.getByLabel("Affiliation");
-		await affiliationInput.fill("Test University");
-		const affiliationOption = page.getByRole("option").filter({ hasText: "Test University" }).first();
-		await affiliationOption.waitFor({ state: "visible", timeout: 10000 });
-		await affiliationOption.click();
-		await expect(affiliationInput).toHaveValue("Test University", { timeout: 5000 });
-
-		await addKeyword(page, "admin-notify");
-		await addKeyword(page, "e2e-test");
-		await addKeyword(page, "notification");
+		await fillSubmissionForm(page, submissionTitle);
 
 		await page.getByRole("button", { name: "Submit" }).click();
 		await expect(page.getByText("Submission created successfully")).toBeVisible({ timeout: 60000 });
@@ -342,34 +240,7 @@ test.describe("Admin Notification Emails", () => {
 		await clearMailpitForAddress(CONTACT_EMAIL);
 		const submissionTitle = `${testRun.testRunId}_Admin Draft No Notify`;
 		await loginAs(page, TEST_USER, { clearCookies: true });
-		await page.goto("/submissions/new");
-		await page.getByLabel("Title").waitFor({ state: "visible", timeout: 30000 });
-
-		await page.getByRole("button", { name: "Oral Presentation" }).click();
-		const authorCard = page.locator('[data-testid="author-card-0"]');
-		await expect(authorCard.getByLabel("First name")).not.toBeEmpty({ timeout: 15000 });
-
-		await page.getByLabel("Title").fill(submissionTitle);
-		await page.getByLabel("Abstract").fill(
-			"This is a comprehensive test submission for draft admin notification testing. " +
-				"The purpose is to validate that drafts do NOT send admin notifications at all. " +
-				"This abstract discusses methodology and results of the testing approach in detail. " +
-				"The testing framework ensures all components function as expected in production. " +
-				"Additional context is provided here to meet minimum character requirements. " +
-				"More content added here to ensure we pass all validation checks successfully. " +
-				"The draft save mechanism should silently persist without triggering admin notifications."
-		);
-
-		const affiliationInput = authorCard.getByLabel("Affiliation");
-		await affiliationInput.fill("Test University");
-		const affiliationOption = page.getByRole("option").filter({ hasText: "Test University" }).first();
-		await affiliationOption.waitFor({ state: "visible", timeout: 10000 });
-		await affiliationOption.click();
-		await expect(affiliationInput).toHaveValue("Test University", { timeout: 5000 });
-
-		await addKeyword(page, "admin-draft");
-		await addKeyword(page, "no-notify");
-		await addKeyword(page, "e2e-draft");
+		await fillSubmissionForm(page, submissionTitle);
 
 		await page.getByRole("button", { name: "Save Draft" }).click();
 		await expect(page.locator('[data-testid="submission-status"]').first()).toContainText("Draft", { timeout: 60000 });

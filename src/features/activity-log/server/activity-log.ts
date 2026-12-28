@@ -26,6 +26,18 @@ function toData(params: LogActivityParams) {
 	};
 }
 
+/** Names the submission in its entries, which outlive it. Call right before deleting it. */
+export async function detachSubmissionHistory(
+	tx: Prisma.TransactionClient,
+	submissionId: string,
+	name: string,
+): Promise<void> {
+	await tx.$executeRaw`
+		UPDATE "activity_log"
+		SET "detail" = coalesce("detail", '{}'::jsonb) || jsonb_build_object('deletedSubmission', ${name}::text)
+		WHERE "submissionId" = ${submissionId}::uuid`;
+}
+
 export async function logActivity(params: LogActivityParams): Promise<void> {
 	await prisma.activityLog.create({ data: toData(params) });
 }

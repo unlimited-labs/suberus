@@ -67,14 +67,17 @@ describe("selectDanglingDiffIds", () => {
 });
 
 describe("computeLiveKeys", () => {
-	it("unions html keys, figure keys, and redline keys", () => {
+	it("unions html, css, figure and redline keys", () => {
 		const live = computeLiveKeys(
-			[{ htmlKey: "html/a", figureShas: ["f1", "f2"] }],
+			[
+				{ htmlKey: "html/a", cssKey: "css/a", figureShas: ["f1", "f2"] },
+				{ htmlKey: "html/b", cssKey: null, figureShas: [] },
+			],
 			[{ redlineKey: "redline/r" }],
 			(sha) => `fig/${sha}`,
 		);
 		expect([...live].sort()).toEqual(
-			["fig/f1", "fig/f2", "html/a", "redline/r"].sort(),
+			["css/a", "fig/f1", "fig/f2", "html/a", "html/b", "redline/r"].sort(),
 		);
 	});
 });

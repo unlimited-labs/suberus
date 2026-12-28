@@ -1,22 +1,24 @@
 import { IconWriting } from "@tabler/icons-react";
 import type { z } from "zod";
+import type { SubmissionLimits } from "@/features/settings/types";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
 import { Field, FieldError, FieldLabel } from "@/shared/ui/field";
 import { SectionCard } from "@/shared/ui/section-card";
+import type { CurrentFile } from "./current-file-card";
 import { FileUploadSection } from "./file-upload-section";
 import type { SubmissionFormApi } from "./hooks/use-submission-form";
-import type { ValidationSettings } from "./submission-form-types";
 
 interface SubmissionContentSectionProps {
 	form: SubmissionFormApi;
 	isFileFormat: boolean;
 	extractionEnabled?: boolean;
-	validationSettings: ValidationSettings;
+	validationSettings: SubmissionLimits;
 	contentSchema: z.ZodObject<{ content: z.ZodString }>;
 	submissionAttempts: number;
 	acceptString: string;
 	allowedExtensions: string[];
 	maxFileSizeMb: number;
+	currentFile?: CurrentFile | null;
 }
 
 export function SubmissionContentSection({
@@ -29,6 +31,7 @@ export function SubmissionContentSection({
 	acceptString,
 	allowedExtensions,
 	maxFileSizeMb,
+	currentFile,
 }: SubmissionContentSectionProps) {
 	return (
 		<SectionCard icon={IconWriting} title="Content">
@@ -89,8 +92,11 @@ export function SubmissionContentSection({
 							<FileUploadSection
 								accept={acceptString}
 								allowedExtensions={allowedExtensions}
+								currentFile={currentFile}
 								maxSize={maxFileSizeMb}
+								meta={field.state.meta}
 								onChange={field.handleChange}
+								submissionAttempts={submissionAttempts}
 								value={field.state.value}
 							/>
 						)}

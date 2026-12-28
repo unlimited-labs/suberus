@@ -4,6 +4,7 @@ import {
 	differenceInMilliseconds,
 } from "date-fns";
 import { prisma } from "@/shared/server/db.server";
+import { deleteSlots } from "./delete-slots";
 import { getPlannerIncludedTypes } from "./included-types";
 import { assertOrderedTimes, overlapWhere, type TimeRange } from "./time-range";
 import { parseSeries } from "./tracks";
@@ -16,6 +17,7 @@ export interface ProgramSessionDetail {
 	startAt: Date;
 	endAt: Date;
 	untimedSlots: boolean;
+	slotMin: number | null;
 	track: { id: string; name: string; color: string | null } | null;
 	room: { id: string; name: string } | null;
 	chairs: Array<{
@@ -76,6 +78,7 @@ export async function listSessions(
 		startAt: s.startAt,
 		endAt: s.endAt,
 		untimedSlots: s.untimedSlots,
+		slotMin: s.slotMin,
 		track: s.track,
 		room: s.room,
 		chairs: s.chairs.map((c) => ({
@@ -102,13 +105,14 @@ async function defaultSessionTitle(): Promise<string> {
 	return `Session ${count + 1}`;
 }
 
-export async function createSession(data: {
+export async function createProgramSession(data: {
 	title?: string | null;
 	trackId?: string | null;
 	roomId?: string | null;
 	startAt: Date;
 	endAt: Date;
 	untimedSlots?: boolean;
+	slotMin?: number | null;
 }): Promise<{ id: string }> {
 	assertOrderedTimes(data.startAt, data.endAt);
 	const title = data.title?.trim() || (await defaultSessionTitle());
@@ -120,6 +124,7 @@ export async function createSession(data: {
 			startAt: data.startAt,
 			endAt: data.endAt,
 			untimedSlots: data.untimedSlots ?? false,
+			slotMin: data.slotMin ?? null,
 		},
 		select: { id: true },
 	});
@@ -134,6 +139,7 @@ export async function updateSession(
 		startAt?: Date;
 		endAt?: Date;
 		untimedSlots?: boolean;
+		slotMin?: number | null;
 	},
 ): Promise<void> {
 	assertOrderedTimes(data.startAt, data.endAt);
@@ -141,18 +147,8 @@ export async function updateSession(
 }
 
 export async function deleteSession(id: string): Promise<void> {
-	await prisma.$transaction(async (tx) => {
-		// Slots cascade with the session; their INVITED placeholders would not.
-		const invited = await tx.presentationSlot.findMany({
-			where: { sessionId: id, submission: { type: "INVITED" } },
-			select: { submissionId: true },
-		});
+	await deleteSlots({ sessionId: id }, async (tx) => {
 		await tx.programSession.delete({ where: { id } });
-		if (invited.length > 0) {
-			await tx.submission.deleteMany({
-				where: { id: { in: invited.map((p) => p.submissionId) } },
-			});
-		}
 	});
 }
 
@@ -263,6 +259,7 @@ export async function continueSeries(
 				startAt: true,
 				endAt: true,
 				untimedSlots: true,
+				slotMin: true,
 			},
 		});
 		if (!current) throw new Error("Session not found");
@@ -294,6 +291,7 @@ export async function continueSeries(
 				startAt: newStart,
 				endAt: newEnd,
 				untimedSlots: current.untimedSlots,
+				slotMin: current.slotMin,
 			},
 			select: { id: true },
 		});
@@ -315,6 +313,7 @@ export async function splitSession(
 				startAt: true,
 				endAt: true,
 				untimedSlots: true,
+				slotMin: true,
 				presentations: {
 					orderBy: { order: "asc" },
 					select: { id: true, order: true, durationMin: true },
@@ -346,6 +345,7 @@ export async function splitSession(
 				roomId: current.roomId,
 				startAt: splitTime,
 				endAt: newEnd,
+				slotMin: current.slotMin,
 			},
 			select: { id: true },
 		});
@@ -409,6 +409,7 @@ export async function createSessionWithPresentations(data: {
 				startAt: data.startAt,
 				endAt: data.endAt,
 				untimedSlots: data.untimedSlots ?? false,
+				slotMin: data.untimedSlots ? null : data.slotDurationMin,
 			},
 			select: { id: true },
 		});

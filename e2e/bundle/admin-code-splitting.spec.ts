@@ -64,4 +64,20 @@ test.describe("Admin code splitting", () => {
 		}
 		// Dev mode: all modules are loaded — admin route presence is trivially true
 	})
+
+	test("the submission form is not in the start bundle", async ({ page }) => {
+		const scripts: Promise<string>[] = []
+		page.on("response", (response) => {
+			if (isProductionJs(response.url())) scripts.push(response.text())
+		})
+
+		await page.goto("/login")
+		await expect(page.getByLabel(/e-?mail/i)).toBeVisible()
+		await page.waitForLoadState("networkidle")
+
+		const withForm = (await Promise.all(scripts)).filter((code) =>
+			code.includes("By submitting, you agree to the conference guidelines"),
+		)
+		expect(withForm).toHaveLength(0)
+	})
 })

@@ -61,9 +61,7 @@ export function UserEditDialog({
 			onOpenChange(false);
 			toast.success("Profile updated");
 		},
-		onError: () => {
-			toast.error("Failed to update profile");
-		},
+		meta: { errorMessage: "Failed to update profile" },
 	});
 
 	const defaultValues: AdminUserEditFormData = {

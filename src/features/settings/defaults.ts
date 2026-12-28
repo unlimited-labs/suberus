@@ -97,8 +97,6 @@ export const APP_SETTINGS_DEFAULTS: AppSettingsMap = {
 	CONFERENCE_DATE_END: "",
 	SUBMISSION_DEADLINE: "",
 	SUBMISSIONS_LOCKED: false,
-	REVIEW_DEADLINE: "",
-	NOTIFICATION_DATE: "",
 	REGISTRATION_DEADLINE: "",
 	REGISTRATION_LOCKED: false,
 	CONTACT_EMAIL: "",
@@ -189,8 +187,7 @@ export const APP_SETTINGS_DEFAULTS: AppSettingsMap = {
 
 	EMAIL_FOOTER_TEXT: "Best regards,\n{{conferenceName}}",
 
-	TOS_CONTENT:
-		"# Terms of Service\n\nPlease configure Terms of Service in the admin panel.",
+	TOS_CONTENT: "",
 
 	DATE_FORMAT: "DD.MM.YYYY",
 	TIME_FORMAT: "24h",

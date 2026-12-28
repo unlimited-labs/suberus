@@ -10,32 +10,18 @@ import { adminSurveyQuestionsQueryOptions } from "@/features/survey/api/survey";
 import { adminUserDetailQueryOptions } from "@/features/users/api/users";
 import { UserDetailCard } from "@/features/users/components/user-detail-card";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Button } from "@/shared/ui/button";
 
 export const Route = createFileRoute("/_app/admin/_layout/users/$id")({
 	staticData: { title: "User" },
 	loader: async ({ params, context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...adminUserDetailQueryOptions(params.id),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...feeTypesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...feeCurrencyQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSurveyQuestionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...billingDetailsConfigQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, adminUserDetailQueryOptions(params.id)),
+			ensureLoaded(context.queryClient, feeTypesQueryOptions()),
+			ensureLoaded(context.queryClient, feeCurrencyQueryOptions()),
+			ensureLoaded(context.queryClient, adminSurveyQuestionsQueryOptions()),
+			ensureLoaded(context.queryClient, billingDetailsConfigQueryOptions()),
 		]);
 	},
 	component: UserDetailPage,

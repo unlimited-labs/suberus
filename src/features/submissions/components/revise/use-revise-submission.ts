@@ -1,21 +1,17 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
 import { toast } from "sonner";
 import {
 	invalidateSubmissionCaches,
 	resubmitSubmissionFn,
 	submitConditionalRevisionFn,
 } from "@/features/submissions/api/submissions";
+import { orThrow } from "@/shared/lib/error-message";
 import { buildRevisionRequest, type RevisionFormData } from "./revise-helpers";
 
 interface UseReviseSubmissionArgs {
 	id: string;
 	isConditional: boolean;
-}
-
-function notifyResubmitError(error?: string) {
-	toast.error(error ?? "Resubmission failed");
 }
 
 function buildRevisionFormData(
@@ -40,32 +36,23 @@ export function useReviseSubmission({
 }: UseReviseSubmissionArgs) {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const [isSubmitting, setIsSubmitting] = useState(false);
 	const submitFn = isConditional
 		? submitConditionalRevisionFn
 		: resubmitSubmissionFn;
 
-	const submitRevision = async (formData: RevisionFormData) => {
-		setIsSubmitting(true);
-		try {
-			const result = await submitFn({
-				data: buildRevisionFormData(id, formData),
-			});
-
-			if (!result.success) {
-				notifyResubmitError(result.error);
-				setIsSubmitting(false);
-				return;
-			}
-
+	const revision = useMutation({
+		mutationFn: (formData: RevisionFormData) =>
+			orThrow(submitFn({ data: buildRevisionFormData(id, formData) })),
+		onSuccess: async () => {
 			toast.success("Revision submitted successfully");
 			await invalidateSubmissionCaches(queryClient, id);
-			navigate({ to: "/submissions/$id", params: { id } });
-		} catch {
-			notifyResubmitError();
-		}
-		setIsSubmitting(false);
-	};
+			navigate({
+				to: "/submissions/$id",
+				params: { id },
+				ignoreBlocker: true,
+			});
+		},
+	});
 
-	return { isSubmitting, submitRevision };
+	return { isSubmitting: revision.isPending, submitRevision: revision.mutate };
 }

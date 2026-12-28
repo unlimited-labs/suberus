@@ -11,48 +11,86 @@ function sharesAuthor(a: Set<string>, b: Set<string>): boolean {
 	return false;
 }
 
-function conflictCount(
-	assign: number[],
+interface Conflicts {
+	/** 1 where two clusters share an author, by cluster. */
+	shared: number[][];
+	/** 1 where two sessions run at the same time, by session. */
+	parallel: number[][];
+}
+
+function findConflicts(
 	clusterKeys: Set<string>[],
 	sessions: AssignSession[],
-): number {
-	let count = 0;
+): Conflicts {
+	return {
+		shared: clusterKeys.map((a, i) =>
+			clusterKeys.map((b, j) => (i !== j && sharesAuthor(a, b) ? 1 : 0)),
+		),
+		parallel: sessions.map((a) =>
+			sessions.map((b) => (overlaps(a, b) ? 1 : 0)),
+		),
+	};
+}
+
+/** `load[i][s]`: clashes cluster i has when held in session s, the others staying put. */
+function clashLoad(
+	assign: number[],
+	{ shared, parallel }: Conflicts,
+): number[][] {
+	return shared.map((sharedWith) =>
+		parallel.map((parallelTo) =>
+			assign.reduce((sum, s, k) => sum + sharedWith[k] * parallelTo[s], 0),
+		),
+	);
+}
+
+function findBestSwap(
+	assign: number[],
+	load: number[][],
+	{ shared, parallel }: Conflicts,
+): { i: number; j: number; delta: number } | null {
+	let best: { i: number; j: number; delta: number } | null = null;
 	for (let i = 0; i < assign.length; i++) {
 		for (let j = i + 1; j < assign.length; j++) {
-			if (!sharesAuthor(clusterKeys[i], clusterKeys[j])) continue;
-			if (overlaps(sessions[assign[i]], sessions[assign[j]])) count++;
+			const [a, b] = [assign[i], assign[j]];
+			// i and j trade places, so their own clash stays; load counted it as changed.
+			const own =
+				shared[i][j] * (parallel[a][a] + parallel[b][b] - 2 * parallel[a][b]);
+			const delta = load[i][b] - load[i][a] + load[j][a] - load[j][b] - own;
+			if (delta < (best?.delta ?? 0)) best = { i, j, delta };
 		}
 	}
-	return count;
+	return best;
+}
+
+function swapInPlace(
+	assign: number[],
+	load: number[][],
+	{ shared, parallel }: Conflicts,
+	i: number,
+	j: number,
+): void {
+	const [a, b] = [assign[i], assign[j]];
+	for (let k = 0; k < load.length; k++) {
+		const moved = shared[k][i] - shared[k][j];
+		if (moved === 0) continue;
+		for (let s = 0; s < parallel.length; s++) {
+			load[k][s] += moved * (parallel[s][b] - parallel[s][a]);
+		}
+	}
+	assign[i] = b;
+	assign[j] = a;
 }
 
 /** Reorders `assign` in place and returns the conflict count it settled at. */
-function hillClimbInPlace(
-	assign: number[],
-	clusterKeys: Set<string>[],
-	sessions: AssignSession[],
-): number {
-	let cost = conflictCount(assign, clusterKeys, sessions);
+function hillClimbInPlace(assign: number[], conflicts: Conflicts): number {
+	const load = clashLoad(assign, conflicts);
+	let cost = assign.reduce((sum, s, i) => sum + load[i][s], 0) / 2;
 	while (cost > 0) {
-		let bestDelta = 0;
-		let bestSwap: [number, number] | null = null;
-		for (let i = 0; i < assign.length; i++) {
-			for (let j = i + 1; j < assign.length; j++) {
-				[assign[i], assign[j]] = [assign[j], assign[i]];
-				const delta = conflictCount(assign, clusterKeys, sessions) - cost;
-				[assign[i], assign[j]] = [assign[j], assign[i]];
-				if (delta < bestDelta) {
-					bestDelta = delta;
-					bestSwap = [i, j];
-				}
-			}
-		}
-		if (!bestSwap) break;
-		[assign[bestSwap[0]], assign[bestSwap[1]]] = [
-			assign[bestSwap[1]],
-			assign[bestSwap[0]],
-		];
-		cost += bestDelta;
+		const best = findBestSwap(assign, load, conflicts);
+		if (!best) break;
+		swapInPlace(assign, load, conflicts, best.i, best.j);
+		cost += best.delta;
 	}
 	return cost;
 }
@@ -78,21 +116,20 @@ function shuffledIndices(n: number, rng: () => number): number[] {
 
 const RESTARTS = 20;
 
-// ponytail: random-restart 2-swap hill-climb, O(n^4) per run — fine at conference scale
-// (tens of sessions). Fixed seed keeps proposals reproducible. Swap to SA/DSATUR only if
-// hundreds of parallel sessions ever appear. Back-to-back within-buffer clashes stay
-// advisory-only.
+// Runs inside the web process: 100 sessions take well under a second. Fixed seed keeps
+// proposals reproducible. Back-to-back within-buffer clashes stay advisory-only.
 export function assignClustersToSessions(
 	clusterKeys: Set<string>[],
 	sessions: AssignSession[],
 ): number[] {
+	const conflicts = findConflicts(clusterKeys, sessions);
 	let best = clusterKeys.map((_, i) => i);
-	let bestCost = hillClimbInPlace(best, clusterKeys, sessions);
+	let bestCost = hillClimbInPlace(best, conflicts);
 
 	const rng = mulberry32(0x5eed);
 	for (let r = 0; r < RESTARTS && bestCost > 0; r++) {
 		const cand = shuffledIndices(clusterKeys.length, rng);
-		const cost = hillClimbInPlace(cand, clusterKeys, sessions);
+		const cost = hillClimbInPlace(cand, conflicts);
 		if (cost < bestCost) {
 			bestCost = cost;
 			best = cand;

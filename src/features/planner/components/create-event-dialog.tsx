@@ -25,6 +25,10 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
 import { Textarea } from "@/shared/ui/textarea";
+import {
+	MAX_PRESENTATIONS,
+	sessionLengthMin,
+} from "./hooks/create-event-form-helpers";
 import { useCreateEventForm } from "./hooks/use-create-event-form";
 import { RoomSelect } from "./shared/room-select";
 import { TimeRangeSummary } from "./shared/time-range-summary";
@@ -97,7 +101,7 @@ function DurationFields({
 							<div className="space-y-2">
 								<Label>Presentations</Label>
 								<Stepper
-									max={20}
+									max={MAX_PRESENTATIONS}
 									min={1}
 									onChange={field.handleChange}
 									value={field.state.value}
@@ -160,7 +164,7 @@ export function CreateEventDialog({
 	const { data: tracks } = useSuspenseQuery(allProgramTracksQueryOptions());
 	const { data: sessions } = useSuspenseQuery(allSessionsQueryOptions());
 
-	const { form, handleClose } = useCreateEventForm({
+	const { form, handleClose, drawn } = useCreateEventForm({
 		selectedEvent,
 		timezone,
 		onClose,
@@ -185,7 +189,11 @@ export function CreateEventDialog({
 	const untimedSession = type === "session" && untimedSlots;
 
 	const startDate = wallClockToUtc(startInput, timezone);
-	const sessionDurationMin = presentationCount * minutesPerPresentation;
+	const slotsMin = presentationCount * minutesPerPresentation;
+	const sessionDurationMin = sessionLengthMin(
+		{ presentationCount, minutesPerPresentation },
+		drawn,
+	);
 	const sessionEndDate = addMinutes(startDate, sessionDurationMin);
 	const breakEndDate = addMinutes(startDate, breakDurationMin);
 	const eventEndDate = wallClockToUtc(endInput, timezone);
@@ -290,7 +298,8 @@ export function CreateEventDialog({
 						extra={
 							durationMode === "slots" ? (
 								<span className="ml-1 opacity-60">
-									({presentationCount} × {minutesPerPresentation})
+									({slotsMin === sessionDurationMin ? "" : "fits "}
+									{presentationCount} × {minutesPerPresentation})
 								</span>
 							) : null
 						}

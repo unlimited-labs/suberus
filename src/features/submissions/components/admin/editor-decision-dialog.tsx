@@ -5,6 +5,7 @@ import {
 	IconLoader2,
 	IconX,
 } from "@tabler/icons-react";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useWebMCP } from "use-webmcp-tool";
@@ -12,6 +13,8 @@ import { z } from "zod";
 import { reviewDecisionColors } from "@/features/submissions/labels";
 import { submitEditorDecisionFn } from "@/features/workflow/api/workflow";
 import { editorDecisionInput } from "@/features/workflow/validations";
+import type { EditorDecisionType } from "@/generated/prisma/enums";
+import { orThrow } from "@/shared/lib/error-message";
 import { lookup } from "@/shared/lib/lookup";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -83,12 +86,10 @@ export function EditorDecisionDialog({
 	onDecisionMade,
 	canDecide,
 }: EditorDecisionDialogProps) {
-	const [selectedDecision, setSelectedDecision] = useState<
-		(typeof decisionOptions)[number]["value"] | null
-	>(null);
+	const [selectedDecision, setSelectedDecision] =
+		useState<EditorDecisionType | null>(null);
 	const [reasoning, setReasoning] = useState("");
 	const [letterToAuthor, setLetterToAuthor] = useState("");
-	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	useWebMCP({
 		name: "prepare-editor-decision",
@@ -107,50 +108,30 @@ export function EditorDecisionDialog({
 		},
 	});
 
-	const handleSubmit = async () => {
-		if (!selectedDecision) {
-			toast.error("Please select a decision");
-			return;
-		}
-
-		setIsSubmitting(true);
-		try {
-			const result = await submitEditorDecisionFn({
-				data: {
-					submissionId,
-					decision: selectedDecision,
-					reasoning: reasoning || undefined,
-					letterToAuthor: letterToAuthor || undefined,
-				},
-			});
-
-			if (result.success) {
-				toast.success("Decision submitted successfully");
-				onOpenChange(false);
-				onDecisionMade?.();
-				setSelectedDecision(null);
-				setReasoning("");
-				setLetterToAuthor("");
-			} else {
-				toast.error(result.error || "Failed to submit decision");
-			}
-		} catch (_error) {
-			toast.error("Failed to submit decision");
-		}
-		setIsSubmitting(false);
-	};
-
-	const handleOpenChange = (isOpen: boolean) => {
-		if (!isOpen) {
+	const submit = useMutation({
+		mutationFn: (decision: EditorDecisionType) =>
+			orThrow(
+				submitEditorDecisionFn({
+					data: {
+						submissionId,
+						decision,
+						reasoning: reasoning || undefined,
+						letterToAuthor: letterToAuthor || undefined,
+					},
+				}),
+			),
+		onSuccess: () => {
+			toast.success("Decision submitted successfully");
+			onOpenChange(false);
+			onDecisionMade?.();
 			setSelectedDecision(null);
 			setReasoning("");
 			setLetterToAuthor("");
-		}
-		onOpenChange(isOpen);
-	};
+		},
+	});
 
 	return (
-		<Dialog onOpenChange={handleOpenChange} open={open}>
+		<Dialog disablePointerDismissal onOpenChange={onOpenChange} open={open}>
 			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>Editor Decision</DialogTitle>
@@ -195,13 +176,20 @@ export function EditorDecisionDialog({
 					)}
 
 					<div className="space-y-3">
-						<Label className="text-base">Your Decision</Label>
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+						<Label className="text-base" id="decision-label">
+							Your Decision
+						</Label>
+						<div
+							aria-labelledby="decision-label"
+							className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+							role="group"
+						>
 							{decisionOptions.map((option) => {
 								const Icon = option.icon;
 								const isSelected = selectedDecision === option.value;
 								return (
 									<button
+										aria-pressed={isSelected}
 										className={cn(
 											"flex flex-col gap-2 p-4 rounded-lg border-2 transition-all text-left",
 											isSelected
@@ -269,17 +257,17 @@ export function EditorDecisionDialog({
 
 				<DialogFooter>
 					<Button
-						disabled={isSubmitting}
+						disabled={submit.isPending}
 						onClick={() => onOpenChange(false)}
 						variant="outline"
 					>
 						Cancel
 					</Button>
 					<Button
-						disabled={!selectedDecision || isSubmitting}
-						onClick={handleSubmit}
+						disabled={!selectedDecision || submit.isPending}
+						onClick={() => selectedDecision && submit.mutate(selectedDecision)}
 					>
-						{isSubmitting && (
+						{submit.isPending && (
 							<IconLoader2 className="mr-2 size-4 animate-spin" />
 						)}
 						Submit Decision

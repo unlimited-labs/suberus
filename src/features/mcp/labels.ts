@@ -1,5 +1,5 @@
-import type { McpScope } from "@/features/mcp/scopes";
 import { lookup } from "@/shared/lib/lookup";
+import type { McpScope } from "@/shared/lib/mcp-scopes";
 
 const SCOPE_LABELS = {
 	openid: "Confirm who you are",

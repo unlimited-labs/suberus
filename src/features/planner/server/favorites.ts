@@ -3,6 +3,7 @@ import {
 	isFileContentFormat,
 } from "@/features/settings/server/settings";
 import { prisma } from "@/shared/server/db.server";
+import { PUBLIC_CONTENT } from "./public-content";
 import { isScheduleVisible } from "./schedule";
 
 export interface PresentationDetailAuthor {
@@ -24,6 +25,13 @@ export interface PresentationDetail {
 	authors: PresentationDetailAuthor[];
 	cameraReadyUrl: string | null;
 }
+
+const HIDDEN_CONTENT = {
+	content: "",
+	acknowledgment: null,
+	cameraReadyUrl: null,
+	keywords: [],
+};
 
 export async function getFavoriteSlotIds(userId: string): Promise<string[]> {
 	const rows = await prisma.presentationFavorite.findMany({
@@ -65,7 +73,7 @@ export async function getPresentationDetail(
 ): Promise<PresentationDetail | null> {
 	if (!(await isScheduleVisible(viewerCanPreviewDraft))) return null;
 
-	const [showAuthorInfo, slot] = await Promise.all([
+	const [showAuthorInfo, slot, publicSlots] = await Promise.all([
 		getSetting("PROGRAM_SHOW_AUTHOR_INFO"),
 		prisma.presentationSlot.findUnique({
 			where: { id: slotId },
@@ -102,20 +110,25 @@ export async function getPresentationDetail(
 				},
 			},
 		}),
+		prisma.presentationSlot.count({
+			where: { AND: [{ id: slotId }, PUBLIC_CONTENT] },
+		}),
 	]);
 	if (!slot) return null;
 
 	const includeAuthorInfo = showAuthorInfo && viewerIsParticipant;
 	const { submission } = slot;
-	const isFileFormat = await isFileContentFormat(submission.type);
-	return {
+	const hasFile =
+		submission.cameraReadyFileId !== null &&
+		(await isFileContentFormat(submission.type));
+	const content = {
 		content: submission.content,
 		acknowledgment: submission.acknowledgment,
-		cameraReadyUrl:
-			isFileFormat && submission.cameraReadyFileId
-				? `/api/program/camera-ready/${slotId}`
-				: null,
+		cameraReadyUrl: hasFile ? `/api/program/camera-ready/${slotId}` : null,
 		keywords: submission.keywords.map((k) => k.keyword.name),
+	};
+	return {
+		...(publicSlots > 0 ? content : HIDDEN_CONTENT),
 		authors: submission.authors.map((a) => {
 			const consented = includeAuthorInfo && a.user?.contactConsent === true;
 			return {

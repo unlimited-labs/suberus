@@ -23,10 +23,12 @@ import {
 	getConferenceSettings,
 	updateConferenceSettings,
 } from "@/features/settings/server/conference";
+import { getRegistrationStatus } from "@/features/settings/server/registration";
 import {
 	getActiveSubmissionTypes,
 	getSetting,
 	getSettings,
+	getSubmissionLimits,
 	getSubmissionTypeConfigs,
 	setSetting,
 } from "@/features/settings/server/settings";
@@ -35,6 +37,7 @@ import type {
 	DeadlineReminderSettings,
 	ReviewerReminderSettings,
 	RevisionReminderSettings,
+	SubmissionLimits,
 	SubmissionTypeConfig,
 	SubmissionTypeKey,
 } from "@/features/settings/types";
@@ -47,7 +50,6 @@ import {
 	submissionValidationSettingsSchema,
 	tosContentSchema,
 } from "@/features/settings/validations";
-import { isDeadlinePassed } from "@/shared/lib/deadline";
 import { lookup } from "@/shared/lib/lookup";
 import { MAX_BULK_ITEMS } from "@/shared/lib/validations/zod-helpers";
 import { prisma } from "@/shared/server/db.server";
@@ -220,40 +222,13 @@ export const updateReviewGuidelinesFn = createServerFn({ method: "POST" })
 		return { success: true };
 	});
 
-export interface SubmissionValidationSettings {
-	minTitleLength: number;
-	maxTitleLength: number;
-	minAbstractLength: number;
-	maxAbstractLength: number;
-	minKeywords: number;
-	maxKeywords: number;
-	enableKeywords: boolean;
-}
+export type SubmissionValidationSettings = SubmissionLimits;
 
 export const getSubmissionValidationSettingsFn = createServerFn({
 	method: "GET",
 })
 	.middleware([adminMiddleware])
-	.handler(async (): Promise<SubmissionValidationSettings> => {
-		const settings = await getSettings([
-			"MIN_TITLE_LENGTH",
-			"MAX_TITLE_LENGTH",
-			"MIN_ABSTRACT_LENGTH",
-			"MAX_ABSTRACT_LENGTH",
-			"MIN_KEYWORDS",
-			"MAX_KEYWORDS",
-			"ENABLE_KEYWORDS",
-		]);
-		return {
-			minTitleLength: settings.MIN_TITLE_LENGTH,
-			maxTitleLength: settings.MAX_TITLE_LENGTH,
-			minAbstractLength: settings.MIN_ABSTRACT_LENGTH,
-			maxAbstractLength: settings.MAX_ABSTRACT_LENGTH,
-			minKeywords: settings.MIN_KEYWORDS,
-			maxKeywords: settings.MAX_KEYWORDS,
-			enableKeywords: settings.ENABLE_KEYWORDS,
-		};
-	});
+	.handler(() => getSubmissionLimits());
 
 export const getConferenceSettingsFn = createServerFn({ method: "GET" })
 	.middleware([adminMiddleware])
@@ -288,26 +263,7 @@ export const getSubmissionValidationForFormFn = createServerFn({
 	method: "GET",
 })
 	.middleware([authMiddleware])
-	.handler(async () => {
-		const settings = await getSettings([
-			"MIN_TITLE_LENGTH",
-			"MAX_TITLE_LENGTH",
-			"MIN_ABSTRACT_LENGTH",
-			"MAX_ABSTRACT_LENGTH",
-			"MIN_KEYWORDS",
-			"MAX_KEYWORDS",
-			"ENABLE_KEYWORDS",
-		]);
-		return {
-			minTitleLength: settings.MIN_TITLE_LENGTH,
-			maxTitleLength: settings.MAX_TITLE_LENGTH,
-			minAbstractLength: settings.MIN_ABSTRACT_LENGTH,
-			maxAbstractLength: settings.MAX_ABSTRACT_LENGTH,
-			minKeywords: settings.MIN_KEYWORDS,
-			maxKeywords: settings.MAX_KEYWORDS,
-			enableKeywords: settings.ENABLE_KEYWORDS,
-		};
-	});
+	.handler(() => getSubmissionLimits());
 
 export const getSubmissionDeadlineFn = createServerFn({ method: "GET" })
 	.middleware([authMiddleware])
@@ -329,23 +285,11 @@ export const getSubmissionDeadlineFn = createServerFn({ method: "GET" })
 export const getRegistrationStatusFn = createServerFn({
 	method: "GET",
 }).handler(async () => {
-	const [deadline, locked, timezone, contactConsentEnabled] = await Promise.all(
-		[
-			getSetting("REGISTRATION_DEADLINE"),
-			getSetting("REGISTRATION_LOCKED"),
-			getSetting("CONFERENCE_TIMEZONE"),
-			getSetting("PROGRAM_SHOW_AUTHOR_INFO"),
-		],
-	);
-	const deadlinePassed = deadline
-		? isDeadlinePassed(deadline, timezone, new Date())
-		: false;
-	return {
-		closed: locked || deadlinePassed,
-		locked,
-		deadlinePassed,
-		contactConsentEnabled,
-	};
+	const [status, contactConsentEnabled] = await Promise.all([
+		getRegistrationStatus(),
+		getSetting("PROGRAM_SHOW_AUTHOR_INFO"),
+	]);
+	return { ...status, contactConsentEnabled };
 });
 
 export const getBillingDetailsConfigFn = createServerFn({

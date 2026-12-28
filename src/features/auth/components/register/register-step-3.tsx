@@ -25,8 +25,15 @@ export function RegisterStep3({
 	contactConsentEnabled,
 	onOpenTos,
 }: RegisterStep3Props) {
+	const nothingToAsk =
+		surveyQuestions.length === 0 && !contactConsentEnabled && !tosContent;
 	return (
 		<div className="animate-in fade-in slide-in-from-right-4 space-y-3 duration-300">
+			{nothingToAsk && (
+				<p className="text-muted-foreground text-sm">
+					There are no more questions. Create your account to finish.
+				</p>
+			)}
 			{surveyQuestions.length > 0 && (
 				<div className="border-border/50 bg-muted/30 space-y-3 rounded-lg border p-3">
 					{surveyQuestions.map((question) => (

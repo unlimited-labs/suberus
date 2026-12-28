@@ -63,7 +63,7 @@ export async function reapCasObjects(now = Date.now()): Promise<ReapResult> {
 
 	const [liveArtifacts, liveDiffs] = await Promise.all([
 		prisma.submissionVersionArtifact.findMany({
-			select: { htmlKey: true, figureShas: true },
+			select: { htmlKey: true, cssKey: true, figureShas: true },
 		}),
 		prisma.versionDiffArtifact.findMany({ select: { redlineKey: true } }),
 	]);

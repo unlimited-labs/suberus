@@ -14,16 +14,17 @@ import { SubmissionReviewsSection } from "@/features/submissions/components/deta
 import { resolveVersionDisplay } from "@/features/submissions/components/detail/submission-version";
 import { EditorDecisionCard } from "@/features/submissions/components/editor-decision-card";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 
 export const Route = createFileRoute("/_app/submissions/$id")({
 	staticData: { title: "Submission" },
 	loader: async ({ params, context }) => {
-		await context.queryClient.query({
-			...submissionDetailQueryOptions(params.id),
-			staleTime: "static",
-		});
+		await ensureLoaded(
+			context.queryClient,
+			submissionDetailQueryOptions(params.id),
+		);
 	},
 	component: SubmissionDetailPage,
 });

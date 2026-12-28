@@ -27,7 +27,7 @@ import { PresentationBadge } from "./presentation-badge";
 import {
 	type PreviewTarget,
 	useProgramInteraction,
-} from "./program-interaction";
+} from "./program-interaction-context";
 import { resolveProgramTheme } from "./themes/registry";
 
 const META =

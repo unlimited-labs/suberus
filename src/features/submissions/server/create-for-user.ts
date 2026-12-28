@@ -2,16 +2,16 @@ import { getActiveSubmissionTypes } from "@/features/settings/server/settings";
 import {
 	checkSubmissionWindow,
 	createSubmissionOfFormat,
-	validateSubmissionInput,
 } from "@/features/submissions/server/create-submission";
+import { validateSubmissionInput } from "@/features/submissions/server/submission-validation";
 import {
 	checkSubmissionLimit,
 	submitDraft,
 } from "@/features/submissions/server/submissions";
 import { issueUploadLink } from "@/features/submissions/server/upload-link";
 import { assertAcceptsFile } from "@/features/submissions/server/upload-target";
-import { isNonSubmittable } from "@/features/submissions/submittable";
 import type { SubmissionCreateInput } from "@/features/submissions/validations";
+import { isNonSubmittable } from "@/features/workflow/submittable";
 import { prisma } from "@/shared/server/db.server";
 
 /** Multipart POST target, field name `file`; the token is the whole authority. */
@@ -75,10 +75,8 @@ export async function createSubmissionForUser(
 		file: null,
 	};
 
-	// Always, not just when submitting: a FILE type is necessarily born a draft,
-	// so gating on isDraft would let an agent create something unvalidated and
-	// then push it through submissions_submit_draft. An agent writes the whole
-	// submission in one call, so there is no half-filled draft to preserve.
+	// Even for a draft: an agent writes the whole submission in one call, so there
+	// is no half-filled draft to preserve and it can correct itself right away.
 	const invalid = await validateSubmissionInput(payload);
 	if (invalid) {
 		const issues = (invalid.issues ?? [])
@@ -139,7 +137,7 @@ export async function submitDraftOnBehalf(
 	}
 
 	return submitDraft(submissionId, submission.userId, {
-		enforceLimit: false,
+		onBehalf: true,
 		performedById,
 	});
 }

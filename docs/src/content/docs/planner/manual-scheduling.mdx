@@ -75,7 +75,7 @@ The **+ New** button opens a create dialog. Toggle between **Session**,
 | **End** | Event, untimed session | The end date and time (`datetime-local`). Events can run hours (a dinner, a full-day trip). |
 | **Untimed presentations** | Session | Makes it a poster / lightning block — replaces **Presentations** and **Min / talk** with an **End** field. See [Untimed sessions](#untimed-sessions-posters-and-lightning-talks). |
 | **Presentations** | Session | Number of slots (the session's capacity). Hidden when **Untimed presentations** is on. |
-| **Min / talk** | Session | Minutes per slot. Session length = *Presentations × Min / talk*. Hidden when **Untimed presentations** is on. |
+| **Min / talk** | Session | Minutes per slot. Remembered for the session: talks you drop into it later get this length. Session length = *Presentations × Min / talk*. Hidden when **Untimed presentations** is on. |
 | **Duration** | Break | Length of the break in minutes. |
 | **Title** | All | Optional for sessions (auto-named later), **required** for breaks and events. |
 | **Description** | Event | Optional free text shown on the public program. |
@@ -86,8 +86,11 @@ The **+ New** button opens a create dialog. Toggle between **Session**,
 
 <Aside type="tip">
 You can also **drag on an empty area** of the calendar grid to draw a new session
-directly at that time and room — it uses the **default presentation length** from
-**[Setup](/planner/setup/)**.
+directly at that time and room, in **15-minute** steps. It keeps the **length you
+drew** and suggests as many talks of the **default presentation length**
+(**[Setup](/planner/setup/)**) as fit in it; changing **Presentations** or
+**Min / talk** recalculates the length. Clicking an empty hour works the same way and
+gives a one-hour session.
 </Aside>
 
 ## The unscheduled sidebar
@@ -125,24 +128,26 @@ unsaved changes asks you to confirm. Chairs, presentations, **Split**, and
 |---|---|---|
 | **Title** | The session name shown on the grid and public program. | Committed with **Save**. |
 | **Start** | When the session begins. | `datetime-local`, in the conference timezone. A time skipped by a daylight-saving change (e.g. 02:30 on the spring-forward night) moves forward (03:30); a time that occurs twice uses the first occurrence. Committed with **Save**. |
-| **Slots** × **Min / slot** | Capacity and per-talk length. | Session duration = *Slots × Min / slot*. Hidden when **Untimed presentations** is on. Committed with **Save**. |
+| **Slots** × **Min / slot** | Capacity and per-talk length. | **Min / slot** is the length given to talks added later; talks already in the session keep theirs. Changing either field sets the session duration to *Slots × Min / slot*. Hidden when **Untimed presentations** is on. Committed with **Save**. |
 | **Untimed presentations** | Turns the session into a poster / lightning block. | The presentations inside lose their individual times; you set the block's **End** directly. Committed with **Save**. |
 | **Room** | Which room column the session sits in. | Or *No room* (flagged as an issue). |
 | **Track** | The program track (colour tag). | Optional. |
 | **Chairs** | Who chairs the session. | Up to **3**; search by name or email. A session with **no chair** shows a warning marker and dashed border. |
-| **Presentations** | The talks in this session. | Reorder by dragging the handle (∷), edit each one's **duration**, pick its **badge**, **cancel** it (⊘), or remove it. |
+| **Presentations** | The talks in this session. | Reorder by dragging the handle (∷), edit each one's **duration**, pick its **badge**, **cancel** it (⊘), **move** it, or remove it. |
 | **Invited talk** | Adds a talk that never went through submission. | See [Invited talks](#invited-talks) below. |
 | **Badge** | Highlights the talk on the public program (e.g. *Keynote*). | Dropdown, **No badge** by default. Only appears once badges are defined on **[Settings › Program › Presentation badges](/planner/setup/#presentation-badges)**. One badge per talk; saved immediately. |
 | **Cancel presentation** (⊘) | Marks a talk as cancelled without removing it. | The slot keeps its time and position; its title shows struck-through here and on the public program. Click again to restore. |
+| **Move to session** | Moves the talk to the end of another session. | Works for invited talks too. Its duration, badge, cancelled mark and attendees' favourites stay with it; removing and dragging it again would lose them. Refused when the target session has no room left. |
 | **Continue series** | Create a follow-on session with the same track and duration. | For multi-part series. |
 | **Split** | Split the session after a chosen presentation into a new session. | Choose the split point from *Split after presentation:*. |
-| **Delete session** | Permanently removes the session. | Its presentations return to the unscheduled list; any invited talks inside are deleted with it. |
+| **Delete session** | Permanently removes the session. | Asks first and says how many talks it holds. Submitted talks return to the unscheduled list and attendees lose them from their favourites; invited talks inside are deleted with the session. |
 
 <Aside type="tip" title="Cancelled talks">
 Use **Cancel** (⊘) instead of **Remove** when a talk drops out after publishing —
 a no-show or withdrawal. The slot stays on the program in its original time and
 position, struck-through, with a **Cancelled** tooltip, so attendees still see
-*which* talk is off. Click ⊘ again to restore it. When an author **withdraws** a
+*which* talk is off. Its abstract and PDF are hidden from the public program, and no
+reminder is sent. Click ⊘ again to restore it. When an author **withdraws** a
 scheduled submission, its slot is cancelled automatically.
 </Aside>
 
@@ -177,17 +182,13 @@ replaces the slot fields with an **End** field.
 Everything else behaves as usual: the block sits in its room column on the grid,
 counts towards room and chair conflict detection, and publishes normally.
 
-🖼️ [Screenshot placeholder — session editor with **Untimed presentations** on]
-
-🖼️ [Screenshot placeholder — poster session on the public program, numbered rows]
-
 ## Breaks
 
 Breaks mark non-talk time. Open a break to edit its **title**, **start**,
 **duration**, and **room**, then press **Save** (same as the session editor —
 nothing is written until you do). Leave the room empty and the break spans **all
 rooms** (a conference-wide coffee or lunch break); set a room and it applies to
-that column only.
+that column only. **Delete break** asks you to confirm.
 
 ## Events
 
@@ -195,7 +196,7 @@ Events are non-talk items with a description and an explicit start–end time �
 conference **dinner**, a **trip**, **sightseeing**, and the like. They have no
 room and span the full width of the grid. Open an event to edit its **title**,
 **start**, **end**, **description**, **location**, and **link**, then press
-**Save**.
+**Save**. **Delete event** asks you to confirm.
 
 On the public program an event stands out as a **featured card** showing its
 description and a clickable location link, while plain breaks stay thin
@@ -224,7 +225,7 @@ for it.
 
 To change it later, press the ✎ button on its row. Remove it with ✕ — an invited
 talk has no submission to return to the unscheduled list, so it is deleted
-outright.
+outright, together with any camera-ready PDF, after you confirm.
 
 ### Reference
 
@@ -235,8 +236,6 @@ outright.
 | **Affiliation** | No | Per speaker. Start typing and pick an existing affiliation from the list, or choose **Create "…"** to add a new one. |
 | **Abstract** | No | Shown in the talk preview on the public program. Left out entirely when blank. |
 | **Duration (min)** | Yes | Counts against the session's capacity. Hidden for untimed sessions. |
-
-🖼️ [Screenshot placeholder — *Add invited talk* dialog in the session editor]
 
 <Aside type="note" title="Invited talks stay in the program">
 An invited talk is not a submission: it never shows up in **Submissions**,
@@ -250,7 +249,7 @@ talk is skipped by autoplan, because autoplan rewrites the sessions it plans.
 Everything on the grid is editable in place:
 
 - **Drag** a session or break to a new time or room; **resize** it to change its
-  duration.
+  duration. Both move in **15-minute** steps.
 - **Drop** an unscheduled submission onto an existing session card to add it there.
 - Each session card shows a **capacity bar** (talks vs. minutes used) — untimed
   sessions show a presentation count instead; the

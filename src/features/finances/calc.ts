@@ -12,15 +12,27 @@ export interface FinanceRow {
 	ordered?: boolean;
 }
 
-export function evalAmount(expr: string): number {
-	const trimmed = (expr ?? "").trim();
-	if (trimmed === "") return 0;
+const SPACED_THOUSANDS = /(?<![\d.])\d{1,3}(?:\s\d{3})+(?!\d)/g;
+// "1,200" reaches us as "1.200": 1200 to some people, 1.2 to others.
+const AMBIGUOUS_THOUSANDS = /^[1-9]\d{0,2}\.\d{3}$/;
+
+/** null = not a readable amount; blank is 0. */
+export function parseAmount(expr: string): number | null {
+	const amount = expr
+		.trim()
+		.replace(SPACED_THOUSANDS, (digits) => digits.replace(/\s/g, ""));
+	if (amount === "") return 0;
+	if (AMBIGUOUS_THOUSANDS.test(amount)) return null;
 	try {
-		const value = Parser.evaluate(trimmed);
-		return z.number().finite().min(0).safeParse(value).data ?? 0;
+		const value = Parser.evaluate(amount);
+		return z.number().finite().min(0).safeParse(value).data ?? null;
 	} catch {
-		return 0;
+		return null;
 	}
+}
+
+export function evalAmount(expr: string): number {
+	return parseAmount(expr) ?? 0;
 }
 
 export function grossAmount(row: FinanceRow): number {
@@ -117,7 +129,7 @@ export function expenseStats(rows: FinanceRow[], today: string) {
 		paid: { count: 0, sum: 0 },
 	};
 	for (const row of rows) {
-		const gross = grossAmount(row);
+		const gross = sumGross([row]);
 		stats.all.count++;
 		stats.all.sum += gross;
 		if (row.paid) {

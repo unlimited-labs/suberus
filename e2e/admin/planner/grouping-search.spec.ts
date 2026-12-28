@@ -27,7 +27,7 @@ test.describe.serial("Planner — Sidebar grouping, search, type labels", () => 
 		await expect(plannerPage.unscheduledRow(a.id)).toBeVisible();
 		await expect(plannerPage.unscheduledRow(b.id)).toBeVisible();
 
-		await plannerPage.searchUnscheduled("Alpha");
+		await plannerPage.searchUnscheduled("Unique Alpha");
 		await expect(plannerPage.unscheduledRow(a.id)).toBeVisible();
 		await expect(plannerPage.unscheduledRow(b.id)).toBeHidden();
 	});

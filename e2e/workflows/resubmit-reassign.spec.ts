@@ -67,7 +67,7 @@ test.describe("Resubmission Auto-Reassign Reviewers", () => {
 				"The methodology has been improved and additional experiments were conducted. " +
 				"Results are now more comprehensive and clearly presented. " +
 				"We have addressed all reviewer concerns in this revised version. " +
-				"Additional details and clarifications have been added throughout the manuscript.",
+				"Additional details and clarifications have been added throughout the manuscript. ".repeat(3),
 		)
 
 		// Change a tag: revisions may now edit keywords (persisted + snapshotted)
@@ -163,7 +163,7 @@ test.describe("Resubmission Auto-Reassign Reviewers", () => {
 				"This revision includes significant changes to the methodology section. " +
 				"The results have been updated to reflect the new experimental data. " +
 				"We appreciate the reviewers' feedback and have made appropriate changes. " +
-				"All previously identified issues have been addressed in this version.",
+				"All previously identified issues have been addressed in this version. ".repeat(4),
 		)
 		await page.getByRole("button", { name: /Submit Revision/i }).click()
 		await page.waitForURL(/\/submissions\/[a-f0-9-]+$/, { timeout: 30000 })

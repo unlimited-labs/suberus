@@ -7,6 +7,7 @@ import { EditorDecisionDialog } from "@/features/submissions/components/admin/ed
 import { OverrideDecisionDialog } from "@/features/submissions/components/admin/override-decision-dialog";
 import { SubmissionDeleteDialog } from "@/features/submissions/components/admin/submission-delete-dialog";
 import { SubmitDraftDialog } from "@/features/submissions/components/admin/submit-draft-dialog";
+import { personName } from "@/shared/lib/person-name";
 import type { EditorReview, EditorSubmission } from "./availability";
 
 export type SubmissionDialogKind =
@@ -27,6 +28,7 @@ interface DetailDialogsProps {
 	canMakeDecision: boolean;
 	submission: Pick<EditorSubmission, "id" | "title" | "currentVersionNumber">;
 	submitter: { id: string; firstName: string | null; lastName: string | null };
+	users: ComponentProps<typeof ChangeSubmitterDialog>["users"];
 	requiredReviewers: number;
 	reviewDeadlineDays: number;
 	currentRoundReviews: EditorReview[];
@@ -46,6 +48,7 @@ export function DetailDialogs({
 	canMakeDecision,
 	submission,
 	submitter,
+	users,
 	requiredReviewers,
 	reviewDeadlineDays,
 	currentRoundReviews,
@@ -73,6 +76,7 @@ export function DetailDialogs({
 
 			<EditorDecisionDialog
 				canDecide={canMakeDecision}
+				key={submission.id}
 				onDecisionMade={onInvalidate}
 				onOpenChange={(open) => (open ? onOpen("decision") : onClose())}
 				open={activeDialog === "decision"}
@@ -125,15 +129,13 @@ export function DetailDialogs({
 
 			<ChangeSubmitterDialog
 				currentSubmitterId={submitter.id}
-				currentSubmitterName={
-					`${submitter.firstName ?? ""} ${submitter.lastName ?? ""}`.trim() ||
-					"—"
-				}
+				currentSubmitterName={personName(submitter) || "—"}
 				onChanged={onInvalidate}
 				onOpenChange={onOpenChange}
 				open={activeDialog === "changeSubmitter"}
 				submissionId={submission.id}
 				submissionTitle={submission.title}
+				users={users}
 			/>
 
 			<SubmissionDeleteDialog

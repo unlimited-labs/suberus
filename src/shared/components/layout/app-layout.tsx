@@ -1,56 +1,23 @@
 import type { ReactNode } from "react";
 import { EmailVerificationBanner } from "@/shared/components/email-verification-banner";
-import { MobileSidebar, Sidebar } from "./sidebar";
+import { MobileSidebar, Sidebar, type SidebarProps } from "./sidebar";
 
-interface AppLayoutProps {
+interface AppLayoutProps extends SidebarProps {
 	children: ReactNode;
-	conferenceName: string;
-	logoUrl: string;
 	footerText: string;
-	logoDarkInvert: boolean;
-	scheduleStatus?: string;
-	exhibitorsEnabled: boolean;
-	feeEnabled: boolean;
-	financesEnabled: boolean;
-	hasDocuments: boolean;
 }
 
 export function AppLayout({
 	children,
-	conferenceName,
-	logoUrl,
 	footerText,
-	logoDarkInvert,
-	scheduleStatus,
-	exhibitorsEnabled,
-	feeEnabled,
-	financesEnabled,
-	hasDocuments,
+	...sidebar
 }: AppLayoutProps) {
 	return (
 		<div className="bg-sidebar flex h-screen">
-			<Sidebar
-				conferenceName={conferenceName}
-				exhibitorsEnabled={exhibitorsEnabled}
-				feeEnabled={feeEnabled}
-				financesEnabled={financesEnabled}
-				hasDocuments={hasDocuments}
-				logoDarkInvert={logoDarkInvert}
-				logoUrl={logoUrl}
-				scheduleStatus={scheduleStatus}
-			/>
+			<Sidebar {...sidebar} />
 			<div className="flex flex-1 flex-col overflow-hidden">
 				<div className="flex h-14 items-center px-3 md:hidden">
-					<MobileSidebar
-						conferenceName={conferenceName}
-						exhibitorsEnabled={exhibitorsEnabled}
-						feeEnabled={feeEnabled}
-						financesEnabled={financesEnabled}
-						hasDocuments={hasDocuments}
-						logoDarkInvert={logoDarkInvert}
-						logoUrl={logoUrl}
-						scheduleStatus={scheduleStatus}
-					/>
+					<MobileSidebar {...sidebar} />
 				</div>
 				<main className="bg-background flex flex-1 flex-col overflow-auto shadow-lg md:m-2 md:rounded-2xl">
 					<EmailVerificationBanner />

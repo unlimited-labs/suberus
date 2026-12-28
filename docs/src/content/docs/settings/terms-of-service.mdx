@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-description: The terms users must accept when they register.
+description: The terms users accept when they register, if you have any.
 sidebar:
   order: 14
 ---
@@ -8,7 +8,8 @@ sidebar:
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 The **Terms of Service** tab holds the terms shown to users during registration.
-Whatever you write here is presented to new users before they create an account.
+New users must accept them before they create an account. A new conference has no
+terms, and until you write some, registration asks for no such consent.
 
 <Aside type="note" title="Where to find it">
 **Settings › Terms of Service.** A syntax-highlighted Markdown editor with **Edit** and **Preview** tabs.
@@ -20,7 +21,7 @@ Whatever you write here is presented to new users before they create an account.
 
 | Field | What it does | What to enter / Notes |
 |---|---|---|
-| **Content** | The Terms of Service text shown during registration. | **Markdown** supported (headings, lists, links, **bold**, *italic*). Leave empty to show no terms. |
+| **Content** | The Terms of Service text shown during registration. | **Markdown** supported (headings, lists, links, **bold**, *italic*). Leave empty to show no terms and ask for no consent. |
 | **Edit / Preview** | Toggle between the raw Markdown editor and a formatted preview. | The **Preview** renders exactly what users see during registration. |
 | **Save Terms of Service** | Saves the content. | — |
 
@@ -42,8 +43,6 @@ It appears only when **Publish participant contact details** is enabled in
 finish registration, and users can grant or withdraw it later in **Profile ›
 Contact & Invoice Information**. Contact details of users who did not consent are
 never shown on the public program.
-
-🖼️ [Screenshot placeholder: contact-details consent checkbox on the registration form]
 
 ## Related
 

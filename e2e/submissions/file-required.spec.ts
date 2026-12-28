@@ -25,6 +25,7 @@ test.describe.serial("File requirement", () => {
 		// No file attached → the submit must not go through.
 		await submissionPage.submitButton.click();
 
+		await expect(submissionPage.page.getByText("A file is required")).toBeVisible();
 		await expect(
 			submissionPage.page.getByText("Submission created successfully"),
 		).toBeHidden();
@@ -156,6 +157,8 @@ test.describe.serial("File requirement", () => {
 
 		await page.goto(`/submissions/${id}/edit`);
 		await expect(page.getByLabel("Title")).toBeVisible({ timeout: 10000 });
+
+		await expect(page.getByText("document.pdf")).toBeVisible();
 
 		// Change metadata only — the existing file must be preserved, not required again.
 		await page.getByLabel("Title").fill(`${testRun.testRunId}_Edited FILE Draft`);

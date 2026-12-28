@@ -44,9 +44,13 @@ Before the autoplanner can run you need:
 - **At least one session** already created (the scaffold it fills). Create empty
   sessions first on the **[planner grid](/planner/manual-scheduling/)**.
 - **Untimed (poster / lightning) sessions are skipped** — they never count as
-  scaffold and their contents are never overwritten. **Sessions holding an
-  [invited talk](/planner/manual-scheduling/#invited-talks) are skipped** too, since the
-  autoplanner rewrites the sessions it fills.
+  scaffold and their contents are never overwritten. **Sessions holding any talk the autoplanner does
+  not plan** — an [invited talk](/planner/manual-scheduling/#invited-talks), a poster, a
+  full paper, an exhibitor talk, a conditionally accepted or withdrawn abstract — are
+  skipped too, since the autoplanner rewrites the sessions it fills.
+- **The program is not published** when you apply. You can generate a proposal at any
+  time, but **Apply to schedule** stays disabled until you
+  **[Unpublish](/planner/publishing/)**.
 - **No more sessions than submissions** — it can't fill more sessions than there are
   talks.
 
@@ -99,7 +103,9 @@ until you apply.**
 <Aside type="caution" title="Apply replaces session titles and slot assignments">
 **Apply to schedule** overwrites the **titles and presentation slots** of the
 affected sessions and splits each session's minutes equally between its talks. Your
-session **times, rooms, chairs, and breaks stay untouched**. **Discard** changes
+session **times, rooms, chairs, and breaks stay untouched**. A talk that was already
+scheduled moves to its proposed session together with its **badge**, its **cancelled**
+mark and attendees' **favourites**. **Discard** changes
 nothing. There is no undo — review the proposal before applying, and refine it
 afterwards on the **[planner grid](/planner/manual-scheduling/)**.
 </Aside>
@@ -112,7 +118,9 @@ afterwards on the **[planner grid](/planner/manual-scheduling/)**.
 | Red status dot on the toggle | LLM service down | System administrator to check `LLM_API_URL` and the service. |
 | A stage errors out | A backing service (LLM or clustering) failed mid-run | Re-run; if it persists, report the stage and message to your system administrator. |
 | "More sessions than submissions" | Scaffold too large | Remove extra empty sessions, or accept more submissions. |
-| "A session in this proposal now holds an invited talk" | An [invited talk](/planner/manual-scheduling/#invited-talks) was added after the proposal was generated | Re-run the autoplanner. Sessions holding an invited talk are left out of the plan, so it will skip that one. |
+| "A session in this proposal now holds a talk that is not in the plan" | A talk was added to the session after the proposal was generated | Re-run the autoplanner. |
+| "A submission in this proposal is no longer accepted" | A decision changed, or an author withdrew, after the proposal was generated | Re-run the autoplanner. |
+| "No session to fill" | There are no timed sessions, or each one holds a talk the autoplanner does not plan | Create empty sessions on the [planner grid](/planner/manual-scheduling/). |
 
 ## Related
 

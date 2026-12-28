@@ -36,7 +36,7 @@ export function ExtractionModeSettings({
 	return (
 		<SettingsSection
 			delay={250}
-			description="Automatically extract metadata (title, authors, keywords) from uploaded DOCX files"
+			description="Automatically extract metadata (title, authors, keywords) from uploaded documents"
 			icon={IconFileSearch}
 			title="Document Extraction"
 		>
@@ -63,13 +63,7 @@ export function ExtractionModeSettings({
 
 						<EngineToggle
 							checked={heuristic}
-							description="Extracts metadata based on document structure and formatting conventions. Processes instantly, no additional infrastructure required."
-							footer={
-								<StatusBadge
-									label={formatPdfApiStatus(pdfApiHealth)}
-									status={pdfApiHealth.status}
-								/>
-							}
+							description="Extracts metadata from DOCX files based on document structure and formatting conventions. Processes instantly, no additional infrastructure required."
 							id="extraction-heuristic"
 							label="Structure-based extraction"
 							onCheckedChange={onHeuristicChange}
@@ -77,13 +71,19 @@ export function ExtractionModeSettings({
 
 						<EngineToggle
 							checked={ai}
-							description="Uses an AI model for enhanced extraction accuracy. When combined with structure-based, acts as a fallback for low-confidence results. Longer processing times."
+							description="Sends the opening of a DOCX or PDF file to an AI model. When combined with structure-based, acts as a fallback for low-confidence DOCX results. PDF files also need the PDF API. Longer processing times."
 							disabled={!llmAvailable}
 							footer={
-								<StatusBadge
-									label={formatLlmStatus(llmHealth)}
-									status={llmHealth.status}
-								/>
+								<>
+									<StatusBadge
+										label={formatLlmStatus(llmHealth)}
+										status={llmHealth.status}
+									/>
+									<StatusBadge
+										label={formatPdfApiStatus(pdfApiHealth)}
+										status={pdfApiHealth.status}
+									/>
+								</>
 							}
 							id="extraction-ai"
 							label="AI-assisted extraction"

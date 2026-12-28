@@ -6,31 +6,8 @@ import {
 	getPrimaryAction,
 	getReviewRounds,
 	hasRevisionUpload,
-	isOverdue,
 	resolveDisplayedVersion,
 } from "./availability";
-
-describe("isOverdue", () => {
-	const past = new Date("2000-01-01T00:00:00Z");
-	const future = new Date("2999-01-01T00:00:00Z");
-
-	it("is false when deadline is null", () => {
-		expect(isOverdue(null, "PENDING")).toBe(false);
-	});
-
-	it("is false for COMPLETED or CANCELLED regardless of deadline", () => {
-		expect(isOverdue(past, "COMPLETED")).toBe(false);
-		expect(isOverdue(past, "CANCELLED")).toBe(false);
-	});
-
-	it("is true for a past deadline on an active assignment", () => {
-		expect(isOverdue(past, "PENDING")).toBe(true);
-	});
-
-	it("is false for a future deadline", () => {
-		expect(isOverdue(future, "PENDING")).toBe(false);
-	});
-});
 
 describe("getActionAvailability", () => {
 	const config = { requiresEditorDecision: true };

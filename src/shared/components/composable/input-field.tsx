@@ -1,54 +1,54 @@
+import type { ComponentProps } from "react";
 import { FormField } from "@/shared/components/composable/form-field";
 import { fieldAria, useFieldError } from "@/shared/hooks/use-field-error";
+import { cn } from "@/shared/lib/utils";
 import { Input } from "@/shared/ui/input";
 
-interface FormInputFieldProps {
+interface FormInputFieldProps extends Omit<
+	ComponentProps<typeof Input>,
+	"name" | "value" | "onBlur" | "onChange"
+> {
 	label: string;
-	type?: string;
-	placeholder?: string;
-	disabled?: boolean;
+	labelClassName?: string;
 	description?: string;
 	testId?: string;
-	autoFocus?: boolean;
-	autoComplete?: string;
-	required?: boolean;
+	/** For fields whose form value is not the typed text. */
+	parse?: (text: string) => number;
 }
 
 export function FormInputField({
 	label,
-	type,
-	placeholder,
-	disabled,
+	labelClassName,
 	description,
 	testId,
-	autoFocus,
-	autoComplete,
-	required,
+	parse,
+	className,
+	id,
+	...inputProps
 }: FormInputFieldProps) {
-	const { field, errors, hasError } = useFieldError();
+	const { field, errors, hasError } = useFieldError<string | number>();
+	const inputId = id ?? field.name;
 
 	return (
 		<FormField
 			description={description}
 			errors={errors}
 			hasError={hasError}
-			htmlFor={field.name}
+			htmlFor={inputId}
 			label={label}
+			labelClassName={labelClassName}
 		>
 			<Input
-				{...fieldAria(field.name, hasError, !!description)}
-				autoComplete={autoComplete}
-				autoFocus={autoFocus}
-				className="h-9"
+				{...inputProps}
+				{...fieldAria(inputId, hasError, !!description)}
+				className={cn("h-9", className)}
 				data-testid={testId}
-				disabled={disabled}
-				id={field.name}
+				id={inputId}
 				name={field.name}
 				onBlur={field.handleBlur}
-				onChange={(e) => field.handleChange(e.target.value)}
-				placeholder={placeholder}
-				required={required}
-				type={type}
+				onChange={(e) =>
+					field.handleChange(parse ? parse(e.target.value) : e.target.value)
+				}
 				value={field.state.value}
 			/>
 		</FormField>

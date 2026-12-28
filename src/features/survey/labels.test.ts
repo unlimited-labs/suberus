@@ -7,6 +7,10 @@ describe("formatSurveyAnswerValue", () => {
 		expect(formatSurveyAnswerValue("CHECKBOX", "false")).toBe("No");
 	});
 
+	it("does not turn a missing CHECKBOX answer into No", () => {
+		expect(formatSurveyAnswerValue("CHECKBOX", "")).toBe("");
+	});
+
 	it("joins MULTI_SELECT options", () => {
 		expect(
 			formatSurveyAnswerValue("MULTI_SELECT", JSON.stringify(["A", "B"])),

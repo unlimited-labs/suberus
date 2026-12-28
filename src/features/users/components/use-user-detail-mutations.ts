@@ -24,8 +24,6 @@ interface PatchPayload {
 	allowLateSubmission?: boolean;
 	markFeePaid?: boolean;
 	feeType?: string;
-	feeAmount?: number;
-	feeCurrency?: string;
 	unmarkFeePaid?: boolean;
 	verifyEmail?: boolean;
 }
@@ -76,18 +74,14 @@ export function useUserDetailMutations(user: AdminUserDetail) {
 				);
 			}
 		},
-		onError: () => {
-			toast.error("Failed to send set-password link");
-		},
+		meta: { errorMessage: "Failed to send set-password link" },
 	});
 
 	const handleMarkFeePaid = () => {
 		if (!selectedFeeType) return;
 		mutation.mutate({
 			markFeePaid: true,
-			feeType: selectedFeeType.name,
-			feeAmount: selectedFeeType.amount,
-			feeCurrency: currency,
+			feeType: selectedFeeType.id,
 		});
 	};
 

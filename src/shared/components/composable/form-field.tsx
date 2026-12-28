@@ -9,6 +9,7 @@ import {
 
 interface FormFieldProps {
 	label: string;
+	labelClassName?: string;
 	htmlFor: string;
 	hasError: boolean;
 	errors: ComponentProps<typeof FieldError>["errors"];
@@ -19,6 +20,7 @@ interface FormFieldProps {
 
 export function FormField({
 	label,
+	labelClassName,
 	htmlFor,
 	hasError,
 	errors,
@@ -26,15 +28,20 @@ export function FormField({
 	labelAddon,
 	children,
 }: FormFieldProps) {
+	const labelNode = (
+		<FieldLabel className={labelClassName} htmlFor={htmlFor}>
+			{label}
+		</FieldLabel>
+	);
 	return (
 		<Field data-invalid={hasError}>
 			{labelAddon ? (
 				<div className="flex items-center justify-between">
-					<FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+					{labelNode}
 					{labelAddon}
 				</div>
 			) : (
-				<FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+				labelNode
 			)}
 			{children}
 			{description && (

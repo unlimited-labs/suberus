@@ -2,10 +2,8 @@ import { IconTrash } from "@tabler/icons-react";
 import { useStore } from "@tanstack/react-store";
 import { useRef } from "react";
 import { Form } from "@/shared/components/composable/form";
-import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
+import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
 import { Button } from "@/shared/ui/button";
-import { Field, FieldError } from "@/shared/ui/field";
-import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import {
 	Sheet,
@@ -15,7 +13,6 @@ import {
 	SheetHeader,
 	SheetTitle,
 } from "@/shared/ui/sheet";
-import { Textarea } from "@/shared/ui/textarea";
 import {
 	BreakEditorProvider,
 	useBreakEditor,
@@ -67,10 +64,9 @@ export function BreakEditorSheet({ breakId, onClose }: BreakEditorSheetProps) {
 }
 
 function BreakEditorBody() {
-	const { breakItem, rooms, form, deleting, onDelete } = useBreakEditor();
+	const { breakItem, rooms, form, deletion } = useBreakEditor();
 	const isEvent = breakItem.kind === "EVENT";
 	const isDirty = useStore(form.store, (s) => s.isDirty);
-	const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
 
 	return (
 		<Form
@@ -83,194 +79,109 @@ function BreakEditorBody() {
 				<SheetTitle className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
 					{isEvent ? "Event editor" : "Break editor"}
 				</SheetTitle>
-				<form.Field name="title">
+				<form.AppField name="title">
 					{(field) => (
-						<Field
-							data-invalid={isFieldErrorVisible(
-								field.state.meta,
-								submissionAttempts,
-							)}
-						>
-							<Input
-								className="text-base font-medium"
-								data-testid="break-editor-title"
-								onBlur={field.handleBlur}
-								onChange={(e) => field.handleChange(e.target.value)}
-								value={field.state.value}
-							/>
-							<FieldError
-								errors={
-									isFieldErrorVisible(field.state.meta, submissionAttempts)
-										? field.state.meta.errors
-										: undefined
-								}
-							/>
-						</Field>
+						<field.InputField
+							className="text-base font-medium"
+							id="break-title"
+							label="Title"
+							labelClassName="sr-only"
+							testId="break-editor-title"
+						/>
 					)}
-				</form.Field>
-				<form.Field name="startLocal">
+				</form.AppField>
+				<form.AppField name="startLocal">
 					{(field) => (
-						<div className="space-y-1">
-							<Label
-								className="text-muted-foreground text-xs"
-								htmlFor="break-start"
-							>
-								Start
-							</Label>
-							<Input
-								className="h-8 text-sm"
-								data-testid="break-editor-start"
-								id="break-start"
-								onBlur={field.handleBlur}
-								onChange={(e) => field.handleChange(e.target.value)}
-								type="datetime-local"
-								value={field.state.value}
-							/>
-							<FieldError
-								errors={
-									isFieldErrorVisible(field.state.meta, submissionAttempts)
-										? field.state.meta.errors
-										: undefined
-								}
-							/>
-						</div>
+						<field.InputField
+							className="h-8 text-sm"
+							id="break-start"
+							label="Start"
+							labelClassName="text-muted-foreground text-xs"
+							testId="break-editor-start"
+							type="datetime-local"
+						/>
 					)}
-				</form.Field>
+				</form.AppField>
 				{isEvent ? (
-					<form.Field name="endLocal">
+					<form.AppField name="endLocal">
 						{(field) => (
-							<div className="space-y-1">
-								<Label
-									className="text-muted-foreground text-xs"
-									htmlFor="break-end"
-								>
-									End
-								</Label>
-								<Input
-									className="h-8 text-sm"
-									data-testid="break-editor-end"
-									id="break-end"
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									type="datetime-local"
-									value={field.state.value}
-								/>
-								<FieldError
-									errors={
-										isFieldErrorVisible(field.state.meta, submissionAttempts)
-											? field.state.meta.errors
-											: undefined
-									}
-								/>
-							</div>
+							<field.InputField
+								className="h-8 text-sm"
+								id="break-end"
+								label="End"
+								labelClassName="text-muted-foreground text-xs"
+								testId="break-editor-end"
+								type="datetime-local"
+							/>
 						)}
-					</form.Field>
+					</form.AppField>
 				) : (
-					<form.Field name="durationMin">
+					<form.AppField name="durationMin">
 						{(field) => (
-							<div className="space-y-1">
-								<Label
-									className="text-muted-foreground text-xs"
-									htmlFor="break-duration"
-								>
-									Duration (min)
-								</Label>
-								<Input
-									className="h-8 text-sm"
-									data-testid="break-editor-duration"
-									id="break-duration"
-									min={1}
-									onChange={(e) =>
-										field.handleChange(Math.max(1, Number(e.target.value)))
-									}
-									step={5}
-									type="number"
-									value={field.state.value}
-								/>
-							</div>
+							<field.InputField
+								className="h-8 text-sm"
+								id="break-duration"
+								label="Duration (min)"
+								labelClassName="text-muted-foreground text-xs"
+								min={1}
+								parse={(text) => Math.max(1, Number(text))}
+								step={5}
+								testId="break-editor-duration"
+								type="number"
+							/>
 						)}
-					</form.Field>
+					</form.AppField>
 				)}
 				{isEvent ? (
 					<>
-						<form.Field name="description">
+						<form.AppField name="description">
 							{(field) => (
-								<div className="space-y-1">
-									<Label
-										className="text-muted-foreground text-xs"
-										htmlFor="break-description"
-									>
-										Description (optional)
-									</Label>
-									<Textarea
-										className="text-sm"
-										data-testid="break-editor-description"
-										id="break-description"
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										rows={3}
-										value={field.state.value}
-									/>
-								</div>
+								<field.TextareaField
+									className="text-sm"
+									id="break-description"
+									label="Description (optional)"
+									labelClassName="text-muted-foreground text-xs"
+									rows={3}
+									testId="break-editor-description"
+								/>
 							)}
-						</form.Field>
-						<form.Field name="location">
+						</form.AppField>
+						<form.AppField name="location">
 							{(field) => (
-								<div className="space-y-1">
-									<Label
-										className="text-muted-foreground text-xs"
-										htmlFor="break-location"
-									>
-										Location (optional)
-									</Label>
-									<Input
-										className="h-8 text-sm"
-										data-testid="break-editor-location"
-										id="break-location"
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										value={field.state.value}
-									/>
-								</div>
+								<field.InputField
+									className="h-8 text-sm"
+									id="break-location"
+									label="Location (optional)"
+									labelClassName="text-muted-foreground text-xs"
+									testId="break-editor-location"
+								/>
 							)}
-						</form.Field>
-						<form.Field name="locationUrl">
+						</form.AppField>
+						<form.AppField name="locationUrl">
 							{(field) => (
-								<div className="space-y-1">
-									<Label
-										className="text-muted-foreground text-xs"
-										htmlFor="break-location-url"
-									>
-										Link (optional)
-									</Label>
-									<Input
-										className="h-8 text-sm"
-										data-testid="break-editor-location-url"
-										id="break-location-url"
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										type="url"
-										value={field.state.value}
-									/>
-									<FieldError
-										errors={
-											isFieldErrorVisible(field.state.meta, submissionAttempts)
-												? field.state.meta.errors
-												: undefined
-										}
-									/>
-								</div>
+								<field.InputField
+									className="h-8 text-sm"
+									id="break-location-url"
+									label="Link (optional)"
+									labelClassName="text-muted-foreground text-xs"
+									testId="break-editor-location-url"
+									type="url"
+								/>
 							)}
-						</form.Field>
+						</form.AppField>
 					</>
 				) : (
 					<form.Field name="roomId">
 						{(field) => (
 							<div className="space-y-1">
-								<Label className="text-muted-foreground text-xs">
+								<Label
+									className="text-muted-foreground text-xs"
+									htmlFor="break-room"
+								>
 									Room (optional)
 								</Label>
 								<RoomSelect
+									id="break-room"
 									onValueChange={(v) => field.handleChange(v)}
 									rooms={rooms}
 									triggerClassName="h-8 text-sm"
@@ -295,8 +206,8 @@ function BreakEditorBody() {
 				<Button
 					className="w-full"
 					data-testid="break-editor-delete"
-					disabled={deleting}
-					onClick={onDelete}
+					disabled={deletion.pendingId !== null}
+					onClick={() => deletion.askDelete(breakItem.id)}
 					size="sm"
 					type="button"
 					variant="destructive"
@@ -305,6 +216,20 @@ function BreakEditorBody() {
 					{isEvent ? "Delete event" : "Delete break"}
 				</Button>
 			</SheetFooter>
+			<DeleteConfirmDialog
+				confirmLabel={isEvent ? "Delete event" : "Delete break"}
+				description="This cannot be undone."
+				isChecking={false}
+				isPending={false}
+				onConfirm={() => deletion.remove(breakItem.id)}
+				onOpenChange={(open) => !open && deletion.cancelDelete()}
+				open={deletion.confirmId !== null}
+				title={`Delete "${breakItem.title}"?`}
+			>
+				<p className="text-sm">
+					{isEvent ? "The event" : "The break"} disappears from the program.
+				</p>
+			</DeleteConfirmDialog>
 		</Form>
 	);
 }

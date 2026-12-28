@@ -21,10 +21,8 @@ dev-volumes/
 
 /garage/rclone.conf
 
-# Backup tooling: real configs hold repo/SFTP secrets (incl. per-instance backup.env.<name>)
-/scripts/backup/backup.env
-/scripts/backup/backup.env.*
-!/scripts/backup/backup.env.example
+# Removed from the repo; old checkouts may still hold a backup.env with secrets
+/scripts/backup/
 
 # Playwright
 test-results/

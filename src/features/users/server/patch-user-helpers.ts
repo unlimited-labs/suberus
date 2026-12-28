@@ -3,29 +3,8 @@ import type { userPatchInput } from "@/features/users/validations";
 
 export type PatchUserData = z.infer<typeof userPatchInput>;
 
-export interface FeePayment {
-	feeType: string;
-	amount: number;
-	currency: string;
-}
-
-export function extractFeePayment(data: PatchUserData): FeePayment | null {
-	if (
-		data.markFeePaid &&
-		data.feeType &&
-		data.feeAmount !== undefined &&
-		data.feeCurrency
-	) {
-		return {
-			feeType: data.feeType,
-			amount: data.feeAmount,
-			currency: data.feeCurrency,
-		};
-	}
-	return null;
-}
-
 export interface ConfiguredFeeType {
+	id: string;
 	name: string;
 	amount: number;
 }
@@ -47,9 +26,15 @@ export function selectFeeType(
 			? { type: feeTypes[0] }
 			: { error: `Several fee types are configured, name one: ${names}` };
 	}
-	const match = feeTypes.find((type) => type.name === name);
-	return match
-		? { type: match }
+	// The screen sends the id, an assistant the name.
+	const byId = feeTypes.find((type) => type.id === name);
+	if (byId) return { type: byId };
+	const matches = feeTypes.filter((type) => type.name === name);
+	if (matches.length > 1) {
+		return { error: `Several fee types are named "${name}", rename one first` };
+	}
+	return matches.length === 1
+		? { type: matches[0] }
 		: { error: `Unknown fee type "${name}". Configured: ${names}` };
 }
 

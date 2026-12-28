@@ -1,6 +1,6 @@
 import { issueDocumentUploadLink } from "@/features/documents/server/upload-link";
 import { uploadedDocumentMetaSchema } from "@/features/documents/validations";
-import { MCP_SCOPE_USERS_WRITE } from "@/features/mcp/scopes";
+import { MCP_SCOPE_USERS_WRITE } from "@/shared/lib/mcp-scopes";
 import {
 	ADMIN_AND_EDITOR,
 	defineTool,

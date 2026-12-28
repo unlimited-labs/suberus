@@ -76,6 +76,7 @@ type DetailShapes = AssertExhaustive<{
 	MCP_CLIENT_REGISTERED: McpClientAudit;
 	MCP_CLIENT_UPDATED: McpClientAudit & { changedFields: string[] };
 	SETTINGS_CONFERENCE_UPDATED: { changedFields: string[] };
+	EMAIL_FAILED: { email: string; subject: string; reason: string };
 }>;
 
 export type ActivityDetail = {

@@ -44,8 +44,8 @@ with its own **Save** button.
 | **Conference Name** | The event's primary name, shown across the app and in emails. | e.g. *ICSE 2026*. Required. |
 | **Conference Subtitle** | Optional longer name shown under the title. | e.g. the full conference name. Leave blank if not needed. |
 | **Location** | Where the event takes place. | e.g. *Krakow, Poland*. |
-| **Website** | Public conference site. | Full URL starting with `https://`. |
-| **Contact Email** | Receives admin notifications (new submissions, new registrations), and is set as the **Reply-To** on every system email. | A monitored mailbox — this is your public contact point. System mail is sent from a no-reply address, so without this a reply goes nowhere. Leave blank to send no Reply-To. |
+| **Website** | Public conference site, kept for your records: Suberus does not show it to participants or put it in emails. | Full URL starting with `https://`. |
+| **Contact Email** | Receives admin notifications (new submissions, new registrations), and is set as the **Reply-To** on every system email. | A monitored mailbox — this is your public contact point. System mail is sent from a no-reply address, so without this a reply goes nowhere. If it is blank, there is no Reply-To and **nobody is told** about new submissions and registrations. |
 | **Currency** | Currency for all fees. | **EUR**, **USD**, or **PLN**. Shown on the *Fee* tab. |
 
 ## Important Dates
@@ -63,8 +63,6 @@ them. Set them deliberately.
 | **Registration Deadline** | **Public registration stays open through the end of this day**, then is blocked. Invitation-based registration still works. | Leave empty for no limit. End of day is measured in the **Conference Timezone** (UTC if unset). |
 | **Close submissions** | Switch that **immediately** blocks all new submissions, regardless of the deadline. | Use to close the call early or in an emergency. |
 | **Close registration** | Switch that **immediately** blocks public registration. Invited users can still register. | Independent of the deadline. |
-| **Review Deadline** | The date by which reviewers should submit reviews. | Informational/notification date for reviewers. |
-| **Notification Date** | The date authors are told decisions will be sent. | Communicated to authors. |
 
 <Aside type="tip" title="Per-user override">
 Need to let one author submit after the call closes? Enable **Allow late submission**

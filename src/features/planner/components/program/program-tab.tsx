@@ -5,6 +5,7 @@ import {
 	IconDownload,
 	IconPlus,
 } from "@tabler/icons-react";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { importProgramTracksFromIntakeFn } from "@/features/planner/api/tracks";
@@ -15,7 +16,6 @@ import type { ConferenceSettings } from "@/features/settings/api/settings";
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import type { AppSettingsMap } from "@/features/settings/types";
 import { Form } from "@/shared/components/composable/form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 import { formatLlmStatus } from "@/shared/lib/format-llm-status";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -270,28 +270,22 @@ function ProgramTracksSection({
 	onEdit: (track: ProgramTrackWithStats) => void;
 	onCreate: () => void;
 }) {
-	const [importing, setImporting] = useState(false);
-
-	const handleImport = async () => {
-		setImporting(true);
-		try {
-			const { created, skipped } = await importProgramTracksFromIntakeFn();
+	const importTracks = useMutation({
+		mutationFn: () => importProgramTracksFromIntakeFn(),
+		onSuccess: ({ created, skipped }) => {
 			if (created === 0) {
 				toast.info("No new tracks to import", {
 					description: `${skipped} intake track(s) already present`,
 				});
-			} else {
-				toast.success(`Imported ${created} track(s)`, {
-					description:
-						skipped > 0 ? `${skipped} skipped as duplicates` : undefined,
-				});
-				onUpdate();
+				return;
 			}
-		} catch (e) {
-			toast.error(getErrorMessage(e, "Failed to import"));
-		}
-		setImporting(false);
-	};
+			toast.success(`Imported ${created} track(s)`, {
+				description:
+					skipped > 0 ? `${skipped} skipped as duplicates` : undefined,
+			});
+			onUpdate();
+		},
+	});
 
 	return (
 		<SettingsSection
@@ -302,8 +296,8 @@ function ProgramTracksSection({
 			<div className="mb-4 flex justify-end gap-2">
 				<Button
 					data-testid="import-program-tracks-from-intake"
-					disabled={importing}
-					onClick={handleImport}
+					disabled={importTracks.isPending}
+					onClick={() => importTracks.mutate()}
 					variant="outline"
 				>
 					<IconDownload className="mr-2 size-4" />

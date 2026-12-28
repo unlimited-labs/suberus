@@ -9,6 +9,7 @@
     "build:docker": "dotenv run -q -- tsx scripts/docker.ts",
     "preview": "node --env-file=.env .output/server/index.mjs",
     "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:live": "unbuffer pnpm test:e2e --reporter=line 2>&1 | tee /tmp/e2e-live.log",
@@ -31,7 +32,6 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",
-    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@base-ui/react": "^1.10.0",
     "@better-auth/cimd": "1.7.32",
     "@better-auth/core": "1.7.32",

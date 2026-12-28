@@ -6,9 +6,9 @@ import {
 	adminUsersQueryOptions,
 	deleteAdminUser,
 } from "@/features/users/api/users";
+import { userDisplayName } from "@/features/users/labels";
 import type { AdminUser } from "@/features/users/server/users";
 import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface UserDeleteDialogProps {
 	user: AdminUser;
@@ -39,13 +39,10 @@ export function UserDeleteDialog({
 			toast.success("User deleted");
 			navigate({ to: "/admin/users" });
 		},
-		onError: (error) => {
-			toast.error(getErrorMessage(error, "Failed to delete user"));
-		},
+		meta: { errorMessage: "Failed to delete user" },
 	});
 
-	const displayName =
-		[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email;
+	const displayName = userDisplayName(user);
 
 	return (
 		<DeleteConfirmDialog
@@ -84,7 +81,8 @@ export function UserDeleteDialog({
 					<span className="text-muted-foreground">({user.email})</span>
 				</p>
 				<p className="text-muted-foreground text-sm">
-					This action cannot be undone. All account data will be removed.
+					This action cannot be undone. All account data will be removed. Links
+					in unused invitations this person sent will stop working.
 				</p>
 			</div>
 		</DeleteConfirmDialog>

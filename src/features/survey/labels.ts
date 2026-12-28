@@ -19,6 +19,7 @@ export function formatSurveyAnswerValue(
 	type: SurveyQuestionType,
 	value: string,
 ): string {
+	if (value === "") return "";
 	switch (type) {
 		case "CHECKBOX":
 			return value === "true" ? "Yes" : "No";

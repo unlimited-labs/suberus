@@ -7,16 +7,6 @@ export interface ActiveSubmissionType {
 	config: SubmissionTypeConfig;
 }
 
-export interface ValidationSettings {
-	minTitleLength: number;
-	maxTitleLength: number;
-	minAbstractLength: number;
-	maxAbstractLength: number;
-	minKeywords: number;
-	maxKeywords: number;
-	enableKeywords: boolean;
-}
-
 export interface SubmissionFormData {
 	type: "ABSTRACT" | "POSTER" | "FULL_PAPER";
 	title: string;

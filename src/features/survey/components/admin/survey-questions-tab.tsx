@@ -23,7 +23,7 @@ import {
 	IconTemplate,
 	IconTrash,
 } from "@tabler/icons-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { SettingsSection } from "@/features/settings/components/settings-section";
@@ -37,13 +37,13 @@ import {
 	updateSurveyQuestionFn,
 } from "@/features/survey/api/survey";
 import type { SurveyQuestionFormValues } from "@/features/survey/validations";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
-import { SurveyQuestionDeleteDialog } from "./survey-question-delete-dialog";
 import { SurveyQuestionDialog } from "./survey-question-dialog";
 import {
 	AUDIENCE_LABELS,
@@ -64,6 +64,17 @@ const trimOptions = (options: string[]) =>
 		const trimmed = option.trim();
 		return trimmed ? [trimmed] : [];
 	});
+
+const toQuestionData = (values: SurveyQuestionFormValues) => ({
+	label: values.label.trim(),
+	type: values.type,
+	allowOther: isSelectType(values.type) && values.allowOther,
+	isRequired: values.isRequired,
+	options: isSelectType(values.type) ? trimOptions(values.options) : null,
+	showInUsersList: values.showInUsersList,
+	fieldName: values.showInUsersList ? values.fieldName.trim() : null,
+	audience: values.audience,
+});
 
 interface SurveyQuestionRowProps {
 	question: SurveyQuestion;
@@ -193,9 +204,7 @@ export function SurveyQuestionsTab({
 		question: SurveyQuestion | null;
 	} | null>(null);
 	const [deleting, setDeleting] = useState<SurveyQuestion | null>(null);
-	const [busyId, setBusyId] = useState<string | null>(null);
 	const [templateOpen, setTemplateOpen] = useState(false);
-	const [importing, setImporting] = useState(false);
 
 	const sensors = useSensors(
 		useSensor(PointerSensor),
@@ -214,130 +223,82 @@ export function SurveyQuestionsTab({
 			}),
 		]);
 
-	const handleCreate = async (values: SurveyQuestionFormValues) => {
-		const cleanOptions = isSelectType(values.type)
-			? trimOptions(values.options)
-			: undefined;
-		try {
-			const created = await createSurveyQuestionFn({
+	const patchQuestion = (id: string, changes: Partial<SurveyQuestion>) =>
+		setQuestions((prev) =>
+			prev.map((q) => (q.id === id ? { ...q, ...changes } : q)),
+		);
+
+	const creation = useMutation({
+		mutationFn: (values: SurveyQuestionFormValues) => {
+			const data = toQuestionData(values);
+			return createSurveyQuestionFn({
 				data: {
-					label: values.label.trim(),
+					...data,
+					options: data.options ?? undefined,
 					orderIndex: questions.length,
-					type: values.type,
-					allowOther: isSelectType(values.type) && values.allowOther,
-					isRequired: values.isRequired,
-					showInUsersList: values.showInUsersList,
-					fieldName: values.showInUsersList ? values.fieldName.trim() : null,
-					audience: values.audience,
-					...(cleanOptions && { options: cleanOptions }),
 				},
 			});
+		},
+		onSuccess: async (created) => {
 			setQuestions((prev) => [...prev, created]);
 			await invalidateSurvey();
 			setDialog(null);
 			toast.success("Question added");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to add question"));
-			throw new Error("create failed");
-		}
-	};
+		},
+		meta: { errorMessage: "Failed to add question" },
+	});
 
-	const handleImport = async (templateId: string) => {
-		setImporting(true);
-		try {
-			const created = await importSurveyTemplateFn({ data: { templateId } });
+	const templateImport = useMutation({
+		mutationFn: (templateId: string) =>
+			importSurveyTemplateFn({ data: { templateId } }),
+		onSuccess: async (created) => {
 			setQuestions((prev) => [...prev, ...created]);
 			await invalidateSurvey();
 			setTemplateOpen(false);
 			toast.success("Template imported");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to import template"));
-		}
-		setImporting(false);
-	};
+		},
+		meta: { errorMessage: "Failed to import template" },
+	});
 
-	const handleEditSave = async (
-		question: SurveyQuestion,
-		values: SurveyQuestionFormValues,
-	) => {
-		const id = question.id;
-		const cleanOptions = isSelectType(values.type)
-			? trimOptions(values.options)
-			: null;
-		const cleanFieldName = values.showInUsersList
-			? values.fieldName.trim()
-			: null;
-		try {
-			await updateSurveyQuestionFn({
-				data: {
-					id,
-					label: values.label.trim(),
-					type: values.type,
-					allowOther: isSelectType(values.type) && values.allowOther,
-					isRequired: values.isRequired,
-					options: cleanOptions,
-					showInUsersList: values.showInUsersList,
-					fieldName: cleanFieldName,
-					audience: values.audience,
-				},
-			});
-			setQuestions((prev) =>
-				prev.map((q) =>
-					q.id === id
-						? {
-								...q,
-								label: values.label.trim(),
-								type: values.type,
-								allowOther: isSelectType(values.type) && values.allowOther,
-								isRequired: values.isRequired,
-								options: cleanOptions,
-								showInUsersList: values.showInUsersList,
-								fieldName: cleanFieldName,
-								audience: values.audience,
-							}
-						: q,
-				),
-			);
+	const edit = useMutation({
+		mutationFn: ({
+			id,
+			values,
+		}: {
+			id: string;
+			values: SurveyQuestionFormValues;
+		}) => updateSurveyQuestionFn({ data: { id, ...toQuestionData(values) } }),
+		onSuccess: async (_, { id, values }) => {
+			patchQuestion(id, toQuestionData(values));
 			await invalidateSurvey();
 			setDialog(null);
 			toast.success("Question updated");
-		} catch (error) {
-			toast.error(getErrorMessage(error, "Failed to update question"));
-			throw new Error("update failed");
-		}
-	};
+		},
+		meta: { errorMessage: "Failed to update question" },
+	});
 
-	const handleToggleActive = async (id: string, isActive: boolean) => {
-		setBusyId(id);
-		try {
-			await updateSurveyQuestionFn({ data: { id, isActive } });
+	const toggle = useMutation({
+		mutationFn: (data: { id: string; isActive: boolean }) =>
+			updateSurveyQuestionFn({ data }),
+		onSuccess: async (_, { id, isActive }) => {
 			await queryClient.invalidateQueries({
 				queryKey: activeSurveyQuestionsQueryOptions().queryKey,
 			});
-			setQuestions((prev) =>
-				prev.map((q) => (q.id === id ? { ...q, isActive } : q)),
-			);
-		} catch {
-			toast.error("Failed to update question");
-		}
-		setBusyId(null);
-	};
+			patchQuestion(id, { isActive });
+		},
+		meta: { errorMessage: "Failed to update question" },
+	});
 
-	const handleConfirmDelete = async () => {
-		if (!deleting) return;
-		const id = deleting.id;
-		setBusyId(id);
-		try {
-			await deleteSurveyQuestionFn({ data: { id } });
+	const deletion = useMutation({
+		mutationFn: (id: string) => deleteSurveyQuestionFn({ data: { id } }),
+		onSuccess: async (_, id) => {
 			await invalidateSurvey();
 			setQuestions((prev) => prev.filter((q) => q.id !== id));
 			setDeleting(null);
 			toast.success("Question deleted");
-		} catch {
-			toast.error("Failed to delete question");
-		}
-		setBusyId(null);
-	};
+		},
+		meta: { errorMessage: "Failed to delete question" },
+	});
 
 	const handleDragEnd = async (event: DragEndEvent) => {
 		const { active, over } = event;
@@ -358,9 +319,9 @@ export function SurveyQuestionsTab({
 			await queryClient.invalidateQueries({
 				queryKey: adminSurveyQuestionsQueryOptions().queryKey,
 			});
-		} catch {
+		} catch (error) {
 			setQuestions(previous);
-			toast.error("Failed to reorder questions");
+			toast.error(getErrorMessage(error, "Failed to reorder questions"));
 		}
 	};
 
@@ -390,12 +351,14 @@ export function SurveyQuestionsTab({
 									{questions.map((question) => (
 										<SurveyQuestionRow
 											exhibitorsEnabled={exhibitorsEnabled}
-											isBusy={busyId === question.id}
+											isBusy={
+												toggle.isPending && toggle.variables.id === question.id
+											}
 											key={question.id}
 											onDelete={() => setDeleting(question)}
 											onEdit={() => setDialog({ question })}
-											onToggleActive={(active) =>
-												handleToggleActive(question.id, active)
+											onToggleActive={(isActive) =>
+												toggle.mutate({ id: question.id, isActive })
 											}
 											question={question}
 										/>
@@ -441,32 +404,38 @@ export function SurveyQuestionsTab({
 				onOpenChange={(open) => {
 					if (!open) setDialog(null);
 				}}
-				onSave={(values) =>
-					dialog?.question
-						? handleEditSave(dialog.question, values)
-						: handleCreate(values)
-				}
+				onSave={async (values) => {
+					await (dialog?.question
+						? edit.mutateAsync({ id: dialog.question.id, values })
+						: creation.mutateAsync(values));
+				}}
 				open={dialog !== null}
 				question={dialog?.question ?? null}
 			/>
 
 			<SurveyTemplateDialog
-				isBusy={importing}
-				onImport={handleImport}
+				isBusy={templateImport.isPending}
+				onImport={templateImport.mutate}
 				onOpenChange={(open) => {
-					if (!importing) setTemplateOpen(open);
+					if (!templateImport.isPending) setTemplateOpen(open);
 				}}
 				open={templateOpen}
 			/>
 
-			<SurveyQuestionDeleteDialog
-				isBusy={busyId === deleting?.id}
-				onConfirm={handleConfirmDelete}
+			<ConfirmDialog
+				busy={deletion.isPending}
+				description={
+					deleting &&
+					`Delete "${deleting.label}"? This also permanently removes every answer users have given to it. This cannot be undone.`
+				}
+				onConfirm={() => {
+					if (deleting) deletion.mutate(deleting.id);
+				}}
 				onOpenChange={(open) => {
 					if (!open) setDeleting(null);
 				}}
 				open={deleting !== null}
-				question={deleting}
+				title="Delete question"
 			/>
 		</div>
 	);

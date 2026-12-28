@@ -232,6 +232,9 @@ export async function createSubmission(options: CreateSubmissionOptions): Promis
 
 	const prefixedTitle = options.testRunId ? `${options.testRunId}_${options.title}` : options.title;
 
+	// Complete by the organizer's default rules, so it can be submitted or revised.
+	const keywords = options.keywords ?? ["alpha", "beta", "gamma"];
+
 	const submission = await db.submission.create({
 		data: {
 			userId: options.userId ?? testUserId,
@@ -248,13 +251,13 @@ export async function createSubmission(options: CreateSubmissionOptions): Promis
 	});
 
 	const snapshotAuthors = await seedSubmissionAuthors(submission.id, options);
-	await seedSubmissionKeywords(submission.id, options.keywords);
+	await seedSubmissionKeywords(submission.id, keywords);
 	await seedInitialVersion(
 		submission.id,
 		prefixedTitle,
 		submission.content,
 		snapshotAuthors,
-		options.keywords,
+		keywords,
 	);
 
 	if (options.status && options.status !== SubmissionStatus.DRAFT) {

@@ -3,7 +3,6 @@ import {
 	IconArrowUp,
 	IconExternalLink,
 } from "@tabler/icons-react";
-import { toast } from "sonner";
 import { deleteRoomFn, updateRoomFn } from "@/features/planner/api/rooms";
 import type { RoomWithStats } from "@/features/planner/server/rooms";
 import { Badge } from "@/shared/ui/badge";
@@ -16,6 +15,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { useMutationRun } from "../hooks/use-mutation-run";
 import { RowActions } from "./row-actions";
 import { useConfirmDelete } from "./use-confirm-delete";
 
@@ -40,17 +40,18 @@ export function RoomsList({ rooms, onEdit, onUpdate }: RoomsListProps) {
 		onMutated: onUpdate,
 	});
 
+	const run = useMutationRun(onUpdate);
+
 	const swapOrder = async (a: RoomWithStats, b: RoomWithStats) => {
 		setPendingId(a.id);
-		try {
-			await Promise.all([
-				updateRoomFn({ data: { id: a.id, order: b.order } }),
-				updateRoomFn({ data: { id: b.id, order: a.order } }),
-			]);
-			onUpdate();
-		} catch {
-			toast.error("Failed to reorder");
-		}
+		await run(
+			() =>
+				Promise.all([
+					updateRoomFn({ data: { id: a.id, order: b.order } }),
+					updateRoomFn({ data: { id: b.id, order: a.order } }),
+				]),
+			"Failed to reorder",
+		);
 		setPendingId(null);
 	};
 

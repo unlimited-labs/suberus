@@ -85,16 +85,45 @@ export function unknownTokens(
 	return tokens.filter((t) => !known.has(t));
 }
 
+const URL_ATTR_OR_TOKEN_RE = new RegExp(
+	`\\s(?:href|src)=(["'])(.*?)\\1|${TOKEN_RE.source}`,
+	"gi",
+);
+const ENCODED_TOKEN_RE = /%7B%7B(\w+)%7D%7D/gi;
+const SAFE_FILLED_URL = /^(?:https?:|mailto:|[/#?])/i;
+
+/** A link whose filled-in address is not a web or mail one loses the address. */
+function fillUrlAttribute(
+	attribute: string,
+	url: string,
+	values: PlaceholderValues,
+): string {
+	// Markdown rendering percent-encodes the braces of a token in an address.
+	const template = url.replace(ENCODED_TOKEN_RE, "{{$1}}");
+	if (extractTokens(template).length === 0) return attribute;
+	const filled = applyPlaceholders(template, values, true).trim();
+	if (!SAFE_FILLED_URL.test(filled)) return "";
+	return attribute.replace(url, () => filled);
+}
+
 export function applyPlaceholders(
 	body: string,
 	values: PlaceholderValues,
 	isHtml: boolean,
 ): string {
-	return body.replace(TOKEN_RE, (match, key: string) => {
+	const fillToken = (match: string, key: string) => {
 		const value = lookup(values, key);
 		if (value === undefined) return match;
 		return isHtml ? escapeHtml(value) : value;
-	});
+	};
+	if (!isHtml) return body.replace(TOKEN_RE, fillToken);
+	return body.replace(
+		URL_ATTR_OR_TOKEN_RE,
+		(match, _quote, url: string | undefined, key: string) =>
+			url === undefined
+				? fillToken(match, key)
+				: fillUrlAttribute(match, url, values),
+	);
 }
 
 export function suggestPlaceholderKey(header: string): string {

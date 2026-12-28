@@ -22,7 +22,7 @@ Settings tabs deep-link via `?tab=<id>`.
 - **Theme:** capture in the theme you want shown (the manual supports light + dark).
 - **Data:** use a realistic seed — empty states look poor (esp. dashboard, lists, planner).
 - **File location:** save under `docs/src/assets/screenshots/` and embed in the page,
-  e.g. `![Conference tab](../../../assets/screenshots/01-...png)`, replacing the placeholder line.
+  e.g. `![Conference tab](../../../assets/screenshots/01-...png)`.
 - **Naming:** `NN-<section>-<slug>.png` (numbers below).
 
 ---

@@ -16,6 +16,7 @@ interface Props {
 	value: string | null;
 	onValueChange: (v: string | null) => void;
 	tracks: Track[];
+	id?: string;
 	testId?: string;
 	triggerClassName?: string;
 }
@@ -26,6 +27,7 @@ export function TrackSelect({
 	value,
 	onValueChange,
 	tracks,
+	id,
 	testId,
 	triggerClassName,
 }: Props) {
@@ -38,7 +40,7 @@ export function TrackSelect({
 			onValueChange={(v) => onValueChange(v === NONE ? null : v)}
 			value={value ?? NONE}
 		>
-			<SelectTrigger className={triggerClassName} data-testid={testId}>
+			<SelectTrigger className={triggerClassName} data-testid={testId} id={id}>
 				<SelectValue placeholder="No track" />
 			</SelectTrigger>
 			<SelectContent>

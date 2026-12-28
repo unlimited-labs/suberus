@@ -1,2 +1,0 @@
-# Backup scripts run on Linux hosts — force LF so shebangs aren't broken.
-*.sh text eol=lf

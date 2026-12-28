@@ -11,18 +11,13 @@ import { resolveProgramTheme } from "@/features/planner/components/public-progra
 import { ProgramEmptyState } from "@/features/planner/components/public-program/themes/shared";
 import { useProgramSchedule } from "@/features/planner/components/public-program/use-program-schedule";
 import { useProgramWebMcp } from "@/features/planner/components/public-program/use-program-webmcp";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 
 export const Route = createFileRoute("/program/")({
 	loader: async ({ context }) => {
 		const [, settings] = await Promise.all([
-			context.queryClient.query({
-				...publicProgramQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...publicConferenceInfoQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, publicProgramQueryOptions()),
+			ensureLoaded(context.queryClient, publicConferenceInfoQueryOptions()),
 		]);
 		return { conferenceName: settings.name };
 	},

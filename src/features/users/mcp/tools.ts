@@ -1,7 +1,3 @@
-import {
-	MCP_SCOPE_USERS_READ,
-	MCP_SCOPE_USERS_WRITE,
-} from "@/features/mcp/scopes";
 import { createUserByAdmin } from "@/features/users/server/create-user";
 import {
 	adminUpdateProfile,
@@ -18,6 +14,10 @@ import {
 	userProfilePatchInput,
 	usersListInput,
 } from "@/features/users/validations";
+import {
+	MCP_SCOPE_USERS_READ,
+	MCP_SCOPE_USERS_WRITE,
+} from "@/shared/lib/mcp-scopes";
 import {
 	ADMIN_AND_EDITOR,
 	defineTool,
@@ -87,7 +87,7 @@ const updateUser = defineTool({
 	name: "users_update",
 	title: "Update user status",
 	description:
-		"Change role, active/late-submission flags, fee status or email verification. isActive=false signs the user out everywhere and blocks sign-in. Editors can change only the fee status of an admin. For name, email and billing details use users_update_profile.",
+		"Change role, active/late-submission flags, fee status or email verification. markFeePaid takes the amount and currency from the configured fee type named in feeType, which can be omitted when there is a single one. isActive=false signs the user out everywhere and blocks sign-in. Editors can change only the fee status of an admin. For name, email and billing details use users_update_profile.",
 	input: userPatchInput,
 	roles: ADMIN_AND_EDITOR,
 	scope: MCP_SCOPE_USERS_WRITE,

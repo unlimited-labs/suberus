@@ -8,7 +8,6 @@ import {
 	submissionDeletableQueryOptions,
 } from "@/features/submissions/api/admin-submissions";
 import { DeleteConfirmDialog } from "@/shared/components/delete-confirm-dialog";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface SubmissionDeleteDialogProps {
 	submissionId: string;
@@ -44,13 +43,23 @@ export function SubmissionDeleteDialog({
 			toast.success("Submission deleted");
 			navigate({ to: "/admin/submissions" });
 		},
-		onError: (error) => {
-			toast.error(getErrorMessage(error, "Failed to delete submission"));
-		},
 	});
 
 	return (
 		<DeleteConfirmDialog
+			blocked={
+				check && check.blockers.length > 0
+					? {
+							title: "Cannot Delete Submission",
+							description: submissionTitle,
+							content: check.blockers.map((blocker) => (
+								<p className="text-sm" key={blocker}>
+									{blocker}
+								</p>
+							)),
+						}
+					: null
+			}
 			confirmLabel="Delete Submission"
 			description="Permanently delete submission:"
 			isChecking={isLoading}
@@ -74,7 +83,8 @@ export function SubmissionDeleteDialog({
 				)}
 				<p className="text-muted-foreground text-sm">
 					This action cannot be undone. All submission data, including versions,
-					reviews, and author links will be permanently removed.
+					reviews, and author links will be permanently removed. The activity
+					log keeps its history.
 				</p>
 			</div>
 		</DeleteConfirmDialog>

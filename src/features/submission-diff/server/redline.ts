@@ -1,6 +1,6 @@
 import { UserRole } from "@/generated/prisma/enums";
 import { prisma } from "@/shared/server/db.server";
-import { getFileBuffer } from "@/shared/server/storage";
+import { getFileBuffer, getFileBufferIfExists } from "@/shared/server/storage";
 import { diffVersionArtifacts, resolveHtmlKeyForVersion } from "./diff-version";
 import { inlineFigures } from "./figure-inline";
 import {
@@ -169,9 +169,11 @@ export async function getVersionRedline(
 		newHtmlKey: pair.newHtmlKey,
 	});
 	const redlineHtml = (await getFileBuffer(diff.redlineKey)).toString("utf8");
-	const css = pair.newCssKey
-		? (await getFileBuffer(pair.newCssKey)).toString("utf8")
-		: "";
+	// The reaper used to sweep stylesheets still in use; render those unstyled.
+	const cssFile = pair.newCssKey
+		? await getFileBufferIfExists(pair.newCssKey)
+		: null;
+	const css = cssFile?.toString("utf8") ?? "";
 	return {
 		status: "ready",
 		html: await selfContain(redlineHtml),

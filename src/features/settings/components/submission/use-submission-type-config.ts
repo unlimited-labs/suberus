@@ -1,10 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { toast } from "sonner";
 import {
 	submissionTypesConfigQueryOptions,
 	updateSubmissionTypeConfigFn,
 } from "@/features/settings/api/settings";
+import { useSettingsSave } from "@/features/settings/components/use-settings-save";
 import type {
 	SubmissionTypeConfig,
 	SubmissionTypeKey,
@@ -15,7 +14,6 @@ import {
 	submissionTypeFormSchema,
 } from "@/features/settings/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
-import { getErrorMessage } from "@/shared/lib/error-message";
 
 interface UseSubmissionTypeConfigArgs {
 	typeKey: SubmissionTypeKey;
@@ -36,7 +34,7 @@ export function useSubmissionTypeConfig({
 	typeKey,
 	config,
 }: UseSubmissionTypeConfigArgs) {
-	const queryClient = useQueryClient();
+	const save = useSettingsSave([submissionTypesConfigQueryOptions().queryKey]);
 	const displayName = SUBMISSION_TYPE_DISPLAY_NAMES[typeKey];
 	const schema = useMemo(() => submissionTypeFormSchema(typeKey), [typeKey]);
 
@@ -44,17 +42,13 @@ export function useSubmissionTypeConfig({
 		defaultValues: toFormValues(config),
 		validators: { onChange: schema, onSubmit: schema },
 		onSubmit: async ({ value }) => {
-			try {
-				await updateSubmissionTypeConfigFn({
-					data: { type: typeKey, config: schema.parse(value) },
-				});
-				await queryClient.invalidateQueries({
-					queryKey: submissionTypesConfigQueryOptions().queryKey,
-				});
-				toast.success(`"${displayName}" settings saved`);
-			} catch (error) {
-				toast.error(getErrorMessage(error, "Failed to save settings"));
-			}
+			await save(
+				() =>
+					updateSubmissionTypeConfigFn({
+						data: { type: typeKey, config: schema.parse(value) },
+					}),
+				`"${displayName}" settings saved`,
+			);
 		},
 	});
 

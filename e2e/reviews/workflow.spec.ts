@@ -194,7 +194,7 @@ test.describe("Review Workflow - Reviewer Actions", () => {
 		await expect(page.getByRole("button", { name: /Reject Recommends rejection/i })).toBeVisible();
 	});
 
-	test("review form shows guidelines with minimum comment length", async ({ page, testRun, cleanup }) => {
+	test("new review form starts with nothing chosen and shows guidelines", async ({ page, testRun, cleanup }) => {
 		const { submissionId, title } = await createSubmissionWithAssignment({
 			testRunId: testRun.testRunId,
 			title: "Comment Validation Test",
@@ -213,6 +213,9 @@ test.describe("Review Workflow - Reviewer Actions", () => {
 		await openReviewFromAssignmentList(page, title);
 
 		const reviewForm = new ReviewFormPage(page);
+		await expect(reviewForm.submitButton).toBeDisabled();
+		await reviewForm.selectDecision("Accept");
+		await reviewForm.rateAll(4);
 		await expect(reviewForm.submitButton).toBeEnabled();
 
 		// Guidelines mention minimum comment length

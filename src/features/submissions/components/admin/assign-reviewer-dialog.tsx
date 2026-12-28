@@ -1,5 +1,5 @@
 import { IconCalendar, IconX } from "@tabler/icons-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,12 +10,14 @@ import {
 	submissionAssignmentsQueryOptions,
 } from "@/features/reviews/api/assignments";
 import { assignmentStatusVariants } from "@/features/reviews/labels";
-import { submissionKeys } from "@/features/submissions/api/admin-submissions";
 import {
 	filterPeople,
 	PersonPickerList,
 } from "@/features/submissions/components/admin/person-picker-list";
+import { submissionKeys } from "@/features/workflow/submission-keys";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
+import { orThrow } from "@/shared/lib/error-message";
+import { personName } from "@/shared/lib/person-name";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -55,9 +57,6 @@ export function AssignReviewerDialog({
 	const { formatDate } = useDateFormat();
 	const queryClient = useQueryClient();
 	const [search, setSearch] = useState("");
-	const [assigningReviewerId, setAssigningReviewerId] = useState<string | null>(
-		null,
-	);
 	const [customDeadline, setCustomDeadline] = useState("");
 	const [prevOpen, setPrevOpen] = useState(false);
 	const [prevDeadlineDays, setPrevDeadlineDays] = useState(reviewDeadlineDays);
@@ -80,7 +79,7 @@ export function AssignReviewerDialog({
 
 	const reviewerRows = availableReviewers.map((r) => ({
 		id: r.id,
-		name: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
+		name: personName(r),
 		email: r.email,
 		affiliation: r.affiliationName,
 		meta: (
@@ -100,51 +99,38 @@ export function AssignReviewerDialog({
 		(a) => a.status !== "CANCELLED",
 	);
 
-	async function handleAssign(reviewerId: string) {
-		setAssigningReviewerId(reviewerId);
-		try {
-			const result = await assignReviewerFn({
-				data: {
-					submissionId,
-					reviewerId,
-					deadline: customDeadline || undefined,
-				},
-			});
+	const refresh = async () => {
+		await queryClient.invalidateQueries({
+			queryKey: submissionKeys.one(submissionId),
+		});
+		onAssigned?.();
+	};
 
-			if (result.success) {
-				toast.success("Reviewer assigned");
-				await queryClient.invalidateQueries({
-					queryKey: submissionKeys.one(submissionId),
-				});
-				onAssigned?.();
-			} else {
-				toast.error(result.error || "Failed to assign reviewer");
-			}
-		} catch (_error) {
-			toast.error("Failed to assign reviewer");
-		}
-		setAssigningReviewerId(null);
-	}
+	const assign = useMutation({
+		mutationFn: (reviewerId: string) =>
+			orThrow(
+				assignReviewerFn({
+					data: {
+						submissionId,
+						reviewerId,
+						deadline: customDeadline || undefined,
+					},
+				}),
+			),
+		onSuccess: () => {
+			toast.success("Reviewer assigned");
+			return refresh();
+		},
+	});
 
-	async function handleCancel(assignmentId: string) {
-		try {
-			const result = await cancelAssignmentFn({
-				data: { assignmentId },
-			});
-
-			if (result.success) {
-				toast.success("Assignment cancelled");
-				await queryClient.invalidateQueries({
-					queryKey: submissionKeys.one(submissionId),
-				});
-				onAssigned?.();
-			} else {
-				toast.error(result.error || "Failed to cancel assignment");
-			}
-		} catch (_error) {
-			toast.error("Failed to cancel assignment");
-		}
-	}
+	const cancel = useMutation({
+		mutationFn: (assignmentId: string) =>
+			orThrow(cancelAssignmentFn({ data: { assignmentId } })),
+		onSuccess: () => {
+			toast.success("Assignment cancelled");
+			return refresh();
+		},
+	});
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
@@ -214,7 +200,7 @@ export function AssignReviewerDialog({
 										{assignment.status !== "COMPLETED" && (
 											<Button
 												className="shrink-0"
-												onClick={() => handleCancel(assignment.id)}
+												onClick={() => cancel.mutate(assignment.id)}
 												size="icon"
 												variant="ghost"
 											>
@@ -249,9 +235,9 @@ export function AssignReviewerDialog({
 							emptySearchLabel="No reviewers found matching search"
 							isLoading={isLoading}
 							onSearchChange={setSearch}
-							onSelect={handleAssign}
+							onSelect={(reviewerId) => assign.mutate(reviewerId)}
 							optionTestId="reviewer-option"
-							pendingId={assigningReviewerId}
+							pendingId={assign.isPending ? assign.variables : null}
 							rows={filteredReviewers}
 							search={search}
 						/>

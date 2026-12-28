@@ -3,12 +3,12 @@ import { FILE_ACCEPT_ATTRIBUTE } from "@/features/settings/file-types";
 import type { Author } from "@/shared/types/author";
 import {
 	buildAcceptString,
+	buildRevisionFormSchema,
 	buildRevisionRequest,
 	canReviseSubmission,
 	isRevisableSubmission,
 	prepareRevisionView,
 	type RevisionFormData,
-	resolveIsFileFormat,
 	revisionReady,
 } from "./revise-helpers";
 
@@ -22,21 +22,6 @@ describe("canReviseSubmission", () => {
 		for (const s of ["SUBMITTED", "UNDER_REVIEW", "ACCEPTED", "REJECTED"]) {
 			expect(canReviseSubmission(s)).toBe(false);
 		}
-	});
-});
-
-describe("resolveIsFileFormat", () => {
-	it("is true only for FILE content format", () => {
-		expect(resolveIsFileFormat({ config: { contentFormat: "FILE" } })).toBe(
-			true,
-		);
-		expect(resolveIsFileFormat({ config: { contentFormat: "TEXT" } })).toBe(
-			false,
-		);
-	});
-
-	it("defaults to TEXT (not file) when type config is missing", () => {
-		expect(resolveIsFileFormat(undefined)).toBe(false);
 	});
 });
 
@@ -185,8 +170,12 @@ const v1Author = {
 const v2Author = { ...v1Author, lastName: "Vo" };
 
 const detail = {
+	typeConfig: {
+		contentFormat: "FILE",
+		allowedExtensions: ["pdf"],
+		maxFileSizeMb: 25,
+	},
 	submission: {
-		type: "PAPER",
 		status: "REVISE_REQUIRED",
 		title: "Sub title",
 		content: "Sub content",
@@ -215,23 +204,12 @@ const detail = {
 };
 
 const settings = {
-	enableKeywords: true,
-	maxKeywords: 5,
 	extractionEnabled: true,
-};
-
-const fileType = {
-	type: "PAPER",
-	config: {
-		contentFormat: "FILE",
-		allowedExtensions: ["pdf"],
-		maxFileSizeMb: 25,
-	},
 };
 
 describe("prepareRevisionView", () => {
 	it("seeds from the current version (incl. author/keyword snapshot) and resolves file-format settings", () => {
-		const view = prepareRevisionView(detail, [fileType], settings);
+		const view = prepareRevisionView(detail, settings);
 		expect(view).toEqual({
 			isConditional: false,
 			isFileFormat: true,
@@ -251,24 +229,18 @@ describe("prepareRevisionView", () => {
 				},
 			],
 			keywords: ["k2"],
-			enableKeywords: true,
-			maxKeywords: 5,
 			extractionEnabled: true,
 		});
 	});
 
-	it("falls back to the submission and TEXT format when type/version absent", () => {
+	it("falls back to the submission when its version is absent", () => {
 		const view = prepareRevisionView(
 			{ ...detail, submission: { ...detail.submission, currentVersion: 9 } },
-			[],
 			settings,
 		);
 		expect(view.title).toBe("Sub title");
 		expect(view.content).toBe("Sub content");
 		expect(view.currentFile).toBeNull();
-		expect(view.isFileFormat).toBe(false);
-		expect(view.acceptString).toBe(FILE_ACCEPT_ATTRIBUTE);
-		expect(view.maxFileSize).toBe(10);
 		expect(view.authors).toEqual([
 			{
 				firstName: "Ann",
@@ -291,14 +263,13 @@ describe("prepareRevisionView", () => {
 					status: "CONDITIONALLY_ACCEPTED",
 				},
 			},
-			[fileType],
 			settings,
 		);
 		expect(view.isConditional).toBe(true);
 	});
 
 	it("returns safe defaults for null data", () => {
-		const view = prepareRevisionView(null, [], settings);
+		const view = prepareRevisionView(null, settings);
 		expect(view).toEqual({
 			isConditional: false,
 			isFileFormat: false,
@@ -309,9 +280,53 @@ describe("prepareRevisionView", () => {
 			maxFileSize: 10,
 			authors: [],
 			keywords: [],
-			enableKeywords: true,
-			maxKeywords: 5,
 			extractionEnabled: true,
 		});
+	});
+});
+
+describe("buildRevisionFormSchema", () => {
+	const limits = {
+		minTitleLength: 5,
+		maxTitleLength: 100,
+		minAbstractLength: 10,
+		maxAbstractLength: 200,
+		minKeywords: 2,
+		maxKeywords: 3,
+		enableKeywords: true,
+	};
+	const tooShort = {
+		title: "Hi",
+		content: "Short",
+		comment: "",
+		authors: [
+			{
+				firstName: "Ann",
+				lastName: "Lee",
+				email: "ann@x.io",
+				affiliationId: null,
+				affiliationName: "MIT",
+				isPresenter: true,
+			},
+		],
+		keywords: ["one"],
+	};
+	const badFields = (schema: ReturnType<typeof buildRevisionFormSchema>) =>
+		schema.safeParse(tooShort).error?.issues.map((issue) => issue.path[0]);
+
+	it("holds a revision to the organizer's limits", () => {
+		expect(badFields(buildRevisionFormSchema(limits, false))).toEqual([
+			"title",
+			"content",
+			"keywords",
+		]);
+	});
+
+	it("does not measure the abstract of a file, nor keywords that are off", () => {
+		expect(
+			badFields(
+				buildRevisionFormSchema({ ...limits, enableKeywords: false }, true),
+			),
+		).toEqual(["title"]);
 	});
 });

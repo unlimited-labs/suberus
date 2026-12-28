@@ -6,12 +6,13 @@ import {
 import {
 	createReviewSchema,
 	type ReviewFormData,
+	type SavedReview,
 } from "@/features/reviews/validations";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 
 interface UseReviewFormArgs {
 	onSubmit: (data: ReviewFormData) => Promise<void>;
-	initialData?: Partial<ReviewFormData>;
+	initialData?: SavedReview;
 	scoringCriteria: { name: string; description: string }[];
 	enableConfidenceLevel: boolean;
 }
@@ -34,7 +35,7 @@ export function useReviewForm({
 			onSubmit: reviewSchema,
 		},
 		onSubmit: async ({ value }) => {
-			await onSubmit(value);
+			await onSubmit(reviewSchema.parse(value));
 		},
 	});
 

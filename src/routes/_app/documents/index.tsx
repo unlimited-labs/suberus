@@ -9,6 +9,7 @@ import { authRouteMiddleware } from "@/features/auth/server/middleware";
 import { myDocumentsQueryOptions } from "@/features/documents/api/documents";
 import { MyDocumentCard } from "@/features/documents/components/my-document-card";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -21,10 +22,7 @@ export const Route = createFileRoute("/_app/documents/")({
 		middleware: [authRouteMiddleware],
 	},
 	loader: async ({ context }) => {
-		await context.queryClient.query({
-			...myDocumentsQueryOptions(),
-			staleTime: "static",
-		});
+		await ensureLoaded(context.queryClient, myDocumentsQueryOptions());
 	},
 	component: MyDocumentsPage,
 });

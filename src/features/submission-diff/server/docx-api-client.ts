@@ -1,6 +1,7 @@
 import { env } from "@/env";
 import { docxApiAuthHeaders } from "@/shared/server/docx-api-auth";
 import { createHealthCache } from "@/shared/server/health-cache";
+import { probeSidecar, type SidecarHealth } from "@/shared/server/sidecar-http";
 import {
 	requestOrThrow,
 	SIDECAR_TIMEOUT_MS,
@@ -11,48 +12,17 @@ import {
 
 const base = () => sidecarBase(env.DOCX_API_URL, "DOCX_API_URL");
 
-export interface DocxApiHealthResult {
-	status: "healthy" | "unavailable";
-	message: string;
-}
+const healthCache = createHealthCache<SidecarHealth>(60_000);
 
-const healthCache = createHealthCache<DocxApiHealthResult>(60_000);
-
-export async function checkDocxApiHealth(): Promise<DocxApiHealthResult> {
-	if (!env.DOCX_API_URL) {
-		return { status: "unavailable", message: "DOCX_API_URL not configured" };
-	}
-
+export async function checkDocxApiHealth(): Promise<SidecarHealth> {
 	const cached = healthCache.get();
 	if (cached) return cached;
 
-	let result: DocxApiHealthResult;
-	try {
-		const response = await fetch(`${base()}/`, {
-			signal: AbortSignal.timeout(SIDECAR_TIMEOUT_MS.health),
-		});
-		if (!response.ok) {
-			result = {
-				status: "unavailable",
-				message: `docx-api returned ${response.status}`,
-			};
-		} else {
-			// SAFETY: docx-api error bodies carry this shape; the catch supplies an empty object.
-			const data = (await response.json().catch(() => ({}))) as {
-				status?: string;
-			};
-			result =
-				data.status === "healthy"
-					? { status: "healthy", message: "Connected" }
-					: {
-							status: "unavailable",
-							message: "docx-api did not report healthy status",
-						};
-		}
-	} catch {
-		result = { status: "unavailable", message: "Cannot reach docx-api" };
-	}
-
+	const result = await probeSidecar(
+		env.DOCX_API_URL,
+		"DOCX_API_URL",
+		"docx-api",
+	);
 	healthCache.set(result);
 	return result;
 }

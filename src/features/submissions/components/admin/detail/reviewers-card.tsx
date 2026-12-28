@@ -3,11 +3,12 @@ import {
 	assignmentStatusLabels,
 	assignmentStatusVariants,
 } from "@/features/reviews/labels";
+import { isAssignmentOverdue } from "@/features/workflow/guards";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { SectionCard } from "@/shared/ui/section-card";
-import { type EditorAssignment, isOverdue } from "./availability";
+import type { EditorAssignment } from "./availability";
 
 interface ReviewersCardProps {
 	currentRoundAssignments: EditorAssignment[];
@@ -48,7 +49,7 @@ export function ReviewersCard({
 					</div>
 					<div className="space-y-2">
 						{currentRoundAssignments.map((assignment) => {
-							const overdue = isOverdue(assignment.deadline, assignment.status);
+							const overdue = isAssignmentOverdue(assignment);
 							return (
 								<div
 									className="flex items-start justify-between gap-2 rounded-lg border p-3"

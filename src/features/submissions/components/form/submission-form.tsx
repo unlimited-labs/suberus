@@ -6,9 +6,11 @@ import {
 	IconTags,
 } from "@tabler/icons-react";
 import { ExtractionOverlay } from "@/features/extraction/components/extraction-overlay";
+import type { SubmissionLimits } from "@/features/settings/types";
 import type { AvailableTrack } from "@/features/submissions/types";
 import { Form } from "@/shared/components/composable/form";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
+import { useUnsavedGuard } from "@/shared/hooks/use-unsaved-guard";
 import { Button } from "@/shared/ui/button";
 import { Field, FieldError } from "@/shared/ui/field";
 import {
@@ -20,6 +22,7 @@ import {
 } from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
 import { AuthorsSection } from "./authors-section";
+import type { CurrentFile } from "./current-file-card";
 import { FileUploadSection } from "./file-upload-section";
 import { useSubmissionForm } from "./hooks/use-submission-form";
 import { KeywordsInput } from "./keywords-input";
@@ -27,7 +30,6 @@ import { SubmissionContentSection } from "./submission-content-section";
 import type {
 	ActiveSubmissionType,
 	SubmissionFormData,
-	ValidationSettings,
 } from "./submission-form-types";
 import { SubmissionProgressSidebar } from "./submission-progress-sidebar";
 import { SubmissionTypeSelector } from "./submission-type-selector";
@@ -39,12 +41,12 @@ interface SubmissionFormProps {
 	onSaveDraft?: (data: SubmissionFormData) => Promise<void>;
 	initialData?: Partial<SubmissionFormData>;
 	typeConfigs: ActiveSubmissionType[];
-	validationSettings: ValidationSettings;
+	validationSettings: SubmissionLimits;
 	guidelines?: string;
 	extractionEnabled?: boolean;
 	availableTracks: AvailableTrack[];
-	/** A file is already attached server-side (editing a FILE draft) — relaxes the file requirement. */
-	hasExistingFile?: boolean;
+	/** Already attached server-side (editing a FILE draft) — relaxes the file requirement. */
+	currentFile?: CurrentFile | null;
 }
 
 export function SubmissionForm(props: SubmissionFormProps) {
@@ -54,6 +56,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
 		typeConfigs,
 		validationSettings,
 		extractionEnabled,
+		currentFile,
 	} = props;
 	const {
 		form,
@@ -75,6 +78,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
 		isSavingDraft,
 		saveDraft,
 	} = useSubmissionForm(props);
+	useUnsavedGuard(() => form.state.isDirty);
 
 	return (
 		<div className="mx-auto w-full max-w-7xl">
@@ -116,10 +120,13 @@ export function SubmissionForm(props: SubmissionFormProps) {
 											<FileUploadSection
 												accept={acceptString}
 												allowedExtensions={allowedExtensions}
+												currentFile={currentFile}
 												maxSize={maxFileSizeMb}
+												meta={field.state.meta}
 												onChange={(file) =>
 													handleFileWithExtraction(file, field.handleChange)
 												}
+												submissionAttempts={submissionAttempts}
 												value={field.state.value}
 											/>
 										)}
@@ -133,6 +140,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
 								acceptString={acceptString}
 								allowedExtensions={allowedExtensions}
 								contentSchema={contentSchema}
+								currentFile={currentFile}
 								extractionEnabled={extractionEnabled}
 								form={form}
 								isFileFormat={isFileFormat}

@@ -1,5 +1,5 @@
-import type { SubmissionEvent } from "@/features/workflow";
 import type {
+	EditorDecisionType,
 	ReviewDecision,
 	SubmissionStatus,
 } from "@/generated/prisma/enums";
@@ -164,18 +164,18 @@ export const todoSortRank = {
 export const statusChangeOptions: {
 	value: SubmissionStatus;
 	label: string;
-	eventType: SubmissionEvent["type"];
+	decision: EditorDecisionType;
 }[] = [
-	{ value: "ACCEPTED", label: "Accepted", eventType: "EDITOR_ACCEPT" },
+	{ value: "ACCEPTED", label: "Accepted", decision: "ACCEPT" },
 	{
 		value: "CONDITIONALLY_ACCEPTED",
 		label: "Conditionally Accepted",
-		eventType: "EDITOR_CONDITIONAL",
+		decision: "CONDITIONALLY_ACCEPT",
 	},
 	{
 		value: "REVISE_REQUIRED",
 		label: "Revision Required",
-		eventType: "EDITOR_REVISE",
+		decision: "REVISE_AND_RESUBMIT",
 	},
-	{ value: "REJECTED", label: "Rejected", eventType: "EDITOR_REJECT" },
+	{ value: "REJECTED", label: "Rejected", decision: "REJECT" },
 ];

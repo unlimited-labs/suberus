@@ -65,6 +65,7 @@ import { SurveyQuestionsTab } from "@/features/survey/components/admin/survey-qu
 import { allTracksQueryOptions } from "@/features/tracks/api/admin-tracks";
 import { TracksTab } from "@/features/tracks/components/admin/tracks-tab";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { ensureLoaded } from "@/shared/lib/ensure-loaded";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 
 const searchSchema = z.object({
@@ -79,122 +80,62 @@ export const Route = createFileRoute("/_app/admin/_layout/settings/")({
 	validateSearch: searchSchema,
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.query({
-				...conferenceSettingsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...submissionTypesConfigQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...submissionValidationSettingsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...paymentInstructionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...brandingSettingsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...allTracksQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...reviewerUsersQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...reminderSettingsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...emailTemplatesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("SUBMISSION_GUIDELINES"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("REVIEW_GUIDELINES"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...emailFooterQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSurveyQuestionsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("TOS_CONTENT"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("PROGRAM_BADGES"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("PROGRAM_FOOTER_HTML"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("INVITATION_VALIDITY_HOURS"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("BILLING_DETAILS"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...adminSettingQueryOptions("FEE_ENABLED"),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...feeTypesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...feeCurrencyQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...financesEnabledQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...financesVatRatesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...extractionAdminSettingsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...llmHealthQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...pdfApiHealthQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...allRoomsQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...allProgramTracksQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
-				...documentSigningQueryOptions(),
-				staleTime: "static",
-			}),
+			ensureLoaded(context.queryClient, conferenceSettingsQueryOptions()),
+			ensureLoaded(context.queryClient, submissionTypesConfigQueryOptions()),
+			ensureLoaded(
+				context.queryClient,
+				submissionValidationSettingsQueryOptions(),
+			),
+			ensureLoaded(context.queryClient, paymentInstructionsQueryOptions()),
+			ensureLoaded(context.queryClient, brandingSettingsQueryOptions()),
+			ensureLoaded(context.queryClient, allTracksQueryOptions()),
+			ensureLoaded(context.queryClient, reviewerUsersQueryOptions()),
+			ensureLoaded(context.queryClient, reminderSettingsQueryOptions()),
+			ensureLoaded(context.queryClient, emailTemplatesQueryOptions()),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("SUBMISSION_GUIDELINES"),
+			),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("REVIEW_GUIDELINES"),
+			),
+			ensureLoaded(context.queryClient, emailFooterQueryOptions()),
+			ensureLoaded(context.queryClient, adminSurveyQuestionsQueryOptions()),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("TOS_CONTENT"),
+			),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("PROGRAM_BADGES"),
+			),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("PROGRAM_FOOTER_HTML"),
+			),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("INVITATION_VALIDITY_HOURS"),
+			),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("BILLING_DETAILS"),
+			),
+			ensureLoaded(
+				context.queryClient,
+				adminSettingQueryOptions("FEE_ENABLED"),
+			),
+			ensureLoaded(context.queryClient, feeTypesQueryOptions()),
+			ensureLoaded(context.queryClient, feeCurrencyQueryOptions()),
+			ensureLoaded(context.queryClient, financesEnabledQueryOptions()),
+			ensureLoaded(context.queryClient, financesVatRatesQueryOptions()),
+			ensureLoaded(context.queryClient, extractionAdminSettingsQueryOptions()),
+			ensureLoaded(context.queryClient, llmHealthQueryOptions()),
+			ensureLoaded(context.queryClient, pdfApiHealthQueryOptions()),
+			ensureLoaded(context.queryClient, allRoomsQueryOptions()),
+			ensureLoaded(context.queryClient, allProgramTracksQueryOptions()),
+			ensureLoaded(context.queryClient, documentSigningQueryOptions()),
 		]);
 	},
 	component: AdminSettingsPage,

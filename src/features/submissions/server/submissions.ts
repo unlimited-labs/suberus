@@ -1,4 +1,3 @@
-import latinize from "latinize";
 import { z } from "zod";
 import { env } from "@/env";
 import {
@@ -6,133 +5,43 @@ import {
 	logActivityTx,
 } from "@/features/activity-log/server/activity-log";
 import { activityDetail } from "@/features/activity-log/types";
-import { assignReviewer } from "@/features/reviews/server/assignments";
 import { reviewAttachmentName } from "@/features/reviews/server/blind-file";
 import { getSetting } from "@/features/settings/server/settings";
-import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
-import type { CreateSubmissionInput } from "@/features/submissions/validations";
 import {
-	executeSubmissionTransition,
-	getCaretakerEditor,
-} from "@/features/workflow/server/workflow";
-import type { Prisma } from "@/generated/prisma/client";
+	SUBMISSION_TYPE_TO_KEY,
+	type SubmissionTypeConfig,
+} from "@/features/settings/types";
+import type { CreateSubmissionInput } from "@/features/submissions/validations";
+import { isBeforeDecision } from "@/features/workflow/guards";
+import { replaceSubmissionAuthors } from "@/features/workflow/server/submission-authors";
+import { executeSubmissionTransition } from "@/features/workflow/server/workflow";
+import type { EditorDecision, Prisma } from "@/generated/prisma/client";
 import type {
 	EditorDecisionType,
 	SubmissionType,
 } from "@/generated/prisma/enums";
 import { SubmissionStatus } from "@/generated/prisma/enums";
 import { logger } from "@/logger.ts";
+import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
+import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import type { Author } from "@/shared/types/author";
+import {
+	describeIssues,
+	validateSubmissionInput,
+} from "./submission-validation";
 
 interface CreateSubmissionResult {
 	id: string;
 	success: boolean;
 }
 
-function normalizeName(firstName: string, lastName: string): string {
-	return `${latinize(firstName)} ${latinize(lastName)}`
-		.trim()
-		.toLowerCase()
-		.replace(/\s+/g, " ");
-}
-
-/**
- * Replace a submission's canonical authors (delete + recreate), repoint
- * `presenterId`, and link co-authors to verified user accounts. Shared by create,
- * draft edit and revision resubmit; the clear-and-delete pair is a no-op on a
- * freshly created submission. Affiliations are upserted dedupe-by-name and
- * sequentially to avoid an intra-transaction race on the unique constraint.
- * Caller MUST run this inside a transaction.
- */
-async function replaceSubmissionAuthors(
-	tx: Prisma.TransactionClient,
-	submissionId: string,
-	authorsInput: Author[],
-) {
-	const uniqueAffiliationNames = Array.from(
-		new Set(
-			authorsInput.flatMap((a) => (a.affiliationId ? [] : [a.affiliationName])),
-		),
-	);
-	const affiliationByName = new Map<string, string>();
-	for (const name of uniqueAffiliationNames) {
-		const affiliation = await tx.affiliation.upsert({
-			where: { name },
-			update: {},
-			create: { name },
-		});
-		affiliationByName.set(name, affiliation.id);
-	}
-	const authorAffiliations = authorsInput.map((a) => {
-		if (a.affiliationId) return a.affiliationId;
-		const id = affiliationByName.get(a.affiliationName);
-		if (!id) {
-			throw new Error(`Affiliation upsert missing for "${a.affiliationName}"`);
-		}
-		return id;
-	});
-
-	// Clear presenter reference before deleting authors (FK constraint)
-	await tx.submission.update({
-		where: { id: submissionId },
-		data: { presenterId: null },
-	});
-
-	await tx.submissionAuthor.deleteMany({ where: { submissionId } });
-
-	const authors = await Promise.all(
-		authorsInput.map(async (author, index) =>
-			tx.submissionAuthor.create({
-				data: {
-					submissionId,
-					firstName: author.firstName,
-					lastName: author.lastName,
-					email: author.email,
-					affiliationId: authorAffiliations[index],
-					orderIndex: index,
-					isPresenter: author.isPresenter,
-				},
-			}),
-		),
-	);
-
-	const presenter = authors.find((a) => a.isPresenter);
-	if (presenter) {
-		await tx.submission.update({
-			where: { id: submissionId },
-			data: { presenterId: presenter.id },
-		});
-	}
-
-	const coAuthorEmails = authorsInput.map((a) => a.email);
-	const matchedUsers = await tx.user.findMany({
-		where: {
-			email: { in: coAuthorEmails, mode: "insensitive" },
-			emailVerified: true,
-		},
-		select: { id: true, email: true },
-	});
-	for (const matchedUser of matchedUsers) {
-		await tx.submissionAuthor.updateMany({
-			where: {
-				submissionId,
-				email: { equals: matchedUser.email, mode: "insensitive" },
-				userId: null,
-			},
-			data: { userId: matchedUser.id },
-		});
-	}
-
-	return { authors, matchedUsers };
-}
-
 /**
  * Replace a submission's canonical keywords (delete + upsert). Returns the
  * canonical, de-duplicated keyword names. Caller MUST run inside a transaction.
  */
-async function replaceSubmissionKeywords(
+export async function replaceSubmissionKeywords(
 	tx: Prisma.TransactionClient,
 	submissionId: string,
 	keywords: string[],
@@ -168,7 +77,7 @@ async function replaceSubmissionKeywords(
  * Snapshots are immutable; affiliation and presenter are denormalized so later
  * renames/repointing never rewrite history. Caller MUST run inside a transaction.
  */
-async function writeVersionSnapshot(
+export async function writeVersionSnapshot(
 	tx: Prisma.TransactionClient,
 	versionId: string,
 	authors: Author[],
@@ -190,6 +99,33 @@ async function writeVersionSnapshot(
 	if (keywordNames.length > 0) {
 		await tx.submissionVersionKeyword.createMany({
 			data: keywordNames.map((name) => ({ versionId, name })),
+		});
+	}
+}
+
+async function notifySubmissionReceived(submissionId: string): Promise<void> {
+	const [submission, contactEmail] = await Promise.all([
+		prisma.submission.findUniqueOrThrow({
+			where: { id: submissionId },
+			select: { title: true, authors: { orderBy: { orderIndex: "asc" } } },
+		}),
+		getSetting("CONTACT_EMAIL"),
+	]);
+	const presenter = submission.authors.find((a) => a.isPresenter);
+	if (presenter) {
+		void sendEmail("SUBMISSION_RECEIVED", presenter.email, {
+			authorName: `${presenter.firstName} ${presenter.lastName}`,
+			submissionTitle: submission.title,
+			submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
+		});
+	}
+	if (contactEmail) {
+		void sendEmail("NEW_SUBMISSION_NOTIFY", contactEmail, {
+			submissionTitle: submission.title,
+			authors: submission.authors
+				.map((a) => `${a.firstName} ${a.lastName}`)
+				.join(", "),
+			submissionUrl: `${env.APP_BASE_URL}/admin/submissions/${submissionId}`,
 		});
 	}
 }
@@ -228,48 +164,12 @@ export async function createNewSubmission(
 			data: { currentVersionId: version.id },
 		});
 
-		const { authors, matchedUsers } = await replaceSubmissionAuthors(
-			tx,
-			submission.id,
-			data.authors,
-		);
+		await replaceSubmissionAuthors(tx, submission.id, data.authors);
 		const keywordNames = await replaceSubmissionKeywords(
 			tx,
 			submission.id,
 			data.keywords,
 		);
-		const matchedEmails = new Set(
-			matchedUsers.map((u) => u.email.toLowerCase()),
-		);
-
-		// Fallback: link the submitter's own author row even when they entered a
-		// different email than their account. Match by latinized name and ONLY
-		// when exactly one still-unlinked author matches (avoid namesakes). Safe
-		// because we link to the known submitter id — grants no extra access.
-		const submitterAlreadyLinked = matchedUsers.some((u) => u.id === userId);
-		if (!submitterAlreadyLinked) {
-			const submitter = await tx.user.findUnique({
-				where: { id: userId },
-				select: { firstName: true, lastName: true },
-			});
-			const target = normalizeName(
-				submitter?.firstName ?? "",
-				submitter?.lastName ?? "",
-			);
-			if (target) {
-				const candidates = authors.filter(
-					(a) =>
-						!matchedEmails.has(a.email.toLowerCase()) &&
-						normalizeName(a.firstName, a.lastName) === target,
-				);
-				if (candidates.length === 1) {
-					await tx.submissionAuthor.update({
-						where: { id: candidates[0].id },
-						data: { userId },
-					});
-				}
-			}
-		}
 
 		await writeVersionSnapshot(tx, version.id, data.authors, keywordNames);
 
@@ -287,27 +187,7 @@ export async function createNewSubmission(
 		return submission;
 	});
 
-	if (!isDraft) {
-		const presenter = data.authors.find((a) => a.isPresenter);
-		if (presenter) {
-			void sendEmail("SUBMISSION_RECEIVED", presenter.email, {
-				authorName: `${presenter.firstName} ${presenter.lastName}`,
-				submissionTitle: data.title,
-				submissionUrl: `${env.APP_BASE_URL}/submissions/${submission.id}`,
-			});
-		}
-		const contactEmail = await getSetting("CONTACT_EMAIL");
-		if (contactEmail) {
-			const allAuthors = data.authors
-				.map((a) => `${a.firstName} ${a.lastName}`)
-				.join(", ");
-			void sendEmail("NEW_SUBMISSION_NOTIFY", contactEmail, {
-				submissionTitle: data.title,
-				authors: allAuthors,
-				submissionUrl: `${env.APP_BASE_URL}/admin/submissions/${submission.id}`,
-			});
-		}
-	}
+	if (!isDraft) await notifySubmissionReceived(submission.id);
 
 	logger.info(
 		`[submission] created ${submission.id} type=${data.type}${isDraft ? " (draft)" : ""}`,
@@ -339,6 +219,7 @@ export interface UserSubmissionAuthor {
 /** The activity-log detail fields this view reads; everything else is ignored. */
 const activityDetailSchema = z.object({
 	isDraft: z.boolean().optional(),
+	fromStatus: z.enum(SubmissionStatus).optional(),
 	toStatus: z.enum(SubmissionStatus).optional(),
 });
 
@@ -377,14 +258,6 @@ export interface UserSubmissionDecision {
 	createdAt: Date;
 }
 
-export interface UserSubmissionFile {
-	id: string;
-	fileName: string;
-	originalName: string;
-	mimeType: string;
-	size: number;
-}
-
 export interface UserSubmissionVersion {
 	id: string;
 	submissionId: string;
@@ -394,7 +267,7 @@ export interface UserSubmissionVersion {
 	comment: string | null;
 	authors: UserSubmissionAuthor[];
 	keywords: string[];
-	file: UserSubmissionFile | null;
+	file: FileSummary | null;
 	createdAt: Date;
 }
 
@@ -402,14 +275,28 @@ export interface SubmissionDetail {
 	submission: UserSubmission & {
 		content: string;
 		acknowledgment: string | null;
+		trackId: string | null;
 		authors: UserSubmissionAuthor[];
 		keywords: string[];
 	};
+	/** Upload rules of the submission's own type, active or not: switching a type off closes only new submissions. */
+	typeConfig: SubmissionTypeConfig;
 	statusHistory: UserSubmissionStatusHistory[];
 	reviews: UserSubmissionReview[];
 	decision: UserSubmissionDecision | null;
 	versions: UserSubmissionVersion[];
 }
+
+export const authorSnapshotQuery = {
+	select: {
+		firstName: true,
+		lastName: true,
+		email: true,
+		affiliation: true,
+		isPresenter: true,
+	},
+	orderBy: { orderIndex: "asc" },
+} as const;
 
 /** Where clause for submissions accessible by a user (owned or co-authored).
  * INVITED placeholders belong to the programme, never to their owning admin. */
@@ -442,6 +329,50 @@ export async function getSubmissionsForUser(
 		updatedAt: s.updatedAt,
 		role: s.userId === userId ? ("author" as const) : ("coauthor" as const),
 	}));
+}
+
+const STATUS_AFTER_DECISION = {
+	ACCEPT: "ACCEPTED",
+	CONDITIONALLY_ACCEPT: "CONDITIONALLY_ACCEPTED",
+	REVISE_AND_RESUBMIT: "REVISE_REQUIRED",
+	REJECT: "REJECTED",
+} satisfies Record<EditorDecisionType, SubmissionStatus>;
+
+/** An override or a later decision by reviewers leaves the editor's old record in place. */
+function standingDecision(
+	submission: { status: SubmissionStatus; currentRound: number },
+	latest: EditorDecision | undefined,
+): UserSubmissionDecision | null {
+	if (
+		!latest ||
+		latest.round !== submission.currentRound ||
+		STATUS_AFTER_DECISION[latest.decision] !== submission.status
+	) {
+		return null;
+	}
+	return {
+		id: latest.id,
+		submissionId: latest.submissionId,
+		decision: latest.decision,
+		letterToAuthor: latest.letterToAuthor,
+		createdAt: latest.createdAt,
+	};
+}
+
+/** A withdrawal decides nothing: what was hidden before it stays hidden. */
+function isRoundDecided(
+	status: SubmissionStatus,
+	activityLog: { detail: unknown }[],
+): boolean {
+	if (status !== "WITHDRAWN") return !isBeforeDecision(status);
+	return activityLog.some(({ detail }) => {
+		const { data } = activityDetailSchema.safeParse(detail);
+		return (
+			data?.toStatus === "WITHDRAWN" &&
+			!!data.fromStatus &&
+			!isBeforeDecision(data.fromStatus)
+		);
+	});
 }
 
 export async function getSubmissionById(
@@ -488,15 +419,9 @@ export async function getSubmissionById(
 			versions: {
 				include: {
 					file: {
-						select: {
-							id: true,
-							fileName: true,
-							originalName: true,
-							mimeType: true,
-							size: true,
-						},
+						select: fileSummarySelect,
 					},
-					authorsSnapshot: { orderBy: { orderIndex: "asc" } },
+					authorsSnapshot: authorSnapshotQuery,
 					keywordsSnapshot: true,
 				},
 				orderBy: { version: "asc" },
@@ -551,36 +476,28 @@ export async function getSubmissionById(
 	const config = await getSetting(configKey);
 	const isOpenReview = config.reviewMode === "OPEN";
 
-	// Hide current-round reviews during active review phase — authors see reviews only after decision
-	const activeReviewStatuses: SubmissionStatus[] = [
-		"UNDER_REVIEW",
-		"REVIEWS_COMPLETE",
-		"AWAITING_DECISION",
-	];
-	const hideCurrentRound = activeReviewStatuses.includes(submission.status);
-
+	const showCurrentRound = isRoundDecided(
+		submission.status,
+		submission.activityLog,
+	);
 	const visibleReviews = submission.reviews.filter(
-		(r) => !hideCurrentRound || r.round < submission.currentRound,
+		(r) => showCurrentRound || r.round < submission.currentRound,
 	);
 
-	const visibleReviewIds = visibleReviews.map((r) => r.id);
-	const reviewAttachments =
-		visibleReviewIds.length > 0
-			? await prisma.file.findMany({
-					where: {
-						entityType: "REVIEW",
-						entityId: { in: visibleReviewIds },
-						type: "REVIEW_ATTACHMENT",
-					},
-					select: {
-						id: true,
-						entityId: true,
-						fileName: true,
-						originalName: true,
-						size: true,
-					},
-				})
-			: [];
+	const reviewAttachments = await prisma.file.findMany({
+		where: {
+			entityType: "REVIEW",
+			entityId: { in: visibleReviews.map((r) => r.id) },
+			type: "REVIEW_ATTACHMENT",
+		},
+		select: {
+			id: true,
+			entityId: true,
+			fileName: true,
+			originalName: true,
+			size: true,
+		},
+	});
 	const attachmentByReviewId = new Map(
 		reviewAttachments.map((a) => [a.entityId, a]),
 	);
@@ -594,8 +511,7 @@ export async function getSubmissionById(
 			submissionId: r.submissionId,
 			round: r.round,
 			reviewerName: isOpenReview
-				? `${r.reviewer.firstName ?? ""} ${r.reviewer.lastName ?? ""}`.trim() ||
-					`Reviewer ${index + 1}`
+				? personName(r.reviewer) || `Reviewer ${index + 1}`
 				: `Reviewer ${index + 1}`,
 			scores: config.enableScoring ? reviewScores : null,
 			comments: r.comments,
@@ -615,16 +531,7 @@ export async function getSubmissionById(
 		};
 	});
 
-	const latestDecision = submission.editorDecisions[0];
-	const decision: UserSubmissionDecision | null = latestDecision
-		? {
-				id: latestDecision.id,
-				submissionId: latestDecision.submissionId,
-				decision: latestDecision.decision,
-				letterToAuthor: latestDecision.letterToAuthor,
-				createdAt: latestDecision.createdAt,
-			}
-		: null;
+	const decision = standingDecision(submission, submission.editorDecisions[0]);
 
 	const versions: UserSubmissionVersion[] = submission.versions.map((v) => ({
 		id: v.id,
@@ -634,29 +541,12 @@ export async function getSubmissionById(
 		content: v.content,
 		comment: v.comment,
 		// Per-version frozen snapshot; fall back to current for legacy rows
-		authors:
-			v.authorsSnapshot.length > 0
-				? v.authorsSnapshot.map((a) => ({
-						firstName: a.firstName,
-						lastName: a.lastName,
-						email: a.email,
-						affiliation: a.affiliation,
-						isPresenter: a.isPresenter,
-					}))
-				: authors,
+		authors: v.authorsSnapshot.length > 0 ? v.authorsSnapshot : authors,
 		keywords:
 			v.keywordsSnapshot.length > 0
 				? v.keywordsSnapshot.map((k) => k.name)
 				: keywords,
-		file: v.file
-			? {
-					id: v.file.id,
-					fileName: v.file.fileName,
-					originalName: v.file.originalName,
-					mimeType: v.file.mimeType,
-					size: v.file.size,
-				}
-			: null,
+		file: v.file,
 		createdAt: v.createdAt,
 	}));
 
@@ -672,239 +562,17 @@ export async function getSubmissionById(
 			updatedAt: submission.updatedAt,
 			content: submission.currentVersion?.content ?? submission.content,
 			acknowledgment: submission.acknowledgment,
+			trackId: submission.trackId,
 			authors,
 			keywords,
 			role: submission.userId === userId ? "author" : "coauthor",
 		},
+		typeConfig: config,
 		statusHistory,
 		reviews,
 		decision,
 		versions,
 	};
-}
-
-export interface ResubmitSubmissionInput {
-	title: string;
-	content: string;
-	comment?: string;
-	authors: Author[];
-	keywords: string[];
-}
-
-/** Resubmit a submission (creates new version, transitions REVISE_REQUIRED → RESUBMITTED) */
-export async function resubmitSubmission(
-	submissionId: string,
-	userId: string,
-	data: ResubmitSubmissionInput,
-): Promise<{ success: boolean; versionNumber: number; error?: string }> {
-	const submission = await prisma.submission.findFirst({
-		where: { id: submissionId, userId },
-		include: { currentVersion: true },
-	});
-
-	if (!submission) {
-		return { success: false, versionNumber: 0, error: "Submission not found" };
-	}
-
-	const nextVersion = (submission.currentVersion?.version ?? 0) + 1;
-	const nextRound = submission.currentRound + 1;
-
-	const version = await prisma.$transaction(async (tx) => {
-		// Row lock prevents concurrent resubmissions (TOCTOU)
-		const [locked] = await tx.$queryRawUnsafe<Array<{ status: string }>>(
-			'SELECT "status" FROM "submissions" WHERE "id" = $1 FOR UPDATE',
-			submissionId,
-		);
-		if (locked?.status !== "REVISE_REQUIRED") {
-			return null;
-		}
-
-		const version = await tx.submissionVersion.create({
-			data: {
-				submissionId,
-				version: nextVersion,
-				title: data.title,
-				content: data.content,
-				comment: data.comment,
-			},
-		});
-
-		await tx.submission.update({
-			where: { id: submissionId },
-			data: {
-				status: "RESUBMITTED",
-				currentRound: nextRound,
-				title: data.title,
-				content: data.content,
-				currentVersionId: version.id,
-			},
-		});
-
-		await replaceSubmissionAuthors(tx, submissionId, data.authors);
-		const keywordNames = await replaceSubmissionKeywords(
-			tx,
-			submissionId,
-			data.keywords,
-		);
-		await writeVersionSnapshot(tx, version.id, data.authors, keywordNames);
-
-		await logActivityTx(tx, {
-			type: "SUBMISSION_RESUBMITTED",
-			submissionId,
-			performedBy: userId,
-			detail: activityDetail("SUBMISSION_RESUBMITTED", {
-				fromStatus: "REVISE_REQUIRED",
-				toStatus: "RESUBMITTED",
-				round: nextRound,
-				event: "RESUBMIT",
-				reason: data.comment || "Author resubmitted revised version",
-			}),
-		});
-
-		return version;
-	});
-
-	if (!version) {
-		return {
-			success: false,
-			versionNumber: 0,
-			error: "Submission is not in REVISE_REQUIRED status",
-		};
-	}
-
-	const previousAssignments = await prisma.reviewAssignment.findMany({
-		where: {
-			submissionId,
-			round: submission.currentRound, // previous round (before increment)
-			status: { notIn: ["CANCELLED"] },
-		},
-		select: { reviewerId: true, assignedBy: true },
-	});
-
-	for (const prev of previousAssignments) {
-		if (!prev.assignedBy) continue;
-		await assignReviewer(submissionId, prev.reviewerId, prev.assignedBy);
-	}
-
-	const caretaker = await getCaretakerEditor(submissionId);
-	if (caretaker) {
-		const presenter = await prisma.submissionAuthor.findFirst({
-			where: { submissionId, isPresenter: true },
-		});
-
-		void sendEmail("REVISION_RECEIVED", caretaker.email, {
-			submissionTitle: data.title,
-			authorName: presenter
-				? `${presenter.firstName} ${presenter.lastName}`
-				: "Author",
-			versionNumber: String(version.version),
-			submissionUrl: `${env.APP_BASE_URL}/admin/submissions/${submissionId}`,
-		});
-	}
-
-	logger.info(`[submission] resubmitted ${submissionId} v${version.version}`);
-
-	return { success: true, versionNumber: version.version };
-}
-
-/**
- * Submit a revised version while CONDITIONALLY_ACCEPTED (camera-ready / minor revisions).
- * Creates a new version WITHOUT incrementing the round, reassigning reviewers, or starting a
- * new review round — the status stays CONDITIONALLY_ACCEPTED until an editor confirms conditions.
- */
-export async function submitConditionalRevision(
-	submissionId: string,
-	userId: string,
-	data: ResubmitSubmissionInput,
-): Promise<{ success: boolean; versionNumber: number; error?: string }> {
-	const submission = await prisma.submission.findFirst({
-		where: { id: submissionId, userId },
-		include: { currentVersion: true },
-	});
-
-	if (!submission) {
-		return { success: false, versionNumber: 0, error: "Submission not found" };
-	}
-
-	const nextVersion = (submission.currentVersion?.version ?? 0) + 1;
-
-	const version = await prisma.$transaction(async (tx) => {
-		const [locked] = await tx.$queryRawUnsafe<Array<{ status: string }>>(
-			'SELECT "status" FROM "submissions" WHERE "id" = $1 FOR UPDATE',
-			submissionId,
-		);
-		if (locked?.status !== "CONDITIONALLY_ACCEPTED") {
-			return null;
-		}
-
-		const version = await tx.submissionVersion.create({
-			data: {
-				submissionId,
-				version: nextVersion,
-				title: data.title,
-				content: data.content,
-				comment: data.comment,
-			},
-		});
-
-		await tx.submission.update({
-			where: { id: submissionId },
-			data: {
-				title: data.title,
-				content: data.content,
-				currentVersionId: version.id,
-			},
-		});
-
-		await replaceSubmissionAuthors(tx, submissionId, data.authors);
-		const keywordNames = await replaceSubmissionKeywords(
-			tx,
-			submissionId,
-			data.keywords,
-		);
-		await writeVersionSnapshot(tx, version.id, data.authors, keywordNames);
-
-		await logActivityTx(tx, {
-			type: "SUBMISSION_REVISION_UPLOADED",
-			submissionId,
-			performedBy: userId,
-			detail: activityDetail("SUBMISSION_REVISION_UPLOADED", {
-				version: nextVersion,
-			}),
-		});
-
-		return version;
-	});
-
-	if (!version) {
-		return {
-			success: false,
-			versionNumber: 0,
-			error: "Submission is not in CONDITIONALLY_ACCEPTED status",
-		};
-	}
-
-	const caretaker = await getCaretakerEditor(submissionId);
-	if (caretaker) {
-		const presenter = await prisma.submissionAuthor.findFirst({
-			where: { submissionId, isPresenter: true },
-		});
-
-		void sendEmail("REVISION_RECEIVED", caretaker.email, {
-			submissionTitle: data.title,
-			authorName: presenter
-				? `${presenter.firstName} ${presenter.lastName}`
-				: "Author",
-			versionNumber: String(version.version),
-			submissionUrl: `${env.APP_BASE_URL}/admin/submissions/${submissionId}`,
-		});
-	}
-
-	logger.info(
-		`[submission] conditional revision ${submissionId} v${version.version}`,
-	);
-
-	return { success: true, versionNumber: version.version };
 }
 
 /** Update a draft submission (DRAFT or SUBMITTED status) */
@@ -1051,15 +719,33 @@ export async function checkSubmissionLimit(
 		: null;
 }
 
+/** What binds an author but not an organizer acting for one. */
+async function checkAuthorMaySubmit(
+	userId: string,
+	type: SubmissionType,
+): Promise<string | null> {
+	const { isActive } = await getSetting(SUBMISSION_TYPE_TO_KEY[type]);
+	return isActive
+		? checkSubmissionLimit(userId, type)
+		: "This submission type no longer accepts new submissions. Change the type or contact the organizers.";
+}
+
 export async function submitDraft(
 	submissionId: string,
 	userId: string,
-	options: { enforceLimit?: boolean; performedById?: string } = {},
+	options: { onBehalf?: boolean; performedById?: string } = {},
 ): Promise<{ success: boolean; error?: string }> {
-	const { enforceLimit = true, performedById = userId } = options;
+	const { onBehalf = false, performedById = userId } = options;
 	const submission = await prisma.submission.findFirst({
 		where: { id: submissionId, userId },
-		include: { currentVersion: { select: { fileId: true } } },
+		include: {
+			currentVersion: { select: { fileId: true } },
+			authors: {
+				orderBy: { orderIndex: "asc" },
+				include: { affiliation: { select: { name: true } } },
+			},
+			keywords: { select: { keyword: { select: { name: true } } } },
+		},
 	});
 
 	if (!submission) {
@@ -1070,17 +756,35 @@ export async function submitDraft(
 		return { success: false, error: "Submission is not a draft" };
 	}
 
-	if (enforceLimit) {
-		const limitError = await checkSubmissionLimit(userId, submission.type);
-		if (limitError) {
-			return { success: false, error: limitError };
-		}
+	if (!onBehalf) {
+		const refusal = await checkAuthorMaySubmit(userId, submission.type);
+		if (refusal) return { success: false, error: refusal };
 	}
 
 	// FILE submissions must have a file attached before they can be submitted.
 	const config = await getSetting(SUBMISSION_TYPE_TO_KEY[submission.type]);
 	if (config.contentFormat === "FILE" && !submission.currentVersion?.fileId) {
 		return { success: false, error: "A file is required before submitting." };
+	}
+
+	// A draft may be saved half-filled, so this is the last look before review.
+	const incomplete = await validateSubmissionInput({
+		type: submission.type,
+		title: submission.title,
+		content: submission.content,
+		acknowledgment: submission.acknowledgment,
+		authors: submission.authors.map((a) => ({
+			...a,
+			affiliationName: a.affiliation?.name ?? "",
+		})),
+		keywords: submission.keywords.map((k) => k.keyword.name),
+		trackId: submission.trackId,
+	});
+	if (incomplete) {
+		return {
+			success: false,
+			error: `Complete the draft before submitting: ${describeIssues(incomplete)}`,
+		};
 	}
 
 	const result = await executeSubmissionTransition(
@@ -1102,33 +806,7 @@ export async function submitDraft(
 
 	logger.info(`[submission] submitted draft ${submissionId}`);
 
-	const presenter = await prisma.submissionAuthor.findFirst({
-		where: { submissionId, isPresenter: true },
-	});
-	if (presenter) {
-		void sendEmail("SUBMISSION_RECEIVED", presenter.email, {
-			authorName: `${presenter.firstName} ${presenter.lastName}`,
-			submissionTitle: submission.title,
-			submissionUrl: `${env.APP_BASE_URL}/submissions/${submissionId}`,
-		});
-	}
-
-	const contactEmail = await getSetting("CONTACT_EMAIL");
-	if (contactEmail) {
-		const allAuthors = await prisma.submissionAuthor.findMany({
-			where: { submissionId },
-			orderBy: { orderIndex: "asc" },
-			select: { firstName: true, lastName: true },
-		});
-		const authorsStr = allAuthors
-			.map((a) => `${a.firstName} ${a.lastName}`)
-			.join(", ");
-		void sendEmail("NEW_SUBMISSION_NOTIFY", contactEmail, {
-			submissionTitle: submission.title,
-			authors: authorsStr,
-			submissionUrl: `${env.APP_BASE_URL}/admin/submissions/${submissionId}`,
-		});
-	}
+	await notifySubmissionReceived(submissionId);
 
 	return { success: true };
 }

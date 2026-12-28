@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SubmissionLimits } from "@/features/settings/types";
 import { authorListSchema } from "@/shared/lib/author-schema";
 
 /**
@@ -134,17 +135,7 @@ export const adminSubmissionsListInput = z.object({
 	skip: z.number().int().min(0).optional(),
 });
 
-export interface ValidationLimits {
-	minTitleLength: number;
-	maxTitleLength: number;
-	minAbstractLength: number;
-	maxAbstractLength: number;
-	minKeywords: number;
-	maxKeywords: number;
-	enableKeywords: boolean;
-}
-
-export const DEFAULT_VALIDATION_LIMITS: ValidationLimits = {
+export const DEFAULT_VALIDATION_LIMITS: SubmissionLimits = {
 	minTitleLength: 10,
 	maxTitleLength: 200,
 	minAbstractLength: 500,
@@ -154,7 +145,7 @@ export const DEFAULT_VALIDATION_LIMITS: ValidationLimits = {
 	enableKeywords: true,
 };
 
-export function createDynamicSubmissionSchema(limits: ValidationLimits) {
+export function createDynamicSubmissionSchema(limits: SubmissionLimits) {
 	const keywordSchema = z
 		.string()
 		.min(1, "Keyword cannot be empty")

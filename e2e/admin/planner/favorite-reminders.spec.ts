@@ -6,6 +6,7 @@ import {
 	createSubmission,
 	setSchedulePublished,
 } from "../../helpers/test-db";
+import { SubmissionStatus } from "../../../src/generated/prisma/enums";
 
 test.describe.serial("Favorite reminders", () => {
 	test.beforeEach(resetPlannerProgramDefaults);
@@ -22,6 +23,7 @@ test.describe.serial("Favorite reminders", () => {
 		const submission = await createSubmission({
 			testRunId,
 			title: "Reminder Talk",
+			status: SubmissionStatus.ACCEPTED,
 			content: "Abstract body for the reminder talk.",
 			authorData: { firstName: "Grace", lastName: "Hopper" },
 			keywords: ["scheduling"],

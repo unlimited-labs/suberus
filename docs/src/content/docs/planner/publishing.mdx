@@ -10,7 +10,7 @@ import { Aside, Steps, CardGrid, LinkCard } from '@astrojs/starlight/components'
 
 When the schedule is ready, **publish** it to make the public program available. A
 pre-publish check warns you about clashes and gaps first, and you can choose to share
-the program with **admins only** before going fully public.
+the program with **admins and editors only** before going fully public.
 
 <Aside type="note" title="Where to find it">
 The **Publish** button in the planner header. Once published, the program is public
@@ -31,7 +31,8 @@ Once the ICCMS schedule looks right, take it live:
    **[planner grid](/planner/manual-scheduling/)** — e.g. add a chair to a flagged
    session — or proceed anyway.
 
-3. *(Optional)* Click **Publish draft** first to show the program to **admins only**
+3. *(Optional)* Click **Publish draft** first to show the program to **admins and
+   editors only**
    while you finish — it stays off the public page.
 
 4. Flip the **Make the program public** switch — going public is visible to
@@ -49,8 +50,8 @@ Once the ICCMS schedule looks right, take it live:
 
 | State | Who sees the program | How to get there |
 |---|---|---|
-| **Draft** | Only you, in the planner. | The default before publishing. |
-| **Draft published** | Admins only (visible in their menu, not public). | **Publish draft** in the dialog. |
+| **Draft** | Admins and editors, in the planner. | The default before publishing. |
+| **Draft published** | Admins and editors, at `/program` (visible in their menu, not public). | **Publish draft** in the dialog. |
 | **Published** | Everyone, at `/program`. | Flip the switch, then **Publish**. |
 
 In *Draft published*, the public program page shows a **Draft preview** banner at the
@@ -59,25 +60,26 @@ top so staff can tell at a glance that attendees cannot see it yet.
 Publishing is reversible: **Unpublish** returns the program to *Draft* and hides it
 from everyone.
 
-While the program is *Published*, **[Clear plan](/planner/manual-scheduling/)** is
-disabled — you have to **Unpublish** first, so a live public program cannot be
-wiped in one click.
+While the program is *Published*, **[Clear plan](/planner/manual-scheduling/)** and
+applying an **[autoplan](/planner/autoplanner/)** are disabled — you have to **Unpublish** first, so a live public program cannot be
+wiped or rearranged in one click.
 
 ## Pre-publish issue checks
 
 The dialog runs these checks and lists anything it finds. They **warn but never
-block** — *Publish anyway* is always available.
+block** — *Publish anyway* is always available. If the check itself cannot run, the
+dialog says so and offers **Try again**.
 
 | Check | What it means | How to fix |
 |---|---|---|
 | **Session without chair** | A session has no assigned chair. | Add a chair in the session editor (up to 3). |
-| **Presentations exceed session duration** | The talks total more than the session's length. | Trim durations, add slots, or move a talk out. |
+| **Presentations exceed session duration** | The talks total more than the session's length. | Trim durations, add slots, or use **Move to session** on a talk. |
 | **Room double-booked** | Two sessions overlap in the same room. | Move one to another room or time. |
 | **Chair in overlapping sessions** | A chair is booked for two sessions at once. | Reassign one session's chair or reschedule. |
 | **Co-author double-booked** | Two talks that share an author are scheduled within the **[Author conflict buffer](/planner/setup/)** of each other (in different sessions). | Reschedule one talk so their times are further apart. |
 | **Presenter in parallel sessions** | A presenter is presenting in two sessions that run at the same time, so they can't sit through either. | Move one talk to a non-overlapping session. |
 | **Non-accepted submission in program** | A scheduled talk isn't an accepted submission. | Remove it, or finalise its decision. |
-| **Session outside conference dates** | A session falls outside the conference start/end. | Move it within range, or adjust the dates on **[Conference](/settings/conference/)**. |
+| **Outside conference dates** | A session, break, or event starts on a day outside the conference start/end. The public program lists conference days only, so attendees would not see it. | Move it within range, or adjust the dates on **[Conference](/settings/conference/)**. |
 
 ![Publish dialog flagging a co-author double-booked across two parallel sessions](../../../assets/screenshots/54-planner-coauthor-conflict.png)
 
@@ -128,8 +130,6 @@ Every presentation is **clickable** — for anyone, signed in or not:
   contact details (at registration or later in **Profile › Contact & Invoice
   Information**). Everyone else — including co-authors without a user account —
   shows name and affiliation only.
-
-  🖼️ [Screenshot placeholder: author view in the presentation preview dialog]
 - The same setting adds a **Participants** link to the program header, visible only to
   signed-in participants. It opens `/program/participants` — the full list of
   participants with a paid fee, with a **search box** over names and affiliations.
@@ -138,13 +138,14 @@ Every presentation is **clickable** — for anyone, signed in or not:
   listed as plain text, name
   and affiliation only. Anonymous visitors are sent to the sign-in page, signed-in
   non-participants back to the program.
-
-  🖼️ [Screenshot placeholder: participant list]
 - If the editor has uploaded a **camera-ready PDF** for a talk whose submission type
   uses the **File upload** content format (see
   [Camera-ready files](/managing/submissions/#camera-ready-files)), the dialog shows an
   **Abstract** button. The download is public. Text-format types show the abstract text
   in the dialog instead and get no button.
+- A **cancelled** talk, and one whose submission is no longer accepted (withdrawn or
+  rejected after scheduling), keeps its title and authors on the program. Its abstract,
+  acknowledgment, keywords and PDF are hidden.
 - **Signed-in** visitors additionally get an **Add to favourites** toggle. Favourited
   talks show a **star** next to their title on the program. Favourites are saved per
   user and persist across visits.
@@ -170,13 +171,13 @@ keyed to the submission, not to its slot in the program.
 
 | Behaviour | Detail |
 |---|---|
-| **When it works** | Only once the program is **published** and the talk is **scheduled**, has a camera-ready PDF, and its submission type uses the **File upload** content format. |
+| **When it works** | Only once the program is **published** and the talk is **scheduled**, accepted and not cancelled, has a camera-ready PDF, and its submission type uses the **File upload** content format. |
 | **Before that** | The link returns **404** — the same response as a number that does not exist, so nothing about unpublished submissions leaks. |
 | **Who can use it** | Anyone. No sign-in, opens the PDF directly. |
 
 ### Generating QR codes
 
-**Configuration › Program › QR Codes** turns those short links into printable QR
+**Settings › Program › QR Codes** turns those short links into printable QR
 codes — one per scheduled talk, plus one for the public program page.
 
 <Steps>
@@ -190,8 +191,6 @@ codes — one per scheduled talk, plus one for the public program page.
 3. Click **Program page QR** for a single QR pointing at the public program page.
 
 </Steps>
-
-🖼️ [Screenshot placeholder: Configuration › Program › QR Codes panel]
 
 | Field | Detail |
 |---|---|
@@ -268,7 +267,7 @@ favourited talk starts — even with the program tab closed.
 
 <Steps>
 
-1. As an admin, set the **lead time** in **Configuration › Program › Planner**,
+1. As an admin, set the **lead time** in **Settings › Program › Planner**,
    field **Favourite reminder lead time** (default **5** minutes, 1–120), then click
    **Save**. This controls how long before a talk the push is sent.
 
@@ -290,9 +289,10 @@ hidden and no reminders are sent.
 | Behaviour | Detail |
 |---|---|
 | **Who** | Signed-in attendees who favourited a talk and enabled Notifications. |
-| **When** | About *lead-time* minutes before the talk's computed start, while **Published**. |
+| **When** | About *lead-time* minutes before the talk's computed start, while **Published**. The notification names the start time in the **[Conference Timezone](/settings/conference/)**. A phone that was offline gets it only if it reconnects before the talk starts. |
+| **Cancelled talks** | No reminder is sent. |
 | **Once** | One reminder per favourite; a talk moved to a *later* slot after its reminder won't re-alert. |
-| **Lead time** | Admin-set in **Configuration › Program › Planner** (default 5 min). |
+| **Lead time** | Admin-set in **Settings › Program › Planner** (default 5 min). |
 
 ![User menu with the Notifications toggle on /program](../../../assets/screenshots/51-program-notifications-toggle.png)
 
