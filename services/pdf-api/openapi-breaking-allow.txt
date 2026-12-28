@@ -1,0 +1,4 @@
+POST /v1/bundle the `file` request property `format` changed from `none` to `binary`
+POST /v1/doctags the `file` request property `format` changed from `none` to `binary`
+POST /v1/json the `file` request property `format` changed from `none` to `binary`
+POST /v1/markdown the `file` request property `format` changed from `none` to `binary`

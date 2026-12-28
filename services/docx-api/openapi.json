@@ -5,6 +5,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -19,6 +20,7 @@
         "properties": {
           "p12": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "P12",
             "type": "string"
           },
@@ -38,6 +40,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -52,6 +55,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -76,6 +80,7 @@
           },
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           },
@@ -86,6 +91,7 @@
           },
           "p12": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "P12",
             "type": "string"
           },
@@ -126,6 +132,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }

@@ -1,0 +1,7 @@
+POST /v1/ast the `file` request property `format` changed from `none` to `binary`
+POST /v1/inspect-cert the `p12` request property `format` changed from `none` to `binary`
+POST /v1/normalize the `file` request property `format` changed from `none` to `binary`
+POST /v1/render-pdf the `file` request property `format` changed from `none` to `binary`
+POST /v1/sign-pdf the `file` request property `format` changed from `none` to `binary`
+POST /v1/sign-pdf the `p12` request property `format` changed from `none` to `binary`
+POST /v1/verify-pdf the `file` request property `format` changed from `none` to `binary`
