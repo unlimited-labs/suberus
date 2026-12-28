@@ -1,4 +1,4 @@
-import type { Job, PgBoss } from "pg-boss";
+import type { JobWithMetadata, PgBoss } from "pg-boss";
 import {
 	type ExtractionConfig,
 	type ExtractionResult,
@@ -12,6 +12,7 @@ import {
 	failJob,
 	setJobStage,
 } from "@/shared/server/job-progress";
+import { isLastAttempt } from "@/shared/server/queue";
 import { deleteFile, getFileBuffer } from "@/shared/server/storage";
 
 export interface ExtractionJobData {
@@ -24,14 +25,16 @@ export interface ExtractionJobData {
 	ai: boolean;
 }
 
-async function handleExtraction(jobs: Job<ExtractionJobData>[]): Promise<void> {
+export async function handleExtraction(
+	jobs: JobWithMetadata<ExtractionJobData>[],
+): Promise<void> {
 	for (const job of jobs) {
 		await processExtractionJob(job);
 	}
 }
 
 async function processExtractionJob(
-	job: Job<ExtractionJobData>,
+	job: JobWithMetadata<ExtractionJobData>,
 ): Promise<ExtractionResult> {
 	const { jobId, storageKey, fileName, fileExt, heuristic, ai } = job.data;
 	// Route on the validated content type, not the (forgeable) file name.
@@ -61,15 +64,15 @@ async function processExtractionJob(
 		const message =
 			error instanceof Error ? error.message : "Unknown extraction error";
 		logger.error(`[extraction-worker] ${jobId}: ${message}`);
-		await failJob(jobId, clientSafeMessage(error));
+		if (isLastAttempt(job)) await failJob(jobId, clientSafeMessage(error));
 		throw error;
 	}
 }
 
 export async function registerExtractionWorker(boss: PgBoss): Promise<void> {
-	await boss.work<ExtractionJobData>(
+	await boss.work(
 		"extraction",
-		{ localConcurrency: 2 },
+		{ localConcurrency: 2, includeMetadata: true },
 		handleExtraction,
 	);
 }
