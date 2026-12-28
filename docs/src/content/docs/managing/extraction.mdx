@@ -20,7 +20,9 @@ tab (engines + health indicators). Service health is also summarised on the
 </Aside>
 
 <Aside type="caution">
-Extraction works on **DOCX uploads only** — PDFs are not auto-extracted.
+**DOCX** files work with both engines. **PDF** files are read only when AI-assisted
+extraction is on: the PDF API turns the file into text, and its opening (up to the
+abstract) goes to the language model configured for your instance.
 </Aside>
 
 ![Submission created from a DOCX upload](../../../assets/screenshots/26-managing-extraction-status.png)
@@ -31,13 +33,14 @@ Extraction works on **DOCX uploads only** — PDFs are not auto-extracted.
   background.
 - The result pre-fills the form; the author reviews and corrects before submitting.
 - Two engines can be used (configured in Settings): **structure-based** (instant)
-  and **AI-assisted** (slower, used as a fallback for low-confidence results).
+  and **AI-assisted** (slower; the only one for PDFs, and for DOCX a fallback for
+  low-confidence results when both are on).
 
 ## Keeping it healthy
 
 | Check | Where | What to do |
 |---|---|---|
-| **PDF API** (structure engine) | Dashboard › System health / Submissions config | If red, ensure the PDF API service is running. |
+| **PDF API** (AI engine, PDF files) | Dashboard › System health / Submissions config | If red, ensure the PDF API service is running. Until then PDF uploads end with *Extraction failed* and authors fill the form in by hand; DOCX files still work. |
 | **LLM** (AI engine) — red | Dashboard › System health / Submissions config | Service unreachable. Configure `LLM_API_URL` and ensure the service is running; AI extraction stays disabled. |
 | **LLM** (AI engine) — yellow | Dashboard › System health / Submissions config | Service is reachable but the configured model (`LLM_MODEL` / `LLM_EMBEDDING_MODEL`) is not reported by the API. Correct the model name to one shown in the indicator's available-models list; AI extraction stays disabled until then. |
 
