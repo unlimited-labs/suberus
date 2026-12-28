@@ -1,5 +1,5 @@
--- The job queue is not in the backup, so nothing would ever pick these rows up. Back to
--- draft, not re-queued: the lost server may have sent them after the backup was made.
+-- Run after restoring a backup, before the app starts. Back to draft, not re-queued:
+-- the lost server may have sent these after the backup was made, or their job is gone.
 DO $$
 DECLARE
   campaigns int;

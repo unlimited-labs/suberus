@@ -62,6 +62,16 @@ The app is served at **http://localhost:3001**; the first visit opens `/install`
 
 The optional services (document extraction, DOCX comparison and PDF generation, autoplan) start with `docker compose up -d`, which builds large images. Then uncomment their `*_API_URL` lines in `.env`.
 
+## Backups
+
+Suberus does not back itself up. Include these three in the backup of your server:
+
+1. **The PostgreSQL database**, as a dump (`pg_dump`), not a copy of the files of a running server.
+2. **The storage bucket** with uploaded files (`S3_BUCKET`). Copy it after the dump, so that every file the dump mentions is there.
+3. **The instance `.env`.** It holds `AUTH_SECRET`; without it the stored signing certificate cannot be read and links already mailed stop working.
+
+After restoring the database, and before starting the app, run `psql -d <database> -f scripts/release-queued-work.sql`. It returns scheduled campaigns and announcements to draft, so they are not sent twice.
+
 ## Trusted by
 
 Conferences and institutions running on Suberus:

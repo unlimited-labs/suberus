@@ -5,7 +5,7 @@ import { createUser } from "./fixtures";
 
 const release = () =>
 	prisma.$executeRawUnsafe(
-		readFileSync("scripts/backup/release-queued-work.sql", "utf8"),
+		readFileSync("scripts/release-queued-work.sql", "utf8"),
 	);
 
 it("gives work whose queued job is gone back to the organizer", async () => {
