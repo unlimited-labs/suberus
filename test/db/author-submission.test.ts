@@ -2,12 +2,13 @@ import { expect, it } from "vitest";
 import { DEFAULT_FULL_PAPER_CONFIG } from "@/features/settings/defaults";
 import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
 import { getSubmissionById } from "@/features/submissions/server/submissions";
+import { withdrawSubmission } from "@/features/workflow/server/workflow";
 import type {
 	EditorDecisionType,
 	SubmissionStatus,
 } from "@/generated/prisma/enums";
 import { prisma } from "@/shared/server/db.server";
-import { createSubmission, createUser } from "./fixtures";
+import { addCompletedReview, createSubmission, createUser } from "./fixtures";
 
 it("gives the author's edit form the chosen track, which its save writes back", async () => {
 	const author = await createUser();
@@ -71,5 +72,28 @@ it.each<[string, EditorDecisionType, SubmissionStatus, number, boolean]>([
 		expect((await getSubmissionById(id, author.id))?.decision?.decision).toBe(
 			shown ? decision : undefined,
 		);
+	},
+);
+
+it.each<[SubmissionStatus, boolean]>([
+	["SUBMITTED", false],
+	["RESUBMITTED", false],
+	["UNDER_REVIEW", false],
+	["REVIEWS_COMPLETE", false],
+	["AWAITING_DECISION", false],
+	["CONDITIONALLY_ACCEPTED", true],
+	["ACCEPTED", true],
+])(
+	"the author of a work in %s sees its current review: %s, also after withdrawing it",
+	async (status, shown) => {
+		const author = await createUser();
+		const { id } = await createSubmission(author.id, { status });
+		await addCompletedReview(id, "ACCEPT");
+		const seen = async () =>
+			(await getSubmissionById(id, author.id))?.reviews.length;
+
+		expect(await seen()).toBe(shown ? 1 : 0);
+		await withdrawSubmission(id, author.id);
+		expect(await seen()).toBe(shown ? 1 : 0);
 	},
 );

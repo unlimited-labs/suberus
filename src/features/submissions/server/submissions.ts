@@ -12,6 +12,7 @@ import {
 	type SubmissionTypeConfig,
 } from "@/features/settings/types";
 import type { CreateSubmissionInput } from "@/features/submissions/validations";
+import { isBeforeDecision } from "@/features/workflow/guards";
 import { replaceSubmissionAuthors } from "@/features/workflow/server/submission-authors";
 import { executeSubmissionTransition } from "@/features/workflow/server/workflow";
 import type { EditorDecision, Prisma } from "@/generated/prisma/client";
@@ -217,6 +218,7 @@ export interface UserSubmissionAuthor {
 /** The activity-log detail fields this view reads; everything else is ignored. */
 const activityDetailSchema = z.object({
 	isDraft: z.boolean().optional(),
+	fromStatus: z.enum(SubmissionStatus).optional(),
 	toStatus: z.enum(SubmissionStatus).optional(),
 });
 
@@ -359,6 +361,22 @@ function standingDecision(
 	};
 }
 
+/** A withdrawal decides nothing: what was hidden before it stays hidden. */
+function isRoundDecided(
+	status: SubmissionStatus,
+	activityLog: { detail: unknown }[],
+): boolean {
+	if (status !== "WITHDRAWN") return !isBeforeDecision(status);
+	return activityLog.some(({ detail }) => {
+		const { data } = activityDetailSchema.safeParse(detail);
+		return (
+			data?.toStatus === "WITHDRAWN" &&
+			!!data.fromStatus &&
+			!isBeforeDecision(data.fromStatus)
+		);
+	});
+}
+
 export async function getSubmissionById(
 	submissionId: string,
 	userId: string,
@@ -460,36 +478,28 @@ export async function getSubmissionById(
 	const config = await getSetting(configKey);
 	const isOpenReview = config.reviewMode === "OPEN";
 
-	// Hide current-round reviews during active review phase — authors see reviews only after decision
-	const activeReviewStatuses: SubmissionStatus[] = [
-		"UNDER_REVIEW",
-		"REVIEWS_COMPLETE",
-		"AWAITING_DECISION",
-	];
-	const hideCurrentRound = activeReviewStatuses.includes(submission.status);
-
+	const showCurrentRound = isRoundDecided(
+		submission.status,
+		submission.activityLog,
+	);
 	const visibleReviews = submission.reviews.filter(
-		(r) => !hideCurrentRound || r.round < submission.currentRound,
+		(r) => showCurrentRound || r.round < submission.currentRound,
 	);
 
-	const visibleReviewIds = visibleReviews.map((r) => r.id);
-	const reviewAttachments =
-		visibleReviewIds.length > 0
-			? await prisma.file.findMany({
-					where: {
-						entityType: "REVIEW",
-						entityId: { in: visibleReviewIds },
-						type: "REVIEW_ATTACHMENT",
-					},
-					select: {
-						id: true,
-						entityId: true,
-						fileName: true,
-						originalName: true,
-						size: true,
-					},
-				})
-			: [];
+	const reviewAttachments = await prisma.file.findMany({
+		where: {
+			entityType: "REVIEW",
+			entityId: { in: visibleReviews.map((r) => r.id) },
+			type: "REVIEW_ATTACHMENT",
+		},
+		select: {
+			id: true,
+			entityId: true,
+			fileName: true,
+			originalName: true,
+			size: true,
+		},
+	});
 	const attachmentByReviewId = new Map(
 		reviewAttachments.map((a) => [a.entityId, a]),
 	);
