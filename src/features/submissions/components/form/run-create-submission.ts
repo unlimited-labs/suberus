@@ -15,7 +15,7 @@ function getCreateSubmissionErrorMessage(cause: unknown): string {
 	);
 }
 
-function submissionResultErrorMessage(result: {
+export function submissionResultErrorMessage(result: {
 	error?: string;
 	issues?: { message: string }[];
 }): string {

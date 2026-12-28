@@ -25,7 +25,7 @@ export interface RevisionRequest {
 	keywords: string[];
 }
 
-function toFormAuthors(authors: UserSubmissionAuthor[]): Author[] {
+export function toFormAuthors(authors: UserSubmissionAuthor[]): Author[] {
 	return authors.map((a) => ({
 		firstName: a.firstName,
 		lastName: a.lastName,
