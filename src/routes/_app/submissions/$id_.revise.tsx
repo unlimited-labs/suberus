@@ -11,10 +11,7 @@ import { useState } from "react";
 import { extractionSettingsQueryOptions } from "@/features/extraction/api/extraction";
 import { ExtractionOverlay } from "@/features/extraction/components/extraction-overlay";
 import { useDocumentExtraction } from "@/features/extraction/hooks/use-document-extraction";
-import {
-	activeSubmissionTypesQueryOptions,
-	submissionValidationQueryOptions,
-} from "@/features/settings/api/settings";
+import { submissionValidationQueryOptions } from "@/features/settings/api/settings";
 import { submissionDetailQueryOptions } from "@/features/submissions/api/submissions";
 import { AuthorsSection } from "@/features/submissions/components/form/authors-section";
 import { CurrentFileCard } from "@/features/submissions/components/form/current-file-card";
@@ -43,10 +40,6 @@ export const Route = createFileRoute("/_app/submissions/$id_/revise")({
 				staleTime: "static",
 			}),
 			context.queryClient.query({
-				...activeSubmissionTypesQueryOptions(),
-				staleTime: "static",
-			}),
-			context.queryClient.query({
 				...submissionValidationQueryOptions(),
 				staleTime: "static",
 			}),
@@ -62,9 +55,6 @@ export const Route = createFileRoute("/_app/submissions/$id_/revise")({
 function ReviseSubmissionPage() {
 	const { id } = Route.useParams();
 	const { data } = useSuspenseQuery(submissionDetailQueryOptions(id));
-	const { data: typeConfigs } = useSuspenseQuery(
-		activeSubmissionTypesQueryOptions(),
-	);
 	const { data: validationSettings } = useSuspenseQuery(
 		submissionValidationQueryOptions(),
 	);
@@ -72,7 +62,7 @@ function ReviseSubmissionPage() {
 		extractionSettingsQueryOptions(),
 	);
 
-	const view = prepareRevisionView(data, typeConfigs, {
+	const view = prepareRevisionView(data, {
 		enableKeywords: validationSettings.enableKeywords,
 		maxKeywords: validationSettings.maxKeywords,
 		extractionEnabled: extractionSettings.enabled,

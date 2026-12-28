@@ -8,7 +8,6 @@ import {
 	isRevisableSubmission,
 	prepareRevisionView,
 	type RevisionFormData,
-	resolveIsFileFormat,
 	revisionReady,
 } from "./revise-helpers";
 
@@ -22,21 +21,6 @@ describe("canReviseSubmission", () => {
 		for (const s of ["SUBMITTED", "UNDER_REVIEW", "ACCEPTED", "REJECTED"]) {
 			expect(canReviseSubmission(s)).toBe(false);
 		}
-	});
-});
-
-describe("resolveIsFileFormat", () => {
-	it("is true only for FILE content format", () => {
-		expect(resolveIsFileFormat({ config: { contentFormat: "FILE" } })).toBe(
-			true,
-		);
-		expect(resolveIsFileFormat({ config: { contentFormat: "TEXT" } })).toBe(
-			false,
-		);
-	});
-
-	it("defaults to TEXT (not file) when type config is missing", () => {
-		expect(resolveIsFileFormat(undefined)).toBe(false);
 	});
 });
 
@@ -185,8 +169,12 @@ const v1Author = {
 const v2Author = { ...v1Author, lastName: "Vo" };
 
 const detail = {
+	typeConfig: {
+		contentFormat: "FILE",
+		allowedExtensions: ["pdf"],
+		maxFileSizeMb: 25,
+	},
 	submission: {
-		type: "PAPER",
 		status: "REVISE_REQUIRED",
 		title: "Sub title",
 		content: "Sub content",
@@ -220,18 +208,9 @@ const settings = {
 	extractionEnabled: true,
 };
 
-const fileType = {
-	type: "PAPER",
-	config: {
-		contentFormat: "FILE",
-		allowedExtensions: ["pdf"],
-		maxFileSizeMb: 25,
-	},
-};
-
 describe("prepareRevisionView", () => {
 	it("seeds from the current version (incl. author/keyword snapshot) and resolves file-format settings", () => {
-		const view = prepareRevisionView(detail, [fileType], settings);
+		const view = prepareRevisionView(detail, settings);
 		expect(view).toEqual({
 			isConditional: false,
 			isFileFormat: true,
@@ -257,18 +236,14 @@ describe("prepareRevisionView", () => {
 		});
 	});
 
-	it("falls back to the submission and TEXT format when type/version absent", () => {
+	it("falls back to the submission when its version is absent", () => {
 		const view = prepareRevisionView(
 			{ ...detail, submission: { ...detail.submission, currentVersion: 9 } },
-			[],
 			settings,
 		);
 		expect(view.title).toBe("Sub title");
 		expect(view.content).toBe("Sub content");
 		expect(view.currentFile).toBeNull();
-		expect(view.isFileFormat).toBe(false);
-		expect(view.acceptString).toBe(FILE_ACCEPT_ATTRIBUTE);
-		expect(view.maxFileSize).toBe(10);
 		expect(view.authors).toEqual([
 			{
 				firstName: "Ann",
@@ -291,14 +266,13 @@ describe("prepareRevisionView", () => {
 					status: "CONDITIONALLY_ACCEPTED",
 				},
 			},
-			[fileType],
 			settings,
 		);
 		expect(view.isConditional).toBe(true);
 	});
 
 	it("returns safe defaults for null data", () => {
-		const view = prepareRevisionView(null, [], settings);
+		const view = prepareRevisionView(null, settings);
 		expect(view).toEqual({
 			isConditional: false,
 			isFileFormat: false,

@@ -69,12 +69,6 @@ export function revisionReady(title: string, authors: Author[]): boolean {
 	);
 }
 
-export function resolveIsFileFormat(
-	typeConfig: { config: { contentFormat: string } } | undefined,
-): boolean {
-	return (typeConfig?.config.contentFormat ?? "TEXT") === "FILE";
-}
-
 export function buildAcceptString(allowedExtensions: string[]): string {
 	return allowedExtensions.length > 0
 		? allowedExtensions.map((ext) => `.${ext}`).join(",")
@@ -95,18 +89,13 @@ export function buildRevisionRequest(
 	};
 }
 
-interface RevisionTypeConfig {
-	type: string;
-	config: {
+interface RevisionViewData {
+	typeConfig: {
 		contentFormat: string;
 		allowedExtensions: string[];
-		maxFileSizeMb?: number;
+		maxFileSizeMb: number;
 	};
-}
-
-interface RevisionViewData {
 	submission: {
-		type: string;
 		status: string;
 		title: string;
 		content: string;
@@ -165,30 +154,26 @@ function resolveRevisionSeed(
 }
 
 /**
- * Resolves everything the revision form renders from the submission detail and
- * type config: the seeded title/content/file/authors/keywords, the file-accept
- * attribute, max size (from the type config), the keyword/extraction settings,
- * and the conditional/file-format flags. Null-safe so it can run before the
+ * Resolves everything the revision form renders from the submission detail: the
+ * seeded title/content/file/authors/keywords, the file-accept attribute, max
+ * size (from the type config), the keyword/extraction settings, and the conditional/file-format flags. Null-safe so it can run before the
  * page's not-revisable guard.
  */
 export function prepareRevisionView(
 	data: RevisionViewData | null,
-	typeConfigs: RevisionTypeConfig[],
 	settings: RevisionViewSettings,
 ): RevisionView {
 	const submission = data?.submission;
-	const typeConfig = submission
-		? typeConfigs.find((t) => t.type === submission.type)
-		: undefined;
+	const typeConfig = data?.typeConfig;
 	const currentVersion = data?.versions.find(
 		(v) => v.version === submission?.currentVersion,
 	);
 
 	return {
 		isConditional: submission?.status === "CONDITIONALLY_ACCEPTED",
-		isFileFormat: resolveIsFileFormat(typeConfig),
-		acceptString: buildAcceptString(typeConfig?.config.allowedExtensions ?? []),
-		maxFileSize: typeConfig?.config.maxFileSizeMb ?? 10,
+		isFileFormat: typeConfig?.contentFormat === "FILE",
+		acceptString: buildAcceptString(typeConfig?.allowedExtensions ?? []),
+		maxFileSize: typeConfig?.maxFileSizeMb ?? 10,
 		...resolveRevisionSeed(currentVersion, submission),
 		enableKeywords: settings.enableKeywords,
 		maxKeywords: settings.maxKeywords,

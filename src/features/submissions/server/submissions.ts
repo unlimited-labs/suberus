@@ -7,7 +7,10 @@ import {
 import { activityDetail } from "@/features/activity-log/types";
 import { reviewAttachmentName } from "@/features/reviews/server/blind-file";
 import { getSetting } from "@/features/settings/server/settings";
-import { SUBMISSION_TYPE_TO_KEY } from "@/features/settings/types";
+import {
+	SUBMISSION_TYPE_TO_KEY,
+	type SubmissionTypeConfig,
+} from "@/features/settings/types";
 import type { CreateSubmissionInput } from "@/features/submissions/validations";
 import { replaceSubmissionAuthors } from "@/features/workflow/server/submission-authors";
 import { executeSubmissionTransition } from "@/features/workflow/server/workflow";
@@ -280,6 +283,11 @@ export interface SubmissionDetail {
 		authors: UserSubmissionAuthor[];
 		keywords: string[];
 	};
+	/** Upload rules of the submission's own type, active or not: switching a type off closes only new submissions. */
+	typeConfig: Pick<
+		SubmissionTypeConfig,
+		"contentFormat" | "allowedExtensions" | "maxFileSizeMb"
+	>;
 	statusHistory: UserSubmissionStatusHistory[];
 	reviews: UserSubmissionReview[];
 	decision: UserSubmissionDecision | null;
@@ -551,6 +559,11 @@ export async function getSubmissionById(
 			authors,
 			keywords,
 			role: submission.userId === userId ? "author" : "coauthor",
+		},
+		typeConfig: {
+			contentFormat: config.contentFormat,
+			allowedExtensions: config.allowedExtensions,
+			maxFileSizeMb: config.maxFileSizeMb,
 		},
 		statusHistory,
 		reviews,
