@@ -39,7 +39,7 @@ export function usePublishState() {
 				toast.success("Program published");
 			} else {
 				await publishScheduleDraftFn();
-				toast.success("Draft shared with admins");
+				toast.success("Draft shared with admins and editors");
 			}
 			invalidate();
 			setDialogOpen(false);

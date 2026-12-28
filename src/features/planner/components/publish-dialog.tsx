@@ -135,7 +135,8 @@ export function PublishDialog({
 										</Button>
 									</TooltipTrigger>
 									<TooltipContent>
-										Share with admins only (visible in their menu). Not public.
+										Share with admins and editors only (visible in their menu).
+										Not public.
 									</TooltipContent>
 								</Tooltip>
 							)}

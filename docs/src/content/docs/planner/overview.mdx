@@ -41,8 +41,8 @@ Each step below is a page in this section. Follow them in order the first time.
 3. *(Optional)* **[Auto-plan](/planner/autoplanner/)** — create empty sessions, then
    let the LLM group the abstracts and title them, and refine the result by hand.
 
-4. Clear anything the **Issues panel** flags (clashes, missing rooms, sessions
-   outside the conference dates).
+4. Clear anything the **Issues panel** flags (clashes, missing rooms). The check in
+   the **Publish** dialog covers more, for example items outside the conference dates.
 
 5. **[Publish](/planner/publishing/)** to put the program live at `/program`.
 
@@ -62,7 +62,8 @@ Each step below is a page in this section. Follow them in order the first time.
 ## Key concepts
 
 - **Session** — a block of presentations in one room. Its length is **slots ×
-  minutes-per-slot** (e.g. 4 × 20 min = 80 min).
+  minutes-per-slot** (e.g. 4 × 20 min = 80 min), or what you drew on the grid. The
+  session remembers its minutes-per-slot for talks added later.
 - **Untimed session** — a poster or lightning block: it has its own start and end,
   but the presentations inside share the whole window instead of getting
   individual times, and there is no capacity limit.
@@ -77,8 +78,8 @@ Each step below is a page in this section. Follow them in order the first time.
   pick at submission.
 - **Chairs** — up to **3** people who chair a session. A session with no chair is
   flagged (you can still publish).
-- **Publish states** — **Draft** (only you see it), **Draft published** (visible to
-  admins only), **Published** (public at `/program`).
+- **Publish states** — **Draft** (seen by admins and editors in the planner),
+  **Draft published** (also at `/program`, still admins and editors only), **Published** (public at `/program`).
 
 <Aside type="tip">
 The planner has a **mobile** layout too: a per-day list of sessions and a **Queue**

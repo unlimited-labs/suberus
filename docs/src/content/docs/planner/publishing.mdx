@@ -10,7 +10,7 @@ import { Aside, Steps, CardGrid, LinkCard } from '@astrojs/starlight/components'
 
 When the schedule is ready, **publish** it to make the public program available. A
 pre-publish check warns you about clashes and gaps first, and you can choose to share
-the program with **admins only** before going fully public.
+the program with **admins and editors only** before going fully public.
 
 <Aside type="note" title="Where to find it">
 The **Publish** button in the planner header. Once published, the program is public
@@ -31,7 +31,8 @@ Once the ICCMS schedule looks right, take it live:
    **[planner grid](/planner/manual-scheduling/)** — e.g. add a chair to a flagged
    session — or proceed anyway.
 
-3. *(Optional)* Click **Publish draft** first to show the program to **admins only**
+3. *(Optional)* Click **Publish draft** first to show the program to **admins and
+   editors only**
    while you finish — it stays off the public page.
 
 4. Flip the **Make the program public** switch — going public is visible to
@@ -49,8 +50,8 @@ Once the ICCMS schedule looks right, take it live:
 
 | State | Who sees the program | How to get there |
 |---|---|---|
-| **Draft** | Only you, in the planner. | The default before publishing. |
-| **Draft published** | Admins only (visible in their menu, not public). | **Publish draft** in the dialog. |
+| **Draft** | Admins and editors, in the planner. | The default before publishing. |
+| **Draft published** | Admins and editors, at `/program` (visible in their menu, not public). | **Publish draft** in the dialog. |
 | **Published** | Everyone, at `/program`. | Flip the switch, then **Publish**. |
 
 In *Draft published*, the public program page shows a **Draft preview** banner at the
@@ -180,7 +181,7 @@ keyed to the submission, not to its slot in the program.
 
 ### Generating QR codes
 
-**Configuration › Program › QR Codes** turns those short links into printable QR
+**Settings › Program › QR Codes** turns those short links into printable QR
 codes — one per scheduled talk, plus one for the public program page.
 
 <Steps>
@@ -195,7 +196,7 @@ codes — one per scheduled talk, plus one for the public program page.
 
 </Steps>
 
-🖼️ [Screenshot placeholder: Configuration › Program › QR Codes panel]
+🖼️ [Screenshot placeholder: Settings › Program › QR Codes panel]
 
 | Field | Detail |
 |---|---|
@@ -272,7 +273,7 @@ favourited talk starts — even with the program tab closed.
 
 <Steps>
 
-1. As an admin, set the **lead time** in **Configuration › Program › Planner**,
+1. As an admin, set the **lead time** in **Settings › Program › Planner**,
    field **Favourite reminder lead time** (default **5** minutes, 1–120), then click
    **Save**. This controls how long before a talk the push is sent.
 
@@ -297,7 +298,7 @@ hidden and no reminders are sent.
 | **When** | About *lead-time* minutes before the talk's computed start, while **Published**. The notification names the start time in the **[Conference Timezone](/settings/conference/)**. A phone that was offline gets it only if it reconnects before the talk starts. |
 | **Cancelled talks** | No reminder is sent. |
 | **Once** | One reminder per favourite; a talk moved to a *later* slot after its reminder won't re-alert. |
-| **Lead time** | Admin-set in **Configuration › Program › Planner** (default 5 min). |
+| **Lead time** | Admin-set in **Settings › Program › Planner** (default 5 min). |
 
 ![User menu with the Notifications toggle on /program](../../../assets/screenshots/51-program-notifications-toggle.png)
 
