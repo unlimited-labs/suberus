@@ -27,10 +27,6 @@ export function programQrUrl(baseUrl: string): string {
 	return normalizeBase(baseUrl) || `${appBase()}/program`;
 }
 
-export function defaultQrTargets() {
-	return { program: programQrUrl(""), talk: submissionQrUrl("", 42) };
-}
-
 export interface RenderedQr {
 	body: string | Uint8Array<ArrayBuffer>;
 	contentType: string;

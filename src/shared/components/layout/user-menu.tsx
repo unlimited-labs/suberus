@@ -62,9 +62,7 @@ export function UserMenu({ children, onSignOut }: UserMenuProps) {
 			>
 				<Avatar size="sm">
 					{user.image && <AvatarImage alt={displayName} src={user.image} />}
-					<AvatarFallback>
-						{initials(user) || "?"}
-					</AvatarFallback>
+					<AvatarFallback>{initials(user) || "?"}</AvatarFallback>
 				</Avatar>
 				<div className="flex-1 text-left">
 					<p className="text-sidebar-foreground text-sm font-medium">

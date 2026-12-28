@@ -28,7 +28,6 @@ import {
 	listTemplates,
 } from "@/features/documents/server/templates";
 import { attachUploadedDocument } from "@/features/documents/server/upload";
-import { issueDocumentUploadLink } from "@/features/documents/server/upload-link";
 import {
 	documentDeliverySchema,
 	uploadedDocumentMetaSchema,
@@ -152,13 +151,6 @@ export const importDocumentsZipFn = createServerFn({ method: "POST" })
 			...data.delivery,
 			createdById: context.user.id,
 		}),
-	);
-
-export const documentUploadLinkFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
-	.validator(uploadedDocumentMetaSchema)
-	.handler(({ data, context }) =>
-		issueDocumentUploadLink({ ...data, by: context.user.id }),
 	);
 
 export const previewBulkFn = createServerFn({ method: "POST" })
