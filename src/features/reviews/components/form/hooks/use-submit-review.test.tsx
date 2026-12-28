@@ -30,6 +30,8 @@ const review: ReviewFormData = {
 };
 const file = new File(["notes"], "notes.pdf");
 const onSubmitted = vi.fn(async () => {});
+const queryClient = new QueryClient();
+const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
 function submit() {
 	const { result } = renderHook(
@@ -41,7 +43,7 @@ function submit() {
 			}),
 		{
 			wrapper: ({ children }: { children: ReactNode }) => (
-				<QueryClientProvider client={new QueryClient()}>
+				<QueryClientProvider client={queryClient}>
 					{children}
 				</QueryClientProvider>
 			),
@@ -68,6 +70,7 @@ it("tells the reviewer when the request itself fails", async () => {
 		expect.stringContaining("Failed to submit review"),
 		{ description: "Network down" },
 	);
+	expect(invalidate).toHaveBeenCalledWith({ queryKey: ["assignment"] });
 	expect(uploadReviewAttachmentFn).not.toHaveBeenCalled();
 	expect(onSubmitted).not.toHaveBeenCalled();
 });

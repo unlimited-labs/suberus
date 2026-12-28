@@ -57,7 +57,11 @@ export function useSubmitReview({
 
 	const submit = async (data: ReviewFormData, file: File | null) => {
 		const reviewId = await send(data);
-		if (!reviewId) return;
+		if (!reviewId) {
+			// It may have been saved before the answer was lost; not awaited, offline it waits for the network.
+			void invalidateAssignment();
+			return;
+		}
 
 		let fileMissing = false;
 		if (file) {

@@ -12,6 +12,19 @@ export function canAssignReviewer(currentStatus: SubmissionStatus): boolean {
 	return validStatuses.includes(currentStatus);
 }
 
+const BEFORE_DECISION: readonly SubmissionStatus[] = [
+	"SUBMITTED",
+	"RESUBMITTED",
+	"UNDER_REVIEW",
+	"REVIEWS_COMPLETE",
+	"AWAITING_DECISION",
+];
+
+/** Submitted, and the current round has no decision yet. */
+export function isBeforeDecision(status: SubmissionStatus): boolean {
+	return BEFORE_DECISION.includes(status);
+}
+
 export function hasMinReviewers(assigned: number, required: number): boolean {
 	return assigned >= required;
 }

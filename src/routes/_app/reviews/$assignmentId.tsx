@@ -55,8 +55,14 @@ function ReviewFormPage() {
 		return <NotFoundState assignmentId={assignmentId} />;
 	}
 
-	const { assignment, submission, config, existingReview, existingAttachment } =
-		data;
+	const {
+		assignment,
+		submission,
+		config,
+		existingReview,
+		existingAttachment,
+		canAddAttachment,
+	} = data;
 	const isReadOnly = assignment.status === "COMPLETED";
 
 	return (
@@ -87,9 +93,10 @@ function ReviewFormPage() {
 						attachmentFileRef.current = file;
 					}}
 					onAttachmentUpload={
-						existingReview &&
-						((file) =>
-							addAttachment.mutate({ reviewId: existingReview.id, file }))
+						existingReview && canAddAttachment
+							? (file) =>
+									addAttachment.mutate({ reviewId: existingReview.id, file })
+							: undefined
 					}
 					onSubmit={(formData) => submit(formData, attachmentFileRef.current)}
 					readOnly={isReadOnly}
