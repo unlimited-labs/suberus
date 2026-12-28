@@ -89,7 +89,7 @@ it("assigns the whole selection when one of them was cancelled before", async ()
 
 	expect(
 		await bulkAssignReviewer([submission.id, next.id], reviewer.id, editor.id),
-	).toEqual({ assigned: 2, errors: [] });
+	).toEqual({ assigned: 2, failures: [] });
 });
 
 it("skips a submission deleted in the meantime and assigns the rest", async () => {
@@ -103,7 +103,11 @@ it("skips a submission deleted in the meantime and assigns the rest", async () =
 		),
 	).toEqual({
 		assigned: 1,
-		errors: [expect.stringContaining("Submission not found")],
+		failures: [
+			expect.objectContaining({
+				message: expect.stringContaining("Submission not found"),
+			}),
+		],
 	});
 });
 
