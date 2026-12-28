@@ -9,6 +9,7 @@
     "build:docker": "dotenv run -q -- tsx scripts/docker.ts",
     "preview": "node --env-file=.env .output/server/index.mjs",
     "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:live": "unbuffer pnpm test:e2e --reporter=line 2>&1 | tee /tmp/e2e-live.log",

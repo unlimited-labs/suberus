@@ -331,6 +331,7 @@
         "*.ts",
         "*.mjs",
         "e2e/**",
+        "test/**",
         "docs/**",
         "scripts/**",
         "prisma/**"
