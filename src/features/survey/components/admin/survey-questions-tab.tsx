@@ -37,13 +37,13 @@ import {
 	updateSurveyQuestionFn,
 } from "@/features/survey/api/survey";
 import type { SurveyQuestionFormValues } from "@/features/survey/validations";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
-import { SurveyQuestionDeleteDialog } from "./survey-question-delete-dialog";
 import { SurveyQuestionDialog } from "./survey-question-dialog";
 import {
 	AUDIENCE_LABELS,
@@ -422,8 +422,12 @@ export function SurveyQuestionsTab({
 				open={templateOpen}
 			/>
 
-			<SurveyQuestionDeleteDialog
-				isBusy={deletion.isPending}
+			<ConfirmDialog
+				busy={deletion.isPending}
+				description={
+					deleting &&
+					`Delete "${deleting.label}"? This also permanently removes every answer users have given to it. This cannot be undone.`
+				}
 				onConfirm={() => {
 					if (deleting) deletion.mutate(deleting.id);
 				}}
@@ -431,7 +435,7 @@ export function SurveyQuestionsTab({
 					if (!open) setDeleting(null);
 				}}
 				open={deleting !== null}
-				question={deleting}
+				title="Delete question"
 			/>
 		</div>
 	);

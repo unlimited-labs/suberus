@@ -28,20 +28,13 @@ import {
 	signingTimestampSchema,
 } from "@/features/settings/validations";
 import { Form } from "@/shared/components/composable/form";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { useAppForm } from "@/shared/hooks/use-app-form";
 import { useDateFormat } from "@/shared/hooks/use-date-format";
 import { isFieldErrorVisible } from "@/shared/hooks/use-field-error";
 import { getErrorMessage } from "@/shared/lib/error-message";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/shared/ui/dialog";
 import { FieldError } from "@/shared/ui/field";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -418,59 +411,42 @@ function CertificateSection({
 				</div>
 			</div>
 
-			<Dialog
-				onOpenChange={(o) => {
-					if (!working && !o) setConfirm(null);
+			<ConfirmDialog
+				busy={working}
+				busyLabel="Replacing..."
+				confirmLabel="Replace & re-sign"
+				confirmTestId="rotate-cert-confirm"
+				description={
+					<>
+						<span className="mb-2 block">
+							This invalidates verification of every document signed with the
+							current certificate — including copies participants have{" "}
+							<strong className="text-foreground">already downloaded</strong>,
+							which cannot be recalled.
+						</span>
+						<span className="block">
+							Documents still stored here will be{" "}
+							<strong className="text-foreground">
+								re-signed with the new certificate
+							</strong>{" "}
+							and the participants re-notified. Already-distributed copies stay
+							unverifiable until you re-share the re-issued ones.
+						</span>
+					</>
+				}
+				onConfirm={() =>
+					void (confirm === "generate"
+						? certForm.handleSubmit()
+						: uploadForm.handleSubmit())
+				}
+				onOpenChange={(open) => {
+					if (!open) setConfirm(null);
 				}}
 				open={confirm !== null}
-			>
-				<DialogContent data-testid="rotate-cert-dialog">
-					<DialogHeader>
-						<DialogTitle>Replace the signing certificate?</DialogTitle>
-						<DialogDescription asChild>
-							<div className="space-y-2">
-								<p>
-									This invalidates verification of every document signed with
-									the current certificate — including copies participants have{" "}
-									<strong className="text-foreground">
-										already downloaded
-									</strong>
-									, which cannot be recalled.
-								</p>
-								<p>
-									Documents still stored here will be{" "}
-									<strong className="text-foreground">
-										re-signed with the new certificate
-									</strong>{" "}
-									and the participants re-notified. Already-distributed copies
-									stay unverifiable until you re-share the re-issued ones.
-								</p>
-							</div>
-						</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button
-							disabled={working}
-							onClick={() => setConfirm(null)}
-							variant="outline"
-						>
-							Cancel
-						</Button>
-						<Button
-							data-testid="rotate-cert-confirm"
-							disabled={working}
-							onClick={() =>
-								void (confirm === "generate"
-									? certForm.handleSubmit()
-									: uploadForm.handleSubmit())
-							}
-						>
-							{working && <IconLoader2 className="mr-2 size-4 animate-spin" />}
-							Replace &amp; re-sign
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+				testId="rotate-cert-dialog"
+				title="Replace the signing certificate?"
+				variant="default"
+			/>
 		</SettingsSection>
 	);
 }

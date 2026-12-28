@@ -4,7 +4,7 @@ import {
 	deleteDocumentFn,
 	documentKeys,
 } from "@/features/documents/api/documents";
-import { ConfirmDeleteDialog } from "@/features/documents/components/confirm-delete-dialog";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 
 export function DocumentDeleteDialog({
 	documentId,
@@ -25,7 +25,7 @@ export function DocumentDeleteDialog({
 	});
 
 	return (
-		<ConfirmDeleteDialog
+		<ConfirmDialog
 			busy={deletion.isPending}
 			description="This removes the generated file. The participant will no longer see it."
 			onConfirm={() => {

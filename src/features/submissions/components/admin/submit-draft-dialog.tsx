@@ -6,16 +6,8 @@ import {
 	adminSubmitDraftFn,
 	editorSubmissionQueryOptions,
 } from "@/features/submissions/api/admin-submissions";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { orThrow } from "@/shared/lib/error-message";
-import { Button } from "@/shared/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/shared/ui/dialog";
 
 interface SubmitDraftDialogProps {
 	submissionId: string;
@@ -50,36 +42,29 @@ export function SubmitDraftDialog({
 	});
 
 	return (
-		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<IconSend className="size-5" />
-						Submit Draft
-					</DialogTitle>
-					<DialogDescription>
-						Send this draft into review on the author's behalf:
-					</DialogDescription>
-				</DialogHeader>
-				<div className="space-y-3 py-2">
-					<p className="font-medium">{submissionTitle}</p>
-					<p className="text-muted-foreground text-sm">
-						The presenting author receives the usual submission confirmation
-						e-mail. This cannot be undone.
-					</p>
-				</div>
-				<DialogFooter>
-					<Button onClick={() => onOpenChange(false)} variant="outline">
-						Cancel
-					</Button>
-					<Button
-						disabled={mutation.isPending}
-						onClick={() => mutation.mutate()}
-					>
-						{mutation.isPending ? "Submitting..." : "Submit Draft"}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+		<ConfirmDialog
+			busy={mutation.isPending}
+			busyLabel="Submitting..."
+			confirmLabel="Submit Draft"
+			description="Send this draft into review on the author's behalf:"
+			onConfirm={() => mutation.mutate()}
+			onOpenChange={onOpenChange}
+			open={open}
+			title={
+				<>
+					<IconSend className="size-5" />
+					Submit Draft
+				</>
+			}
+			variant="default"
+		>
+			<div className="space-y-3 py-2">
+				<p className="font-medium">{submissionTitle}</p>
+				<p className="text-muted-foreground text-sm">
+					The presenting author receives the usual submission confirmation
+					e-mail. This cannot be undone.
+				</p>
+			</div>
+		</ConfirmDialog>
 	);
 }

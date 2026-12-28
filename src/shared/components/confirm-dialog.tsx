@@ -9,25 +9,38 @@ import {
 	DialogTitle,
 } from "@/shared/ui/dialog";
 
-interface ConfirmDeleteDialogProps {
+interface ConfirmDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	title: ReactNode;
 	description: ReactNode;
 	confirmLabel?: string;
+	busyLabel?: string;
+	variant?: "destructive" | "default";
 	busy?: boolean;
+	confirmDisabled?: boolean;
+	testId?: string;
+	confirmTestId?: string;
 	onConfirm: () => void;
+	children?: ReactNode;
 }
 
-export function ConfirmDeleteDialog({
+/** Cannot be closed while `busy`, so nobody loses sight of a running action. */
+export function ConfirmDialog({
 	open,
 	onOpenChange,
 	title,
 	description,
 	confirmLabel = "Delete",
+	busyLabel = "Deleting...",
+	variant = "destructive",
 	busy = false,
+	confirmDisabled = false,
+	testId,
+	confirmTestId,
 	onConfirm,
-}: ConfirmDeleteDialogProps) {
+	children,
+}: ConfirmDialogProps) {
 	return (
 		<Dialog
 			onOpenChange={(o) => {
@@ -35,11 +48,12 @@ export function ConfirmDeleteDialog({
 			}}
 			open={open}
 		>
-			<DialogContent>
+			<DialogContent data-testid={testId}>
 				<DialogHeader>
-					<DialogTitle>{title}</DialogTitle>
+					<DialogTitle className="flex items-center gap-2">{title}</DialogTitle>
 					<DialogDescription>{description}</DialogDescription>
 				</DialogHeader>
+				{children}
 				<DialogFooter>
 					<Button
 						disabled={busy}
@@ -48,8 +62,13 @@ export function ConfirmDeleteDialog({
 					>
 						Cancel
 					</Button>
-					<Button disabled={busy} onClick={onConfirm} variant="destructive">
-						{confirmLabel}
+					<Button
+						data-testid={confirmTestId}
+						disabled={busy || confirmDisabled}
+						onClick={onConfirm}
+						variant={variant}
+					>
+						{busy ? busyLabel : confirmLabel}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

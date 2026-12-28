@@ -1,5 +1,6 @@
 import { IconAlertTriangle } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/ui/button";
 import {
 	Dialog,
@@ -68,29 +69,21 @@ export function DeleteConfirmDialog({
 	}
 
 	return (
-		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<IconAlertTriangle className="text-destructive size-5" />
-						{title}
-					</DialogTitle>
-					<DialogDescription>{description}</DialogDescription>
-				</DialogHeader>
-				{children}
-				<DialogFooter>
-					<Button onClick={() => onOpenChange(false)} variant="outline">
-						Cancel
-					</Button>
-					<Button
-						disabled={isPending}
-						onClick={onConfirm}
-						variant="destructive"
-					>
-						{isPending ? "Deleting..." : confirmLabel}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+		<ConfirmDialog
+			busy={isPending}
+			confirmLabel={confirmLabel}
+			description={description}
+			onConfirm={onConfirm}
+			onOpenChange={onOpenChange}
+			open={open}
+			title={
+				<>
+					<IconAlertTriangle className="text-destructive size-5" />
+					{title}
+				</>
+			}
+		>
+			{children}
+		</ConfirmDialog>
 	);
 }

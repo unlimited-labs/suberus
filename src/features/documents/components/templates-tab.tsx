@@ -11,9 +11,9 @@ import {
 	documentTemplatesQueryOptions,
 	uploadTemplateFn,
 } from "@/features/documents/api/documents";
-import { ConfirmDeleteDialog } from "@/features/documents/components/confirm-delete-dialog";
 import { TemplateCard } from "@/features/documents/components/template-card";
 import { TemplateUploadDialog } from "@/features/documents/components/template-upload-dialog";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { SectionCard } from "@/shared/ui/section-card";
@@ -115,7 +115,7 @@ export function TemplatesTab() {
 				open={uploadOpen}
 			/>
 
-			<ConfirmDeleteDialog
+			<ConfirmDialog
 				busy={deletion.isPending}
 				description={`“${deleting?.name}” will be removed. Already-generated documents are kept.`}
 				onConfirm={() => {

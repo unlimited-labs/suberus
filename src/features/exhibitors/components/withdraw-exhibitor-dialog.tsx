@@ -1,20 +1,12 @@
-import { IconAlertTriangle, IconLoader2 } from "@tabler/icons-react";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
 	myExhibitorQueryOptions,
 	withdrawMyExhibitorFn,
 } from "@/features/exhibitors/api/exhibitors";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
-import { Button } from "@/shared/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/shared/ui/dialog";
 
 interface WithdrawExhibitorDialogProps {
 	open: boolean;
@@ -41,47 +33,27 @@ export function WithdrawExhibitorDialog({
 	});
 
 	return (
-		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent className="sm:max-w-md">
-				<DialogHeader>
-					<DialogTitle>Withdraw Application</DialogTitle>
-					<DialogDescription>
-						Withdraw your exhibitor application from the conference
-					</DialogDescription>
-				</DialogHeader>
-
-				<Alert variant="destructive">
-					<IconAlertTriangle className="size-4" />
-					<AlertDescription>
-						This will withdraw your exhibitor application.
-						{hasPresentation &&
-							" Your company presentation will also be withdrawn."}{" "}
-						This action cannot be undone — contact the organizer if you change
-						your mind.
-					</AlertDescription>
-				</Alert>
-
-				<DialogFooter>
-					<Button
-						disabled={withdraw.isPending}
-						onClick={() => onOpenChange(false)}
-						variant="outline"
-					>
-						Cancel
-					</Button>
-					<Button
-						data-testid="exhibitor-withdraw-confirm"
-						disabled={withdraw.isPending}
-						onClick={() => withdraw.mutate()}
-						variant="destructive"
-					>
-						{withdraw.isPending && (
-							<IconLoader2 className="mr-2 size-4 animate-spin" />
-						)}
-						Withdraw application
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+		<ConfirmDialog
+			busy={withdraw.isPending}
+			busyLabel="Withdrawing..."
+			confirmLabel="Withdraw application"
+			confirmTestId="exhibitor-withdraw-confirm"
+			description="Withdraw your exhibitor application from the conference"
+			onConfirm={() => withdraw.mutate()}
+			onOpenChange={onOpenChange}
+			open={open}
+			title="Withdraw Application"
+		>
+			<Alert variant="destructive">
+				<IconAlertTriangle className="size-4" />
+				<AlertDescription>
+					This will withdraw your exhibitor application.
+					{hasPresentation &&
+						" Your company presentation will also be withdrawn."}{" "}
+					This action cannot be undone — contact the organizer if you change
+					your mind.
+				</AlertDescription>
+			</Alert>
+		</ConfirmDialog>
 	);
 }
