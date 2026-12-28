@@ -67,3 +67,6 @@ poc/
 # Python bytecode (sidecar services)
 __pycache__/
 *.pyc
+
+# Scratch directory
+.scratch
