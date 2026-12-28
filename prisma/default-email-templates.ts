@@ -58,12 +58,13 @@ const TEMPLATES: Omit<DefaultEmailTemplate, "availablePlaceholders">[] = [
 	{
 		eventType: "SUBMISSION_WITHDRAWN",
 		subject: "Submission Withdrawn: {{submissionTitle}}",
-		body: 'Dear {{authorName}},\n\nYour submission "{{submissionTitle}}" has been withdrawn.\n\nView: {{submissionUrl}}\n\nIf you did not request this, please contact us immediately.',
+		body: 'Dear Organizer,\n\nThe submission "{{submissionTitle}}" by {{authorName}} has been withdrawn.\n\nView: {{submissionUrl}}',
 		isEnabled: true,
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		description: "Sent when an author withdraws their submission",
+		description:
+			"Sent to the handling editor and administrators when an author withdraws a submission",
 	},
 	{
 		eventType: "REVIEWER_ASSIGNED",
