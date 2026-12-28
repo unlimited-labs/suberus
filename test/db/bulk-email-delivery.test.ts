@@ -155,6 +155,7 @@ it("ends as FAILED with a message when the attempts run out", async () => {
 		status: "FAILED",
 		recipients: ["SENT", "PENDING", "SENT"],
 	});
+	expect((await getCampaign(id)).recipients[0]?.email).toBe("b@x.org");
 	expect(
 		await prisma.jobProgress.findUnique({ where: { id: jobProgressId ?? "" } }),
 	).toMatchObject({

@@ -266,8 +266,13 @@ export async function getCampaign(id: string) {
 					error: true,
 					renderedSubject: true,
 				},
-				// Enum order puts FAILED last, so descending lists the failed first.
-				orderBy: [{ status: "desc" }, { email: "asc" }, { id: "asc" }],
+				// Whoever has no mail comes first, and FAILED, the last of the enum, before PENDING.
+				orderBy: [
+					{ sentAt: { sort: "desc", nulls: "first" } },
+					{ status: "desc" },
+					{ email: "asc" },
+					{ id: "asc" },
+				],
 				take: RECIPIENT_PREVIEW_LIMIT,
 			},
 		},
