@@ -1,9 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import {
-	adminMiddleware,
-	authMiddleware,
-} from "@/features/auth/server/middleware";
+import { adminMiddleware } from "@/features/auth/server/middleware";
 import {
 	createBreak,
 	deleteBreak,
@@ -23,7 +20,7 @@ export const allBreaksQueryOptions = () =>
 	});
 
 export const listBreaksFn = createServerFn({ method: "GET" })
-	.middleware([authMiddleware])
+	.middleware([adminMiddleware])
 	.handler(async () => {
 		return listBreaks();
 	});

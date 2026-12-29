@@ -82,6 +82,7 @@ const serverFunctions = globSync("src/**/*.{ts,tsx}").flatMap((file) => {
 			const declaration = source.slice(index);
 			return {
 				name,
+				file: file.replaceAll("\\", "/"),
 				head: declaration.slice(0, declaration.indexOf(".handler(")),
 			};
 		},
@@ -138,4 +139,19 @@ it("whatever the admin-only settings screen saves, only an admin can save", () =
 			)
 			.map(({ name }) => name),
 	).toEqual(NOT_CONFIGURATION);
+});
+
+it("a participant reads nothing of the planner but favourites and whether it is published", () => {
+	const open = serverFunctions
+		.filter(
+			({ file, head }) =>
+				file.startsWith("src/features/planner/") &&
+				head.includes('"GET"') &&
+				head.includes(".middleware([authMiddleware])"),
+		)
+		.map(({ name }) => name);
+	expect(open.toSorted()).toEqual([
+		"getMyFavoriteSlotsFn",
+		"getScheduleStateFn",
+	]);
 });

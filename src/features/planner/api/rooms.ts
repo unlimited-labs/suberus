@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import {
+	adminMiddleware,
 	adminOnlyMiddleware,
-	authMiddleware,
 } from "@/features/auth/server/middleware";
 import {
 	createRoom,
@@ -23,7 +23,7 @@ export const allRoomsQueryOptions = () =>
 	});
 
 export const getAllRoomsFn = createServerFn({ method: "GET" })
-	.middleware([authMiddleware])
+	.middleware([adminMiddleware])
 	.handler(async () => {
 		return getAllRooms();
 	});

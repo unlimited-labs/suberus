@@ -1,9 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import {
-	adminMiddleware,
-	authMiddleware,
-} from "@/features/auth/server/middleware";
+import { adminMiddleware } from "@/features/auth/server/middleware";
 import {
 	assignChair,
 	continueSeries,
@@ -40,7 +37,7 @@ export const allSessionsQueryOptions = () =>
 	});
 
 export const listSessionsFn = createServerFn({ method: "GET" })
-	.middleware([authMiddleware])
+	.middleware([adminMiddleware])
 	.handler(async () => {
 		return listSessions();
 	});
