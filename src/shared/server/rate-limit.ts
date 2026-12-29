@@ -1,3 +1,4 @@
+import { getIP } from "@better-auth/core/utils/ip";
 import { getRequest } from "@tanstack/react-start/server";
 import { env } from "@/env";
 
@@ -6,12 +7,21 @@ import { env } from "@/env";
 const hits = new Map<string, number[]>();
 const MAX_KEYS = 10_000;
 
+export const rateLimitsEnabled = env.NODE_ENV === "production";
+
+/**
+ * Shared with better-auth. Naming any trusted proxy makes it take the last
+ * X-Forwarded-For element, the one our reverse proxy appends; the rest is
+ * client-supplied. Assumes exactly one proxy: behind a second one (Cloudflare →
+ * nginx) every caller collapses into one bucket.
+ */
+export const clientIpOptions = { trustedProxies: ["127.0.0.1"] };
+
 export function clientKey(): string {
-	// Last element: the reverse proxy appends the peer address, so everything
-	// before it is client-supplied. Assumes exactly one trusted proxy — behind a
-	// second one (Cloudflare → nginx) every caller collapses into one bucket.
-	const forwarded = getRequest().headers.get("x-forwarded-for");
-	return forwarded?.split(",").at(-1)?.trim() || "unknown";
+	return (
+		getIP(getRequest(), { advanced: { ipAddress: clientIpOptions } }) ??
+		"unknown"
+	);
 }
 
 function sweep(windowMs: number, now: number): void {
@@ -21,16 +31,15 @@ function sweep(windowMs: number, now: number): void {
 }
 
 /**
- * Reports whether a public server fn may run. Always true outside production
- * and in E2E, for the same reason better-auth's limiter is: no trusted proxy IP
- * to key on there.
+ * Reports whether a public server fn may run. Always true outside production,
+ * for the same reason better-auth's limiter is: no trusted proxy IP to key on.
  */
 export function allowRequest(
 	name: string,
 	max: number,
 	windowMs: number,
 ): boolean {
-	if (env.NODE_ENV !== "production" || env.E2E) return true;
+	if (!rateLimitsEnabled) return true;
 	const key = `${name}:${clientKey()}`;
 	const now = Date.now();
 	if (hits.size > MAX_KEYS) sweep(windowMs, now);

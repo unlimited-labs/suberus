@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const headers = { forwardedFor: "" };
 
-vi.mock("@/env", () => ({ env: { NODE_ENV: "production", E2E: false } }));
+vi.mock("@/env", () => ({ env: { NODE_ENV: "production" } }));
 vi.mock("@tanstack/react-start/server", () => ({
 	getRequest: () => ({
 		headers: {
@@ -19,11 +19,18 @@ describe("clientKey", () => {
 		headers.forwardedFor = "1.2.3.4, 203.0.113.9";
 		expect(clientKey()).toBe("203.0.113.9");
 	});
+
+	it("treats an IPv6 /64 network as one client", () => {
+		headers.forwardedFor = "2001:db8:1:2::1";
+		const first = clientKey();
+		headers.forwardedFor = "2001:db8:1:2:ffff::9";
+		expect(clientKey()).toBe(first);
+	});
 });
 
 describe("allowRequest", () => {
 	beforeEach(() => {
-		headers.forwardedFor = `10.0.0.${Math.floor(Math.random() * 1e6)}`;
+		headers.forwardedFor = `10.0.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
 	});
 
 	it("allows up to max and refuses past it", () => {
@@ -34,7 +41,7 @@ describe("allowRequest", () => {
 	it("keys buckets per client", () => {
 		expect(allowRequest("t", 1, 60_000)).toBe(true);
 		expect(allowRequest("t", 1, 60_000)).toBe(false);
-		headers.forwardedFor = "10.0.0.999";
+		headers.forwardedFor = "192.0.2.1";
 		expect(allowRequest("t", 1, 60_000)).toBe(true);
 	});
 
