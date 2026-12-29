@@ -29,3 +29,27 @@ test.describe("Server function CSRF protection", () => {
 		expect(res.status()).not.toBe(403);
 	});
 });
+
+// Signed out on purpose: 403 comes from the origin check, 401 from the session
+// check behind it, so no task ever runs.
+test.describe("Cookie-authenticated API route CSRF protection", () => {
+	for (const path of ["/api/admin/tasks/mails:reminder", "/api/documents/resign"]) {
+		test(`${path} accepts only same-origin writes`, async ({ request }) => {
+			const statusFor = async (headers: Record<string, string>) =>
+				(await request.post(path, { headers })).status();
+
+			expect(
+				await statusFor({ "Sec-Fetch-Site": "same-site", Origin: "https://sibling.example.com" }),
+			).toBe(403);
+			expect(await statusFor({ Origin: "https://sibling.example.com" })).toBe(403);
+			expect(await statusFor({})).toBe(403);
+			expect(await statusFor({ "Sec-Fetch-Site": "same-origin" })).toBe(401);
+		});
+	}
+
+	test("reads and token routes stay reachable without origin metadata", async ({ request }) => {
+		expect((await request.get("/api/version")).status()).toBe(401);
+		expect((await request.post("/api/submissions/upload/bogus")).status()).not.toBe(403);
+		expect((await request.post("/api/documents/upload/bogus")).status()).not.toBe(403);
+	});
+});
