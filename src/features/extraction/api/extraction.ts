@@ -6,12 +6,13 @@ import {
 	adminOnlyMiddleware,
 	authMiddleware,
 } from "@/features/auth/server/middleware";
-import type { ExtractionResult } from "@/features/extraction/server/extraction";
-import { enqueueExtractionJob } from "@/features/extraction/server/extraction-queue";
+import {
+	enqueueExtractionJob,
+	getExtractionJob,
+} from "@/features/extraction/server/extraction-queue";
 import { getSetting, setSetting } from "@/features/settings/server/settings";
 import type { AppSettingsMap } from "@/features/settings/types";
 import { fileToBuffer, getUploadedFile } from "@/shared/server/form-upload";
-import { getJobProgress } from "@/shared/server/job-progress";
 
 export interface ExtractionSettings {
 	enabled: boolean;
@@ -41,24 +42,15 @@ export const enqueueExtractionFn = createServerFn({ method: "POST" })
 	.validator((data: FormData) => ({ file: getUploadedFile(data) }))
 	.handler(async ({ data, context }) => {
 		const buffer = await fileToBuffer(data.file);
-		return enqueueExtractionJob(buffer, data.file.name, context.user.id);
+		return enqueueExtractionJob(buffer, data.file.name, context.user);
 	});
 
 export const getExtractionResultFn = createServerFn({ method: "GET" })
 	.middleware([authMiddleware])
 	.validator(z.object({ jobId: z.uuid() }))
-	.handler(async ({ data }) => {
-		const job = await getJobProgress(data.jobId);
-		if (!job) return { notFound: true as const };
-
-		return {
-			notFound: false as const,
-			status: job.status,
-			error: job.error,
-			// SAFETY: this job's worker writes an ExtractionResult.
-			result: (job.result as ExtractionResult | null) ?? null,
-		};
-	});
+	.handler(({ data, context }) =>
+		getExtractionJob(data.jobId, context.user.id),
+	);
 
 export const getExtractionAdminSettingsFn = createServerFn({ method: "GET" })
 	.middleware([adminMiddleware])

@@ -6,6 +6,7 @@ import {
 } from "@/features/extraction/api/extraction";
 import { SUPPORTED_FILE_EXTENSIONS_DOTTED } from "@/features/settings/file-types";
 import { useJobSSE } from "@/shared/hooks/use-job-sse";
+import { getErrorMessage } from "@/shared/lib/error-message";
 import type { Author } from "@/shared/types/author";
 
 interface UseDocumentExtractionOptions {
@@ -196,9 +197,9 @@ export function useDocumentExtraction({
 		} catch (error) {
 			if (!controller.signal.aborted) {
 				console.error("[extraction] Client extraction failed:", error);
-				const message =
-					error instanceof Error ? error.message : "unknown error";
-				toast.error(`Extraction failed: ${message}`);
+				toast.error(
+					`Extraction failed: ${getErrorMessage(error, "unknown error")}`,
+				);
 				setIsExtracting(false);
 			}
 		}

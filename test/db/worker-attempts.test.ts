@@ -16,7 +16,7 @@ import {
 } from "@/features/planner/server/workers/autoplan";
 import { prisma } from "@/shared/server/db.server";
 import { SharedServiceBusyError } from "@/shared/server/sidecar-http";
-import { getFileBuffer } from "@/shared/server/storage";
+import { deleteFile, getFileBuffer } from "@/shared/server/storage";
 import { createUser } from "./fixtures";
 
 vi.mock("@/features/documents/server/generate", () => ({
@@ -82,12 +82,14 @@ describe("jobs somebody is watching", () => {
 
 		await expect(handleExtraction([jobAt(data, 1)])).rejects.toThrow("busy");
 		expect(await progressOf(id)).toMatchObject({ status: "running" });
+		expect(deleteFile).not.toHaveBeenCalled();
 
 		await expect(handleExtraction([jobAt(data, 2)])).rejects.toThrow("busy");
 		expect(await progressOf(id)).toMatchObject({
 			status: "error",
 			error: "Storage is busy",
 		});
+		expect(deleteFile).toHaveBeenCalledWith("k");
 	});
 
 	it("autoplan reports an error only after the last attempt", async () => {
