@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto"
 import type { Browser } from "@playwright/test"
 import { loginAs } from "../helpers/auth"
-import { createTestUser, deleteTestUser, getPrisma } from "../helpers/test-db"
+import {
+	connectAssistant,
+	countAssistantGrants,
+	createTestUser,
+	deleteTestUser,
+	getPrisma,
+} from "../helpers/test-db"
 import { SettingsPage } from "../profile/fixtures"
 import { expect, getMailpitMessage, LoginPage, test, waitForEmail } from "./fixtures"
 
@@ -98,7 +104,7 @@ test.describe("Verification link belongs to the registering party", () => {
 		}
 	})
 
-	test("password reset evicts the registrant's session and passkey", async ({
+	test("password reset evicts the registrant's session, passkey and assistant", async ({
 		page,
 		browser,
 		baseURL,
@@ -122,6 +128,8 @@ test.describe("Verification link belongs to the registering party", () => {
 					backedUp: false,
 				},
 			})
+			await connectAssistant(user.id)
+			expect(await countAssistantGrants(user.id)).toBe(3)
 
 			await forgotPasswordPage.goto()
 			await forgotPasswordPage.fillEmail(email)
@@ -134,6 +142,7 @@ test.describe("Verification link belongs to the registering party", () => {
 			expect(await (await registrant.request.get("/api/auth/get-session")).json()).toBeNull()
 			await registrant.context().close()
 			expect(await db.passkey.count({ where: { userId: user.id } })).toBe(0)
+			expect(await countAssistantGrants(user.id)).toBe(0)
 		} finally {
 			await deleteTestUser(user.id)
 		}

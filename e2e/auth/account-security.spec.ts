@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto"
 import { loginAs } from "../helpers/auth"
-import { createTestUser, deleteTestUser, getPrisma } from "../helpers/test-db"
+import {
+	connectAssistant,
+	countAssistantGrants,
+	createTestUser,
+	deleteTestUser,
+	getPrisma,
+} from "../helpers/test-db"
 import { SettingsPage } from "../profile/fixtures"
 import { expect, getMailpitMessage, test, waitForEmail } from "./fixtures"
 
@@ -61,6 +67,39 @@ test.describe("Sensitive account changes", () => {
 		await settingsPage.submitPasswordChange()
 		await settingsPage.expectToastSuccess(/password changed/i)
 		await expectNotice(/password was changed/)
+	})
+
+	test("a password change signs out other devices and assistants", async ({
+		page,
+		browser,
+		baseURL,
+	}) => {
+		const sessionOf = async (device: typeof page) =>
+			(await device.request.get("/api/auth/get-session")).json()
+		const otherContext = await browser.newContext({
+			baseURL,
+			storageState: { cookies: [], origins: [] },
+		})
+		const otherDevice = await otherContext.newPage()
+		await loginAs(otherDevice, { email: user.email, password: PASSWORD })
+		await connectAssistant(user.id)
+		expect((await sessionOf(otherDevice))?.user.id).toBe(user.id)
+		expect(await countAssistantGrants(user.id)).toBe(3)
+
+		const settingsPage = new SettingsPage(page)
+		await settingsPage.goto()
+		await settingsPage.fillPasswordChange({
+			currentPassword: PASSWORD,
+			newPassword: NEW_PASSWORD,
+			confirmPassword: NEW_PASSWORD,
+		})
+		await settingsPage.submitPasswordChange()
+		await settingsPage.expectToastSuccess(/password changed/i)
+
+		expect(await sessionOf(otherDevice)).toBeNull()
+		expect((await sessionOf(page))?.user.id).toBe(user.id)
+		expect(await countAssistantGrants(user.id)).toBe(0)
+		await otherContext.close()
 	})
 
 	test("removing a passkey is reported", async ({ page }) => {
