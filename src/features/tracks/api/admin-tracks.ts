@@ -1,7 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { adminMiddleware } from "@/features/auth/server/middleware";
+import {
+	adminMiddleware,
+	adminOnlyMiddleware,
+} from "@/features/auth/server/middleware";
 import {
 	createTrack,
 	deleteTrack,
@@ -22,7 +25,7 @@ export const getAllTracksFn = createServerFn({ method: "GET" })
 	});
 
 export const createTrackFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			name: z.string().min(1).max(200),
@@ -34,7 +37,7 @@ export const createTrackFn = createServerFn({ method: "POST" })
 	});
 
 export const updateTrackFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			id: z.uuid(),
@@ -49,7 +52,7 @@ export const updateTrackFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteTrackFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			id: z.uuid(),

@@ -179,7 +179,7 @@ const roomCreate = defineTool({
 	description:
 		"Add a room to the programme. The name must be unique; order controls the column order in the planner.",
 	input: roomCreateInput,
-	roles: ADMIN_AND_EDITOR,
+	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
 	async handler(input) {
 		return createRoom(input);
@@ -192,7 +192,7 @@ const roomUpdate = defineTool({
 	description:
 		"Change a room. Send only the fields to change; omitted fields keep their value.",
 	input: roomUpdateInput,
-	roles: ADMIN_AND_EDITOR,
+	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
 	destructive: true,
 	async handler({ id, ...rest }) {
@@ -207,7 +207,7 @@ const roomDelete = defineTool({
 	description:
 		"Delete a room. Sessions and breaks held there are kept but lose their room.",
 	input: idInput,
-	roles: ADMIN_AND_EDITOR,
+	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
 	destructive: true,
 	async handler({ id }) {
@@ -222,7 +222,7 @@ const trackCreate = defineTool({
 	description:
 		"Add a programme track (a thematic strand shown on the schedule). Colour is #RRGGBB.",
 	input: trackCreateInput,
-	roles: ADMIN_AND_EDITOR,
+	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
 	async handler(input) {
 		return createProgramTrack(input);
@@ -234,7 +234,7 @@ const trackUpdate = defineTool({
 	title: "Update programme track",
 	description: "Rename or recolour a programme track.",
 	input: trackUpdateInput,
-	roles: ADMIN_AND_EDITOR,
+	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
 	destructive: true,
 	async handler({ id, ...rest }) {
@@ -249,7 +249,7 @@ const trackDelete = defineTool({
 	description:
 		"Delete a programme track. Its sessions keep running, untracked.",
 	input: idInput,
-	roles: ADMIN_AND_EDITOR,
+	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
 	destructive: true,
 	async handler({ id }) {
@@ -264,7 +264,7 @@ const trackImport = defineTool({
 	description:
 		"Create programme tracks from the submission intake topics that have no programme track yet.",
 	input: z.object({}),
-	roles: ADMIN_AND_EDITOR,
+	roles: ["ADMIN"],
 	scope: MCP_SCOPE_SCHEDULE_WRITE,
 	async handler() {
 		return importFromConferenceTracks();

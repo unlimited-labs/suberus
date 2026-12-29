@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
 	adminMiddleware,
+	adminOnlyMiddleware,
 	authMiddleware,
 } from "@/features/auth/server/middleware";
 import { getSetting } from "@/features/settings/server/settings";
@@ -45,7 +46,7 @@ export const getSurveyQuestionsFn = createServerFn({ method: "GET" })
 	});
 
 export const createSurveyQuestionFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			label: z.string().min(1),
@@ -76,7 +77,7 @@ export const createSurveyQuestionFn = createServerFn({ method: "POST" })
 	});
 
 export const updateSurveyQuestionFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			id: z.uuid(),
@@ -100,7 +101,7 @@ export const updateSurveyQuestionFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteSurveyQuestionFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(z.object({ id: z.uuid() }))
 	.handler(async ({ data }) => {
 		await deleteSurveyQuestion(data.id);
@@ -108,12 +109,12 @@ export const deleteSurveyQuestionFn = createServerFn({ method: "POST" })
 	});
 
 export const importSurveyTemplateFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(z.object({ templateId: z.string().min(1) }))
 	.handler(async ({ data }) => importSurveyTemplate(data.templateId));
 
 export const reorderSurveyQuestionsFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(z.object({ orderedIds: z.array(z.uuid()).max(MAX_BULK_ITEMS) }))
 	.handler(async ({ data }) => {
 		await reorderSurveyQuestions(data.orderedIds);

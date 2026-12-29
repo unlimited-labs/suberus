@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import {
-	adminMiddleware,
+	adminOnlyMiddleware,
 	authMiddleware,
 } from "@/features/auth/server/middleware";
 import {
@@ -29,14 +29,14 @@ export const getAllRoomsFn = createServerFn({ method: "GET" })
 	});
 
 export const createRoomFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(roomCreateInput)
 	.handler(async ({ data }) => {
 		return createRoom(data);
 	});
 
 export const updateRoomFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(roomUpdateInput)
 	.handler(async ({ data }) => {
 		const { id, ...rest } = data;
@@ -44,7 +44,7 @@ export const updateRoomFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteRoomFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(idInput)
 	.handler(async ({ data }) => {
 		await deleteRoom(data.id);

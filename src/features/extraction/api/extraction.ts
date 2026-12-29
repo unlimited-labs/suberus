@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
 	adminMiddleware,
+	adminOnlyMiddleware,
 	authMiddleware,
 } from "@/features/auth/server/middleware";
 import type { ExtractionResult } from "@/features/extraction/server/extraction";
@@ -77,7 +78,7 @@ export const extractionAdminSettingsQueryOptions = () =>
 	});
 
 export const updateExtractionSettingsFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(
 		z.object({
 			enabled: z.boolean(),
