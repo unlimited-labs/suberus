@@ -62,6 +62,10 @@ The app is served at **http://localhost:3001**; the first visit opens `/install`
 
 The optional services (document extraction, DOCX comparison and PDF generation, autoplan) start with `docker compose up -d`, which builds large images. Then uncomment their `*_API_URL` lines in `.env`.
 
+## Running behind a reverse proxy
+
+Do not expose the app port directly. Sign-in limits recognise a client by the last address in `X-Forwarded-For`, so put exactly one reverse proxy in front, and have it append the client's address or overwrite the header (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
+
 ## Backups
 
 Suberus does not back itself up. Include these three in the backup of your server:

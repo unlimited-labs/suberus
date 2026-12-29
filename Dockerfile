@@ -51,7 +51,8 @@ COPY --chown=appuser:appgroup --chmod=755 docker-entrypoint.sh ./docker-entrypoi
 # Build metadata (passed via docker-bake args); exposed at runtime via /api/version
 ARG GIT_COMMIT=unknown
 ARG BUILD_DATE=unknown
-ENV GIT_COMMIT=$GIT_COMMIT \
+ENV NODE_ENV=production \
+    GIT_COMMIT=$GIT_COMMIT \
     BUILD_DATE=$BUILD_DATE \
     PORT=3001
 

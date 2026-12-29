@@ -36,6 +36,10 @@ import {
 } from "@/features/auth/server/registration-gate";
 import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
+import {
+	clearSignInAttempts,
+	delaySignIn,
+} from "@/features/auth/server/sign-in-delay";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
 import { checkVatIdInBackground } from "@/features/settings/server/vat-id-check";
@@ -49,6 +53,7 @@ import {
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import { linkCoAuthorsByEmail } from "@/shared/server/link-coauthors";
+import { clientIpOptions, rateLimitsEnabled } from "@/shared/server/rate-limit";
 
 import "dotenv/config";
 
@@ -127,6 +132,13 @@ const newPasswordBodySchema = z.object({
 	newPassword: z.string(),
 	token: z.string().optional(),
 });
+
+const signInBodySchema = z.object({ email: z.string().max(320) });
+
+function signInEmail(ctx: AuthHookContext): string | undefined {
+	if (ctx.path !== "/sign-in/email") return undefined;
+	return signInBodySchema.safeParse(ctx.body).data?.email;
+}
 
 type PasswordOwner = { email: string; name?: string };
 
@@ -352,26 +364,29 @@ export const auth = betterAuth({
 		database: {
 			generateId: () => randomUUID(),
 		},
+		ipAddress: clientIpOptions,
 	},
 	// Explicit throttling of auth endpoints (login, reset, sign-up). Since email
 	// verification is a soft block, login is the brute-force surface — don't rely
 	// on framework defaults silently changing.
 	rateLimit: {
-		// Throttle auth endpoints in production only. Left off in dev/E2E, where
-		// there is no trusted proxy IP to key the limiter on (better-auth would
-		// otherwise warn and skip on every request).
-		enabled: env.NODE_ENV === "production" && !env.E2E,
+		enabled: rateLimitsEnabled,
 		window: 60,
 		max: 20,
 	},
 	hooks: {
 		before: createAuthMiddleware(async (ctx) => {
+			const email = signInEmail(ctx);
+			if (email) await delaySignIn(email);
 			await requireAccountSession(ctx);
 			await requireRegistrationRules(ctx);
 			await requireStrongPassword(ctx);
 		}),
 		after: createAuthMiddleware(async (ctx) => {
-			if (!isAPIError(ctx.context.returned)) await noticeSecurityChange(ctx);
+			if (isAPIError(ctx.context.returned)) return;
+			const email = signInEmail(ctx);
+			if (email) clearSignInAttempts(email);
+			await noticeSecurityChange(ctx);
 		}),
 	},
 	emailAndPassword: {
@@ -380,6 +395,7 @@ export const auth = betterAuth({
 		minPasswordLength: 10,
 		revokeSessionsOnPasswordReset: true,
 		onPasswordReset: async ({ user }) => {
+			clearSignInAttempts(user.email);
 			await dropAccessGrantedBefore(user);
 			sendSecurityNotice(
 				authUserExtras(user),

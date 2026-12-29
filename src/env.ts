@@ -6,7 +6,11 @@ const processEnv = "process" in globalThis ? process.env : {};
 
 export const env = createEnv({
 	shared: {
-		NODE_ENV: z.string().default("development"),
+		// A build that is not told otherwise runs in production mode: rate limits
+		// depend on it. Optional chaining: tsx scripts have no import.meta.env.
+		NODE_ENV: z
+			.string()
+			.default(import.meta.env?.PROD ? "production" : "development"),
 		LOG_LEVEL: logLevel,
 	},
 
@@ -102,6 +106,17 @@ export const env = createEnv({
 			.positive()
 			.default(60_000),
 	},
+
+	createFinalSchema: (shape, isServer) =>
+		z
+			.object(shape)
+			.refine(
+				(vars) => !(isServer && vars.NODE_ENV === "production" && vars.E2E),
+				{
+					path: ["E2E"],
+					message: "E2E switches off protections; unset it in production",
+				},
+			),
 
 	/**
 	 * In production SSR builds, Vite statically replaces `import.meta.env`

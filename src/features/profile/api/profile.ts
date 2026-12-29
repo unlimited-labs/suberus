@@ -14,6 +14,7 @@ import {
 } from "@/features/profile/server/profile";
 import { contactInfoFormSchema } from "@/features/profile/validations";
 import { prisma } from "@/shared/server/db.server";
+import { allowRequest } from "@/shared/server/rate-limit";
 
 const orcidRegex = /^\d{4}-\d{4}-\d{4}-\d{3}[0-9X]$/;
 
@@ -71,6 +72,13 @@ export const updateContactInfoFn = createServerFn({ method: "POST" })
 		return { success: true };
 	});
 
+/** auth.api calls skip better-auth's own limiter. */
+function limitPasswordChecks(userId: string): void {
+	if (!allowRequest(`password-check:${userId}`, 10, 15 * 60_000)) {
+		throw new Error("Too many attempts. Please try again in 15 minutes.");
+	}
+}
+
 export const changeEmailFn = createServerFn({ method: "POST" })
 	.middleware([authMiddleware])
 	.validator(
@@ -79,7 +87,8 @@ export const changeEmailFn = createServerFn({ method: "POST" })
 			currentPassword: z.string().min(1),
 		}),
 	)
-	.handler(async ({ data }) => {
+	.handler(async ({ data, context }) => {
+		limitPasswordChecks(context.user.id);
 		const headers = getRequestHeaders();
 		let passwordOk = false;
 		try {
@@ -112,6 +121,7 @@ export const changePasswordFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data, context }) => {
+		limitPasswordChecks(context.user.id);
 		await auth.api.changePassword({
 			body: {
 				currentPassword: data.currentPassword,

@@ -19,6 +19,8 @@ export const E2E_GIT_COMMIT = "e2ecommit";
 export const envFor = (i: number) => ({
 	PORT: String(portFor(i)),
 	E2E: "true",
+	// Production mode refuses E2E and would rate-limit workers sharing one address.
+	NODE_ENV: "development",
 	DATABASE_URL: dbUrlFor(i),
 	APP_BASE_URL: baseUrlFor(i),
 	SMTP_FROM_EMAIL: fromAddrFor(i),
