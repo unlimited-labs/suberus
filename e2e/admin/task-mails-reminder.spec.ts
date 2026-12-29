@@ -16,7 +16,9 @@ import { AssignmentStatus, EditorDecisionType, SubmissionStatus } from "../../sr
 const DAY_MS = 24 * 60 * 60 * 1000
 
 async function runReminderTask(page: import("@playwright/test").Page) {
-	const response = await page.request.post("/api/admin/tasks/mails:reminder")
+	const response = await page.request.post("/api/admin/tasks/mails:reminder", {
+		headers: { "Sec-Fetch-Site": "same-origin" },
+	})
 	expect(response.status()).toBe(200)
 	return (await response.json()) as {
 		result: {

@@ -8,7 +8,9 @@ import { AssignmentStatus } from "../../src/generated/prisma/enums"
 const DAY_MS = 24 * 60 * 60 * 1000
 
 async function runOverdueTask(page: import("@playwright/test").Page) {
-	const response = await page.request.post("/api/admin/tasks/assignments:overdue")
+	const response = await page.request.post("/api/admin/tasks/assignments:overdue", {
+		headers: { "Sec-Fetch-Site": "same-origin" },
+	})
 	expect(response.status()).toBe(200)
 	return (await response.json()) as { result: { overdue: number } }
 }
@@ -87,4 +89,12 @@ test.describe.serial("Task: assignments:overdue", () => {
 
 		expect(await getAssignmentStatus(assignmentId)).toBe("OVERDUE")
 	})
+})
+
+test("a write sent by the app's own page passes the origin check", async ({ page }) => {
+	await page.goto("/admin/dashboard")
+	const status = await page.evaluate(
+		async () => (await fetch("/api/admin/tasks/no-such-task", { method: "POST" })).status,
+	)
+	expect(status).toBe(404)
 })

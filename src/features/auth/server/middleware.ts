@@ -1,5 +1,5 @@
 import { redirect } from "@tanstack/react-router";
-import { createMiddleware } from "@tanstack/react-start";
+import { createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { auth } from "@/features/auth/server/auth.server";
 import { isStaff } from "@/shared/lib/roles";
@@ -112,18 +112,23 @@ export const redirectExhibitorRouteMiddleware = createMiddleware().server(
 	},
 );
 
+// SameSite=Lax still sends the session cookie from sibling subdomains.
+const sameOriginWritesMiddleware = createCsrfMiddleware({
+	filter: ({ request }) => !["GET", "HEAD"].includes(request.method),
+});
+
 /** Request middleware for API routes - authenticates user */
-export const authRequestMiddleware = createMiddleware().server(
-	async ({ next }) => {
+export const authRequestMiddleware = createMiddleware()
+	.middleware([sameOriginWritesMiddleware])
+	.server(async ({ next }) => {
 		const user = await requireAuth();
 		return next({ context: { user } });
-	},
-);
+	});
 
 /** Request middleware for API routes - requires ADMIN or EDITOR role */
-export const adminRequestMiddleware = createMiddleware().server(
-	async ({ next }) => {
+export const adminRequestMiddleware = createMiddleware()
+	.middleware([sameOriginWritesMiddleware])
+	.server(async ({ next }) => {
 		const user = await requireAdmin();
 		return next({ context: { user } });
-	},
-);
+	});
