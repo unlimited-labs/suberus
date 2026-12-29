@@ -1218,7 +1218,8 @@ test.describe("docs screenshots", () => {
 			storageState: { cookies: [], origins: [] },
 		});
 		const page = await context.newPage();
-		await page.goto(`${baseURL}/register`);
+		const { createEmailToken } = await import("../../src/features/auth/server/registration-link");
+		await page.goto(`${baseURL}/register?emailToken=${createEmailToken("company@example.org")}`);
 		await page.getByTestId("register-account-type-exhibitor").waitFor({ timeout: 10000 });
 		await page.getByRole("radiogroup").first().scrollIntoViewIfNeeded();
 		await shot(page, "42-managing-exhibitor-registration-choice.png", { full: false });

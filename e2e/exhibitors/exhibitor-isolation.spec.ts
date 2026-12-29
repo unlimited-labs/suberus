@@ -1,3 +1,4 @@
+import { RegisterPage } from "../auth/fixtures";
 import { getPrisma } from "../helpers/test-db";
 import {
 	createExhibitorUser,
@@ -28,7 +29,7 @@ test.describe.serial("Exhibitor feature isolation", () => {
 	}) => {
 		await resetExhibitorConfig(); // feature off
 
-		await page.goto("/register");
+		await new RegisterPage(page).openForm();
 		await expect(page.getByLabel("E-mail *")).toBeVisible();
 		await expect(
 			page.getByTestId("register-account-type-exhibitor"),

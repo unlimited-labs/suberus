@@ -4,7 +4,6 @@ import {
 	IconMail,
 	IconUser,
 } from "@tabler/icons-react";
-import { checkEmailAvailableFn } from "@/features/auth/api/auth";
 import type { RegisterFormApi } from "@/features/auth/hooks/use-register-form";
 import { registerBase } from "@/features/auth/register-validations";
 import { AffiliationSelect } from "@/shared/components/affiliation-select";
@@ -103,45 +102,20 @@ export function RegisterStep1({
 				</Alert>
 			)}
 
-			{invitation ? (
-				<Field>
-					<FieldLabel htmlFor="invited-email">E-mail *</FieldLabel>
-					<div className="relative">
-						<IconMail className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 size-4" />
-						<Input
-							className="bg-muted pl-9"
-							id="invited-email"
-							readOnly
-							type="email"
-							value={invitation.email}
-						/>
-					</div>
-				</Field>
-			) : (
-				<form.AppField
-					name="email"
-					validators={{
-						onChange: registerBase.shape.email,
-						onChangeAsyncDebounceMs: 400,
-						onChangeAsync: async ({ value }) => {
-							const { available } = await checkEmailAvailableFn({
-								data: { email: value },
-							});
-							return available ? undefined : "Email is already registered";
-						},
-					}}
-				>
-					{(field) => (
-						<field.IconInputField
-							autoComplete="email"
-							icon={<IconMail className="size-4" />}
-							label="E-mail *"
-							required
-							type="email"
-						/>
-					)}
-				</form.AppField>
-			)}
+			<Field>
+				<FieldLabel htmlFor="register-email">E-mail *</FieldLabel>
+				<div className="relative">
+					<IconMail className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 size-4" />
+					<Input
+						autoComplete="username"
+						className="bg-muted h-9 pl-9"
+						id="register-email"
+						readOnly
+						type="email"
+						value={form.state.values.email}
+					/>
+				</div>
+			</Field>
 
 			<div className="grid gap-2 sm:grid-cols-2">
 				<form.AppField

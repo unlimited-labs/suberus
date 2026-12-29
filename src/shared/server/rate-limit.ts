@@ -39,7 +39,16 @@ export function allowRequest(
 	windowMs: number,
 ): boolean {
 	if (!rateLimitsEnabled) return true;
-	const key = `${name}:${clientKey()}`;
+	return allowRequestFor(`${name}:${clientKey()}`, max, windowMs);
+}
+
+/** Like {@link allowRequest}, but one count for all callers together. */
+export function allowRequestFor(
+	key: string,
+	max: number,
+	windowMs: number,
+): boolean {
+	if (!rateLimitsEnabled) return true;
 	const now = Date.now();
 	if (hits.size > MAX_KEYS) sweep(windowMs, now);
 	const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);

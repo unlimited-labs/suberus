@@ -1,10 +1,12 @@
 import { IconArrowLeft, IconArrowRight, IconLock } from "@tabler/icons-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
+import { getConfirmedEmailFn } from "@/features/auth/api/auth";
 import { AuthCard } from "@/features/auth/components/auth-card";
 import { RegisterStep1 } from "@/features/auth/components/register/register-step-1";
 import { RegisterStep2 } from "@/features/auth/components/register/register-step-2";
 import { RegisterStep3 } from "@/features/auth/components/register/register-step-3";
+import { RequestLinkForm } from "@/features/auth/components/register/request-link-form";
 import { TosModal } from "@/features/auth/components/tos-modal";
 import { useRegisterForm } from "@/features/auth/hooks/use-register-form";
 import {
@@ -29,12 +31,16 @@ import { Button } from "@/shared/ui/button";
 
 const searchSchema = z.object({
 	token: z.string().optional(),
+	emailToken: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_auth/register")({
 	staticData: { title: "Registration" },
 	validateSearch: searchSchema,
-	loaderDeps: ({ search }) => ({ token: search.token }),
+	loaderDeps: ({ search }) => ({
+		token: search.token,
+		emailToken: search.emailToken,
+	}),
 	loader: async ({ deps }) => {
 		const [
 			surveyQuestions,
@@ -57,13 +63,21 @@ export const Route = createFileRoute("/_auth/register")({
 			});
 		}
 
+		const email =
+			invitation?.email ??
+			(deps.emailToken
+				? await getConfirmedEmailFn({ data: { emailToken: deps.emailToken } })
+				: null);
+
 		const registrationClosed = registrationStatus.closed && !invitation;
 
 		return {
 			surveyQuestions,
 			tosContent,
 			invitation,
+			email,
 			token: deps.token,
+			emailToken: deps.emailToken,
 			registrationClosed,
 			exhibitorSignupAvailable,
 			contactConsentEnabled: registrationStatus.contactConsentEnabled,
@@ -103,21 +117,27 @@ function RegistrationClosedPage() {
 }
 
 function RegisterPage() {
-	const { registrationClosed } = Route.useLoaderData();
+	const { registrationClosed, email, emailToken, token } =
+		Route.useLoaderData();
 
 	if (registrationClosed) {
 		return <RegistrationClosedPage />;
 	}
 
-	return <RegisterForm />;
+	if (!email) {
+		return <RequestLinkForm linkInvalid={Boolean(emailToken || token)} />;
+	}
+
+	return <RegisterForm email={email} />;
 }
 
-function RegisterForm() {
+function RegisterForm({ email }: { email: string }) {
 	const {
 		surveyQuestions,
 		tosContent,
 		invitation,
 		token,
+		emailToken,
 		exhibitorSignupAvailable,
 		contactConsentEnabled,
 		billingConfig,
@@ -138,8 +158,9 @@ function RegisterForm() {
 	} = useRegisterForm({
 		surveyQuestions,
 		tosContent,
-		invitation,
-		token,
+		email,
+		invitationToken: token,
+		emailToken,
 		billingConfig,
 		effects: {
 			consumeInvitation: (t) => consumeInvitationFn({ data: { token: t } }),

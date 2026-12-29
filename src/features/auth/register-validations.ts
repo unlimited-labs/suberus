@@ -5,7 +5,7 @@ import {
 } from "@/shared/lib/validations/user";
 
 export const registerBase = z.object({
-	email: z.email("Invalid email address"),
+	email: z.email("Invalid email address").max(320, "Invalid email address"),
 	password: z
 		.string()
 		.min(1, "Password is required")
@@ -26,6 +26,8 @@ export const registerBase = z.object({
 		.boolean()
 		.refine((val) => val === true, "You must accept the Terms of Service"),
 });
+
+export const registerEmailSchema = registerBase.pick({ email: true });
 
 export const registerSchema = registerBase.refine(
 	(data) => data.password === data.confirmPassword,

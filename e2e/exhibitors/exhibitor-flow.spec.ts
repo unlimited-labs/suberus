@@ -45,13 +45,12 @@ test.describe.serial("Exhibitor happy path", () => {
 		const talkTitle = testRun.prefix("Robots in action");
 
 		const registerPage = new RegisterPage(page);
-		await registerPage.goto();
+		await registerPage.openForm(email);
 		await expect(
 			page.getByTestId("register-account-type-exhibitor"),
 		).toBeVisible();
 		await page.getByTestId("register-account-type-exhibitor").click();
 		await registerPage.fillStep1({
-			email,
 			password: "ValidPassword123!",
 			confirmPassword: "ValidPassword123!",
 			firstName: "Eva",

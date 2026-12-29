@@ -1,8 +1,9 @@
-import { IconArrowLeft, IconMail, IconMailCheck } from "@tabler/icons-react";
+import { IconArrowLeft, IconMail } from "@tabler/icons-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AuthCard } from "@/features/auth/components/auth-card";
+import { MailSentCard } from "@/features/auth/components/mail-sent-card";
 import { forgotPasswordSchema } from "@/features/auth/validations";
 import { Form } from "@/shared/components/composable/form";
 import { useAppForm } from "@/shared/hooks/use-app-form";
@@ -43,41 +44,13 @@ function ForgotPasswordPage() {
 
 	if (isSubmitted) {
 		return (
-			<AuthCard centered>
-				<div className="w-full max-w-sm space-y-4 text-center">
-					<div className="bg-primary/10 mx-auto flex size-14 items-center justify-center rounded-full">
-						<IconMailCheck className="text-primary-ink size-7" />
-					</div>
-					<div>
-						<h1 className="text-xl font-semibold tracking-tight">
-							Check your email
-						</h1>
-						<p className="text-muted-foreground mt-1 text-sm">
-							We've sent a password reset link to{" "}
-							<span className="text-foreground font-medium">
-								{submittedEmail}
-							</span>
-						</p>
-					</div>
-					<p className="text-muted-foreground text-sm">
-						Didn't receive the email? Check your spam folder or{" "}
-						<button
-							className="text-primary-ink hover:underline"
-							onClick={() => setIsSubmitted(false)}
-							type="button"
-						>
-							try again
-						</button>
-					</p>
-					<Link
-						className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm"
-						to="/login"
-					>
-						<IconArrowLeft className="size-4" />
-						Back to login
-					</Link>
-				</div>
-			</AuthCard>
+			<MailSentCard onRetry={() => setIsSubmitted(false)}>
+				If an account exists for{" "}
+				<span className="text-foreground inline-block max-w-full font-medium wrap-break-word">
+					{submittedEmail}
+				</span>
+				, we've sent a password reset link to it.
+			</MailSentCard>
 		);
 	}
 

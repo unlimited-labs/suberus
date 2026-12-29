@@ -1,5 +1,6 @@
 import { test, expect } from "../helpers/base-fixtures"
 import { getPrisma, snapshotAppSettings } from "../helpers/test-db"
+import { RegisterPage } from "./fixtures"
 
 const BRANDING_KEYS = [
 	"CONFERENCE_NAME",
@@ -114,7 +115,7 @@ test.describe("Auth Page Branding", { tag: "@serial" }, () => {
 		// Arrange — sidebar is desktop only
 		test.skip(testInfo.project.name === "mobile", "Sidebar hidden on mobile")
 
-		await page.goto("/register")
+		await new RegisterPage(page).openForm()
 
 		await expect(page.getByText("E2E Test Conference 2026").first()).toBeVisible()
 		await expect(page.getByText("Author Information", { exact: true })).toBeVisible()

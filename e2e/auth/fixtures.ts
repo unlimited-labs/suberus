@@ -59,6 +59,7 @@ export class RegisterPage {
 	readonly page: Page
 	readonly heading: Locator
 	readonly loginLink: Locator
+	readonly sendLinkButton: Locator
 	readonly continueButton: Locator
 	readonly backButton: Locator
 	readonly createAccountButton: Locator
@@ -68,6 +69,7 @@ export class RegisterPage {
 		this.page = page
 		this.heading = page.getByRole("heading", { name: "Registration" })
 		this.loginLink = page.getByRole("link", { name: "Sign in" })
+		this.sendLinkButton = page.getByRole("button", { name: "Send registration link" })
 		this.continueButton = page.getByRole("button", { name: "Continue" })
 		this.backButton = page.getByRole("button", { name: "Back" })
 		this.createAccountButton = page.getByRole("button", { name: "Create account" })
@@ -78,8 +80,14 @@ export class RegisterPage {
 		await this.page.goto("/register")
 	}
 
-	// Step 1: Author Information. Omit `email` for invited flows — the field is
-	// readOnly and pre-filled from the invitation.
+	/** Opens the form the way the mailed registration link does. */
+	async openForm(email = "newuser@example.com") {
+		const { createEmailToken } = await import("../../src/features/auth/server/registration-link")
+		await this.page.goto(`/register?emailToken=${createEmailToken(email)}`)
+	}
+
+	// Step 1: Author Information. `email` opens the form for that address; omit it
+	// when the form is already open.
 	async fillStep1(data: {
 		email?: string
 		password: string
@@ -89,7 +97,7 @@ export class RegisterPage {
 		affiliation: string
 		title?: string
 	}) {
-		if (data.email) await this.page.getByLabel("E-mail *").fill(data.email)
+		if (data.email) await this.openForm(data.email)
 		await this.page.getByLabel("Password *", { exact: true }).fill(data.password)
 		await this.page.getByLabel("Confirm Password *").fill(data.confirmPassword)
 		await this.page.getByLabel("First name *").fill(data.firstName)

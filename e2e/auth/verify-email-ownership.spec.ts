@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import type { Browser } from "@playwright/test"
+import type { Browser, Page } from "@playwright/test"
 import { loginAs } from "../helpers/auth"
 import {
 	connectAssistant,
@@ -22,6 +22,10 @@ async function mailedLink(address: string, subject: string, pattern: RegExp) {
 	return link
 }
 
+async function requestVerification(page: Page, email: string) {
+	expect((await page.request.post("/api/auth/send-verification-email", { data: { email } })).ok()).toBe(true)
+}
+
 const verificationLink = (address: string) =>
 	mailedLink(address, "verify", /https?:\/\/\S*verify-email\S*/)
 
@@ -41,6 +45,7 @@ test.describe("Verification link belongs to the registering party", () => {
 		const user = await createTestUser({ email, password: REGISTRANT_PASSWORD, emailVerified: false })
 
 		try {
+			await requestVerification(page, email)
 			await page.goto(await verificationLink(email))
 			await expect(page.getByTestId("verify-sign-in-notice")).toBeVisible()
 			expect((await userByEmail(email))?.emailVerified).toBe(false)
@@ -64,6 +69,7 @@ test.describe("Verification link belongs to the registering party", () => {
 		})
 
 		try {
+			await requestVerification(page, target.email)
 			const link = await verificationLink(target.email)
 			await loginAs(page, { email: other.email, password: REGISTRANT_PASSWORD })
 			await page.goto(link)

@@ -33,8 +33,9 @@ export interface RegisterEffects {
 interface UseRegisterFormArgs {
 	surveyQuestions: RegisterSurveyQuestions;
 	tosContent: RegisterTosContent;
-	invitation: { email: string; role: string } | null;
-	token: string | undefined;
+	email: string;
+	invitationToken: string | undefined;
+	emailToken: string | undefined;
 	billingConfig: BillingDetailsSettings;
 	effects: RegisterEffects;
 }
@@ -116,7 +117,7 @@ async function finishRegistration(
 		}
 	}
 
-	toast.success("Account created! Check your email to verify.");
+	toast.success("Account created!");
 	// An invited role was just written to the user row; the client session still
 	// carries the default one until a full page load.
 	if (roleGranted) {
@@ -129,8 +130,9 @@ async function finishRegistration(
 export function useRegisterForm({
 	surveyQuestions,
 	tosContent,
-	invitation,
-	token,
+	email,
+	invitationToken,
+	emailToken,
 	billingConfig,
 	effects,
 }: UseRegisterFormArgs) {
@@ -159,7 +161,7 @@ export function useRegisterForm({
 
 	const form = useAppForm({
 		defaultValues: {
-			email: invitation?.email ?? "",
+			email,
 			password: "",
 			confirmPassword: "",
 			title: "",
@@ -181,7 +183,8 @@ export function useRegisterForm({
 			const registration: RegistrationExtras = {
 				acceptTerms: value.acceptTerms,
 				accountType,
-				invitationToken: token,
+				invitationToken,
+				emailToken,
 				surveyAnswers: visibleQuestions.map((q) => ({
 					questionId: q.id,
 					value: value.surveyAnswers[q.id] ?? "",
@@ -210,8 +213,8 @@ export function useRegisterForm({
 				return;
 			}
 
-			const roleGranted = token
-				? await redeemInvitation(effects, token)
+			const roleGranted = invitationToken
+				? await redeemInvitation(effects, invitationToken)
 				: false;
 			await finishRegistration(accountType, effects, navigate, roleGranted);
 		},

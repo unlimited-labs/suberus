@@ -32,7 +32,30 @@ const TEMPLATES: Omit<DefaultEmailTemplate, "availablePlaceholders">[] = [
 		isHtml: false,
 		ccEmails: [],
 		bccEmails: [],
-		description: "Sent when a new user registers to verify their email",
+		description:
+			"Sent to confirm a changed or not yet confirmed e-mail address",
+	},
+	{
+		eventType: "REGISTRATION_LINK",
+		subject: "Complete your registration - {{conferenceName}}",
+		body: "Hello,\n\nUse the link below to create your {{conferenceName}} account:\n\n{{registrationUrl}}\n\nThis link expires in 24 hours. If you did not ask for it, ignore this message.",
+		isEnabled: true,
+		isHtml: false,
+		ccEmails: [],
+		bccEmails: [],
+		description:
+			"Sent to an address entered on the registration page; registration cannot continue without it",
+	},
+	{
+		eventType: "REGISTRATION_EXISTING_ACCOUNT",
+		subject: "You already have an account - {{conferenceName}}",
+		body: "Hello {{firstName}},\n\nSomeone, probably you, tried to register at {{conferenceName}} with this e-mail address. You already have an account.\n\nSign in: {{loginUrl}}\nForgot your password? {{resetUrl}}\n\nIf it was not you, ignore this message.",
+		isEnabled: true,
+		isHtml: false,
+		ccEmails: [],
+		bccEmails: [],
+		description:
+			"Sent instead of the registration link when the address already has an account",
 	},
 	{
 		eventType: "PASSWORD_RESET",
@@ -201,7 +224,7 @@ const TEMPLATES: Omit<DefaultEmailTemplate, "availablePlaceholders">[] = [
 	{
 		eventType: "ACCOUNT_CREATED",
 		subject: "Welcome to {{conferenceName}}",
-		body: "Dear {{firstName}},\n\nYour account has been created successfully.\n\nPlease verify your email address to get started.",
+		body: "Dear {{firstName}},\n\nYour account has been created successfully.",
 		isEnabled: true,
 		isHtml: false,
 		ccEmails: [],

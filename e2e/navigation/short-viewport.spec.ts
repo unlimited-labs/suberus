@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { RegisterPage } from "../auth/fixtures"
 import { expect, test } from "./fixtures"
 
 const LANDSCAPE_PHONE = { width: 667, height: 320 }
@@ -32,7 +33,7 @@ test.describe("Auth pages on short viewports", () => {
 		page,
 	}) => {
 		await page.setViewportSize(LANDSCAPE_PHONE)
-		await page.goto("/register")
+		await new RegisterPage(page).openForm()
 
 		await wheelUntilInViewport(
 			page,
