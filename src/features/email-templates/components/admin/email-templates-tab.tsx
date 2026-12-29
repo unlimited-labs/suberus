@@ -50,6 +50,8 @@ const eventTypeLabels = {
 	PASSWORD_RESET: "Password Reset",
 	ACCOUNT_SECURITY_NOTICE: "Account Security Notice",
 	EMAIL_VERIFICATION: "Email Verification",
+	REGISTRATION_LINK: "Registration Link",
+	REGISTRATION_EXISTING_ACCOUNT: "Registration - Account Already Exists",
 	INVITATION: "Invitation",
 	DECISION_OVERRIDDEN: "Decision Overridden",
 	NEW_REGISTRATION_NOTIFY: "New Registration (Admin)",

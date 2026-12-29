@@ -178,9 +178,15 @@ async function passwordBeingSet(
 	return { password: data.newPassword, owner };
 }
 
+/** No request means our own server code: the installer, seeds. */
+function isSelfRegistration(
+	ctx: Pick<AuthHookContext, "path" | "request">,
+): boolean {
+	return ctx.path === "/sign-up/email" && ctx.request !== undefined;
+}
+
 async function requireRegistrationRules(ctx: AuthHookContext): Promise<void> {
-	// No request means our own server code: the installer, seeds.
-	if (ctx.path !== "/sign-up/email" || !ctx.request) return;
+	if (!isSelfRegistration(ctx)) return;
 	const { data, error } = registrationSchema.safeParse(ctx.body);
 	if (error) {
 		const [issue] = error.issues;
@@ -246,6 +252,19 @@ async function dropAccessGrantedBefore(user: {
 			await tx.passkey.deleteMany({ where: { userId: user.id } });
 		}
 	});
+}
+
+async function onEmailVerified(user: {
+	id: string;
+	email: string;
+}): Promise<void> {
+	await linkCoAuthorsByEmail(user.email, user.id);
+	const alreadyLogged = await prisma.activityLog.findFirst({
+		where: { userId: user.id, type: "USER_EMAIL_VERIFIED" },
+	});
+	if (!alreadyLogged) {
+		await logActivity({ type: "USER_EMAIL_VERIFIED", userId: user.id });
+	}
 }
 
 const mcpPlugins = env.MCP_ENABLED
@@ -369,6 +388,12 @@ export const auth = betterAuth({
 			generateId: () => randomUUID(),
 		},
 		ipAddress: clientIpOptions,
+		// Awaited mail would make the answer slower for addresses that have an account.
+		backgroundTasks: {
+			handler: (task) => {
+				void task;
+			},
+		},
 	},
 	// Explicit throttling of auth endpoints (login, reset, sign-up). Since email
 	// verification is a soft block, login is the brute-force surface — don't rely
@@ -416,7 +441,8 @@ export const auth = betterAuth({
 		},
 	},
 	emailVerification: {
-		sendOnSignUp: true,
+		// Self-registration starts from a link sent to the address.
+		sendOnSignUp: false,
 		autoSignInAfterVerification: true,
 		callbackURL: "/?verified=true",
 		expiresIn: 24 * 60 * 60,
@@ -552,6 +578,9 @@ export const auth = betterAuth({
 					return {
 						data: {
 							...user,
+							// requireRegistrationRules has checked the mailed token.
+							emailVerified:
+								user.emailVerified || (ctx !== null && isSelfRegistration(ctx)),
 							needInvoice: billing.needInvoice,
 							vatId: billing.vatId || undefined,
 							tosAcceptedAt:
@@ -575,6 +604,7 @@ export const auth = betterAuth({
 						userId: user.id,
 						detail: activityDetail("USER_REGISTERED", { email: user.email }),
 					});
+					if (user.emailVerified) await onEmailVerified(user);
 					const extUser = authUserExtras(user);
 					checkVatIdInBackground(extUser.vatId);
 					void sendEmail("ACCOUNT_CREATED", user.email, {
@@ -601,17 +631,7 @@ export const auth = betterAuth({
 			},
 			update: {
 				after: async (user) => {
-					if (!user.emailVerified) return;
-					await linkCoAuthorsByEmail(user.email, user.id);
-					const alreadyLogged = await prisma.activityLog.findFirst({
-						where: { userId: user.id, type: "USER_EMAIL_VERIFIED" },
-					});
-					if (!alreadyLogged) {
-						await logActivity({
-							type: "USER_EMAIL_VERIFIED",
-							userId: user.id,
-						});
-					}
+					if (user.emailVerified) await onEmailVerified(user);
 				},
 			},
 		},

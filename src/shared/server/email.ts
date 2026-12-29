@@ -229,6 +229,8 @@ async function renderTemplateEmail(
 const SENT_DIRECTLY: ReadonlySet<EmailEventType> = new Set<EmailEventType>([
 	"PASSWORD_RESET",
 	"EMAIL_VERIFICATION",
+	"REGISTRATION_LINK",
+	"REGISTRATION_EXISTING_ACCOUNT",
 	"ACCOUNT_CREATED",
 	"ACCOUNT_CREATED_BY_ADMIN",
 	"INVITATION",

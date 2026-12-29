@@ -38,6 +38,7 @@ export const EMAIL_PLACEHOLDERS = {
 		description: "Password reset link",
 		example: "/reset?token=example",
 	},
+	loginUrl: { description: "Sign-in page", example: "/login" },
 	setPasswordUrl: {
 		description: "Link to set the first password",
 		example: "/reset-password?token=example",
@@ -103,6 +104,13 @@ export type EmailPlaceholder = keyof typeof EMAIL_PLACEHOLDERS;
 export const EMAIL_EVENT_PLACEHOLDERS = {
 	SUBMISSION_RECEIVED: ["authorName", "submissionTitle", "submissionUrl"],
 	EMAIL_VERIFICATION: ["firstName", "verificationUrl", "conferenceName"],
+	REGISTRATION_LINK: ["registrationUrl", "conferenceName"],
+	REGISTRATION_EXISTING_ACCOUNT: [
+		"firstName",
+		"loginUrl",
+		"resetUrl",
+		"conferenceName",
+	],
 	PASSWORD_RESET: ["firstName", "resetUrl", "conferenceName"],
 	ACCOUNT_SECURITY_NOTICE: [
 		"firstName",

@@ -89,7 +89,9 @@ so unsaved text is not lost by accident:
 | **Account Created by Organizer** | User | When an organizer creates the account from **[Users](/managing/users/)** — carries the set-password link (`setPasswordUrl`) |
 | **Password Reset** | User | On a reset request |
 | **Account Security Notice** | User, at the address used before the change | When the password is changed or reset, an e-mail change is requested or made by an organizer, or a passkey is added or removed (`change` says which). Keep it enabled: it is how the owner learns that someone else is using the account |
-| **Email Verification** | User | To verify an email address. The link works only for someone signed in to that account; anyone else is asked to sign in first |
+| **Registration Link** | Anyone who enters their address on the registration page | Carries the link to the registration form (`registrationUrl`, valid for 24 hours). **Keep it enabled**: without it only invited people can register |
+| **Registration – Account Already Exists** | User | Sent instead of the registration link when the address already has an account. The page itself looks the same in both cases, so strangers cannot check who has an account |
+| **Email Verification** | User | To confirm a changed address, or one that is not confirmed yet. The link works only for someone signed in to that account; anyone else is asked to sign in first |
 | **Invitation** | Invited user | When invited to join |
 | **New Registration (Admin)** | The **[Contact Email](/settings/conference/)**; nobody if it is blank | When someone registers |
 | **New Submission (Admin)** | The **[Contact Email](/settings/conference/)**; nobody if it is blank | When a new submission, or an exhibitor's presentation, arrives |
@@ -109,8 +111,8 @@ email that still cannot be sent, or that the server refuses, shows up as **E-mai
 delivered** in the [activity log](/managing/activity-log/). So does one that the server
 took without confirming it: it may have arrived, so it is not sent again.
 
-Reminders are tried again on the next run. Account emails (welcome, password reset,
-address verification, invitations) are sent once, right away: ask for a new link or
+Reminders are tried again on the next run. Account emails (registration link,
+welcome, password reset, address verification, invitations) are sent once, right away: ask for a new link or
 resend the invitation if one does not arrive.
 
 ## Related

@@ -1,4 +1,8 @@
-import { test, expect, clearMailpitForAddress, waitForEmail, getMailpitMessage } from "./fixtures"
+import { loginAs } from "../helpers/auth"
+import { createTestUser } from "../helpers/test-db"
+import { test, expect, waitForEmail, getMailpitMessage } from "./fixtures"
+
+const PASSWORD = "ValidPassword123!"
 
 test.describe("Verify Email Page", () => {
 	test("displays page correctly with email param", async ({ verifyEmailPage }) => {
@@ -43,32 +47,15 @@ test.describe("Verify Email Page", () => {
 })
 
 test.describe("Verify Email - Verification Link", () => {
-	test("clicking verification link verifies email and removes banner", async ({
-		registerPage,
-		testRun,
-		page,
-	}) => {
-		test.slow() // 3-step registration + email wait + verification
+	test("clicking verification link verifies email and removes banner", async ({ page, testRun }) => {
 		const uniqueEmail = `verify-link-${testRun.testRunId}@e2e.local`
-		await registerPage.goto()
-		await registerPage.fillStep1({
-			email: uniqueEmail,
-			password: "ValidPassword123!",
-			confirmPassword: "ValidPassword123!",
-			firstName: "Verify",
-			lastName: "Link",
-			affiliation: "Test University",
-		})
-		await registerPage.clickContinue()
-		await registerPage.fillStep2({ country: "Poland", address: "Test Org\n123 Test St" })
-		await registerPage.clickContinue()
-		await registerPage.fillStep3({ acceptTerms: true })
-		await registerPage.clickCreateAccount()
-		await expect(page).toHaveURL("/", { timeout: 15000 })
+		await createTestUser({ email: uniqueEmail, password: PASSWORD, emailVerified: false })
+		await loginAs(page, { email: uniqueEmail, password: PASSWORD })
 
 		const banner = page.locator("[role='alert']").filter({ hasText: /email.*not verified/i })
 		await expect(banner).toBeVisible({ timeout: 5000 })
 
+		await banner.getByRole("button", { name: /resend/i }).click()
 		const email = await waitForEmail(uniqueEmail, "verify", 15000)
 		expect(email).not.toBeNull()
 
@@ -89,64 +76,28 @@ test.describe("Verify Email - Verification Link", () => {
 })
 
 test.describe("Verify Email Page - Resend Flow", () => {
-	// Note: These tests use the banner on dashboard after registration
-	// since users are now auto-logged in and redirected to /
-
-	test("resend from banner sends verification email for registered user", async ({
-		registerPage,
-		testRun,
-	}) => {
-		test.slow(); // 3-step registration + resend email wait
+	test("resend from banner sends verification email for registered user", async ({ page, testRun }) => {
 		const uniqueEmail = `resend-${testRun.testRunId}@e2e.local`
-		await registerPage.goto()
-		await registerPage.fillStep1({
-			email: uniqueEmail,
-			password: "ValidPassword123!",
-			confirmPassword: "ValidPassword123!",
-			firstName: "Resend",
-			lastName: "Test",
-			affiliation: "Test University",
-		})
-		await registerPage.clickContinue()
-		await registerPage.fillStep2({ country: "Poland", address: "Test Org\n123 Test St" })
-		await registerPage.clickContinue()
-		await registerPage.fillStep3({ acceptTerms: true })
-		await registerPage.clickCreateAccount()
-		await expect(registerPage.page).toHaveURL("/", { timeout: 15000 })
-		// Clear only emails for this specific address (not all emails)
-		await clearMailpitForAddress(uniqueEmail)
+		await createTestUser({ email: uniqueEmail, password: PASSWORD, emailVerified: false })
+		await loginAs(page, { email: uniqueEmail, password: PASSWORD })
 
-		const banner = registerPage.page.locator("[role='alert']").filter({ hasText: /email.*not verified/i })
+		const banner = page.locator("[role='alert']").filter({ hasText: /email.*not verified/i })
 		await expect(banner).toBeVisible({ timeout: 5000 })
 		await banner.getByRole("button", { name: /resend/i }).click()
 
-		await expect(registerPage.page.getByText(/verification email sent/i)).toBeVisible({
+		await expect(page.getByText(/verification email sent/i)).toBeVisible({
 			timeout: 10000,
 		})
 		const email = await waitForEmail(uniqueEmail, "verify", 15000)
 		expect(email).not.toBeNull()
 	})
 
-	test("resend shows cooldown after click", async ({ registerPage, testRun }) => {
-		test.slow(); // Full 3-step registration form under load
+	test("resend shows cooldown after click", async ({ page, testRun }) => {
 		const uniqueEmail = `cooldown-${testRun.testRunId}@e2e.local`
-		await registerPage.goto()
-		await registerPage.fillStep1({
-			email: uniqueEmail,
-			password: "ValidPassword123!",
-			confirmPassword: "ValidPassword123!",
-			firstName: "Cooldown",
-			lastName: "Test",
-			affiliation: "Test University",
-		})
-		await registerPage.clickContinue()
-		await registerPage.fillStep2({ country: "Poland", address: "Test Org\n123 Test St" })
-		await registerPage.clickContinue()
-		await registerPage.fillStep3({ acceptTerms: true })
-		await registerPage.clickCreateAccount()
-		await expect(registerPage.page).toHaveURL("/", { timeout: 15000 })
+		await createTestUser({ email: uniqueEmail, password: PASSWORD, emailVerified: false })
+		await loginAs(page, { email: uniqueEmail, password: PASSWORD })
 
-		const banner = registerPage.page.locator("[role='alert']").filter({ hasText: /email.*not verified/i })
+		const banner = page.locator("[role='alert']").filter({ hasText: /email.*not verified/i })
 		await expect(banner).toBeVisible({ timeout: 5000 })
 		const resendButton = banner.getByRole("button", { name: /resend/i })
 		await resendButton.click()

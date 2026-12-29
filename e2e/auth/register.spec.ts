@@ -1,9 +1,9 @@
-import { test, expect, clearMailpit, waitForEmail } from "./fixtures"
+import { test, expect } from "./fixtures"
 import { getPrisma, setAppSetting } from "../helpers/test-db"
 
 test.describe("Register Page - Step 1: Author Info", () => {
 	test("displays form correctly", async ({ registerPage }) => {
-		await registerPage.goto()
+		await registerPage.openForm()
 
 		await expect(registerPage.page.getByLabel("E-mail *")).toBeVisible()
 		await expect(registerPage.page.getByLabel("Password *", { exact: true })).toBeVisible()
@@ -17,11 +17,10 @@ test.describe("Register Page - Step 1: Author Info", () => {
 	})
 
 	test("shows validation errors for required fields", async ({ registerPage }) => {
-		await registerPage.goto()
+		await registerPage.openForm()
 
 		await registerPage.clickContinue()
 
-		await expect(registerPage.page.getByText("Invalid email address")).toBeVisible()
 		await expect(registerPage.page.getByText("Password is required")).toBeVisible()
 		await expect(registerPage.page.getByText("First name is required")).toBeVisible()
 		await expect(registerPage.page.getByText("Last name is required")).toBeVisible()
@@ -29,7 +28,7 @@ test.describe("Register Page - Step 1: Author Info", () => {
 	})
 
 	test("shows error for password less than 10 characters", async ({ registerPage }) => {
-		await registerPage.goto()
+		await registerPage.openForm()
 
 		await registerPage.page.getByLabel("Password *", { exact: true }).fill("short")
 		await registerPage.clickContinue()
@@ -38,7 +37,7 @@ test.describe("Register Page - Step 1: Author Info", () => {
 	})
 
 	test("shows error for password mismatch", async ({ registerPage }) => {
-		await registerPage.goto()
+		await registerPage.openForm()
 
 		await registerPage.page.getByLabel("Password *", { exact: true }).fill("ValidPassword123!")
 		await registerPage.page.getByLabel("Confirm Password *").fill("DifferentPassword123!")
@@ -51,13 +50,13 @@ test.describe("Register Page - Step 1: Author Info", () => {
 		await registerPage.goto()
 
 		await registerPage.page.getByLabel("E-mail *").fill("invalid-email")
-		await registerPage.clickContinue()
+		await registerPage.sendLinkButton.click()
 
 		await expect(registerPage.page.getByText("Invalid email address")).toBeVisible()
 	})
 
 	test("title select dropdown works", async ({ registerPage }) => {
-		await registerPage.goto()
+		await registerPage.openForm()
 		const titleTrigger = registerPage.page.getByRole("group").filter({ has: registerPage.page.getByText("Title", { exact: true }) }).getByRole("combobox").first()
 
 		await titleTrigger.click()
@@ -67,30 +66,13 @@ test.describe("Register Page - Step 1: Author Info", () => {
 		await expect(titleTrigger).toContainText("Dr")
 	})
 
-	test("shows error for already registered email", async ({ registerPage }) => {
-		await registerPage.goto()
-
-		await registerPage.fillStep1({
-			email: "test@e2e.local",
-			password: "ValidPassword123!",
-			confirmPassword: "ValidPassword123!",
-			firstName: "New",
-			lastName: "Person",
-			affiliation: "Test University",
-		})
-		await registerPage.clickContinue()
-
-		await expect(registerPage.page.getByText("Email is already registered")).toBeVisible()
-	})
-
 	test("Enter in a field advances the wizard through its single submit button", async ({ registerPage }) => {
 		const { page } = registerPage
 		const submitButtons = page.locator("form button[type=submit], form button:not([type])")
-		await registerPage.goto()
+		await registerPage.openForm("enter-advances@example.com")
 		await expect(submitButtons).toHaveCount(1)
 
 		await registerPage.fillStep1({
-			email: "enter-advances@example.com",
 			password: "ValidPassword123!",
 			confirmPassword: "ValidPassword123!",
 			firstName: "Test",
@@ -105,7 +87,7 @@ test.describe("Register Page - Step 1: Author Info", () => {
 
 	test("Enter while typing a new affiliation does not submit the step", async ({ registerPage }) => {
 		const { page } = registerPage
-		await registerPage.goto()
+		await registerPage.openForm()
 
 		await registerPage.affiliationInput.fill("Brand New Institute Of Enter")
 		await registerPage.affiliationInput.press("Enter")
@@ -258,7 +240,7 @@ test.describe("Register Page - Step 3: Survey", () => {
 })
 
 test.describe("Register Page - Registration Flow", () => {
-	test("successful registration redirects to dashboard with verification banner", async ({
+	test("successful registration redirects to dashboard with the address already confirmed", async ({
 		registerPage,
 		testRun,
 	}) => {
@@ -281,8 +263,13 @@ test.describe("Register Page - Registration Flow", () => {
 
 		await expect(registerPage.page).toHaveURL("/", { timeout: 10000 })
 		await expect(
+			registerPage.page.getByRole("heading", { name: "Dashboard" }),
+		).toBeVisible()
+		await expect(
 			registerPage.page.getByText(/email.*not verified/i),
-		).toBeVisible({ timeout: 5000 })
+		).toBeHidden()
+		const user = await getPrisma().user.findUnique({ where: { email: uniqueEmail } })
+		expect(user?.emailVerified).toBe(true)
 	})
 
 	test("stores the contact-details consent when the participant opts in", async ({
@@ -320,32 +307,6 @@ test.describe("Register Page - Registration Flow", () => {
 		} finally {
 			await setAppSetting("PROGRAM_SHOW_AUTHOR_INFO", false)
 		}
-	})
-
-	test("sends verification email on registration", async ({ registerPage, testRun }) => {
-		test.setTimeout(180_000); // Full 3-step registration + email wait
-		await clearMailpit(testRun.testRunId)
-		const uniqueEmail = `verify-${testRun.testRunId}@e2e.local`
-		await registerPage.goto()
-		await registerPage.fillStep1({
-			email: uniqueEmail,
-			password: "ValidPassword123!",
-			confirmPassword: "ValidPassword123!",
-			firstName: "Test",
-			lastName: "User",
-			affiliation: "Test University",
-		})
-		await registerPage.clickContinue()
-		await registerPage.fillStep2({ country: "Poland", address: "Test Org\n123 Test St" })
-		await registerPage.clickContinue()
-		await registerPage.fillStep3({ acceptTerms: true })
-
-		await registerPage.clickCreateAccount()
-
-		await expect(registerPage.page).toHaveURL("/", { timeout: 15000 })
-		const email = await waitForEmail(uniqueEmail, "verify", 60000)
-		expect(email).not.toBeNull()
-		expect(email?.Subject).toContain("Verify")
 	})
 })
 

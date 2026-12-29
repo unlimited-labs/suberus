@@ -1,6 +1,7 @@
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { registerBase } from "@/features/auth/register-validations";
+import { emailFromToken } from "@/features/auth/server/registration-link";
 import { getRegistrationStatus } from "@/features/settings/server/registration";
 import {
 	getSetting,
@@ -21,13 +22,18 @@ export const registrationSchema = registerBase
 		accountType: z.enum(["participant", "exhibitor"]).default("participant"),
 		surveyAnswers: surveyAnswersSchema.default([]),
 		invitationToken: z.string().optional(),
+		emailToken: z.string().optional(),
 	});
 
 type Registration = z.infer<typeof registrationSchema>;
 
 export type RegistrationExtras = Pick<
 	z.input<typeof registrationSchema>,
-	"acceptTerms" | "accountType" | "surveyAnswers" | "invitationToken"
+	| "acceptTerms"
+	| "accountType"
+	| "surveyAnswers"
+	| "invitationToken"
+	| "emailToken"
 >;
 
 /** Public sign-up, except for the holder of a valid invitation to that address. */
@@ -43,6 +49,25 @@ export async function mayRegister(
 			email: email.trim().toLowerCase(),
 			status: "PENDING",
 			expiresAt: { gt: new Date() },
+		},
+	});
+	return invitations > 0;
+}
+
+/** The token came by e-mail, so its holder reads that mailbox. An invitation
+ * proves this whatever its status; its role is a separate matter. */
+async function holdsMailbox({
+	email,
+	emailToken,
+	invitationToken,
+}: Registration): Promise<boolean> {
+	const address = email.trim().toLowerCase();
+	if (emailToken && emailFromToken(emailToken) === address) return true;
+	if (!invitationToken) return false;
+	const invitations = await prisma.invitation.count({
+		where: {
+			token: invitationToken,
+			email: { equals: address, mode: "insensitive" },
 		},
 	});
 	return invitations > 0;
@@ -74,6 +99,13 @@ export async function requireValidRegistration(
 			code: "REGISTRATION_CLOSED",
 			message: "Registration is currently closed",
 		});
+	}
+	// Must come before anything that depends on whether the account exists.
+	if (!(await holdsMailbox(registration))) {
+		refuse(
+			"EMAIL_NOT_CONFIRMED",
+			"Open the registration link we sent to this e-mail address",
+		);
 	}
 	if (!registration.acceptTerms && (await getSetting("TOS_CONTENT"))) {
 		refuse("TERMS_NOT_ACCEPTED", "You must accept the Terms of Service");

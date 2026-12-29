@@ -12,7 +12,8 @@ vi.mock("@tanstack/react-start/server", () => ({
 	}),
 }));
 
-const { allowRequest, clientKey } = await import("@/shared/server/rate-limit");
+const { allowRequest, allowRequestFor, clientKey } =
+	await import("@/shared/server/rate-limit");
 
 describe("clientKey", () => {
 	it("takes the proxy-appended peer address, not the client-supplied prefix", () => {
@@ -43,6 +44,12 @@ describe("allowRequest", () => {
 		expect(allowRequest("t", 1, 60_000)).toBe(false);
 		headers.forwardedFor = "192.0.2.1";
 		expect(allowRequest("t", 1, 60_000)).toBe(true);
+	});
+
+	it("counts all clients together when asked to", () => {
+		expect(allowRequestFor("shared", 1, 60_000)).toBe(true);
+		headers.forwardedFor = "192.0.2.1";
+		expect(allowRequestFor("shared", 1, 60_000)).toBe(false);
 	});
 
 	it("forgets hits older than the window", () => {

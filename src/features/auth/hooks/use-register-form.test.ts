@@ -39,8 +39,9 @@ function render(
 		useRegisterForm({
 			surveyQuestions: [],
 			tosContent: "",
-			invitation: null,
-			token: undefined,
+			email: "ada@example.com",
+			invitationToken: undefined,
+			emailToken: "email-token",
 			billingConfig: DEFAULT_BILLING_DETAILS,
 			...overrides,
 			effects: eff,
@@ -52,7 +53,6 @@ function render(
 function fillValid(
 	form: ReturnType<typeof render>["result"]["current"]["form"],
 ) {
-	form.setFieldValue("email", "ada@example.com");
 	form.setFieldValue("password", "supersecret1");
 	form.setFieldValue("confirmPassword", "supersecret1");
 	form.setFieldValue("firstName", "Ada");
@@ -71,10 +71,8 @@ describe("useRegisterForm", () => {
 		>);
 	});
 
-	it("exposes initial multi-step state and seeds email from an invitation", () => {
-		const { result } = render({
-			invitation: { email: "invited@example.com", role: "AUTHOR" },
-		});
+	it("exposes initial multi-step state and seeds the confirmed email", () => {
+		const { result } = render({ email: "invited@example.com" });
 
 		expect(result.current.currentStep).toBe(1);
 		expect(result.current.isFirst).toBe(true);
@@ -116,6 +114,7 @@ describe("useRegisterForm", () => {
 		expect(mockSignUpEmail).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({
 				acceptTerms: true,
+				emailToken: "email-token",
 				accountType: "participant",
 				surveyAnswers: [{ questionId: "q-all", value: "" }],
 			}),
@@ -158,7 +157,7 @@ describe("useRegisterForm", () => {
 	});
 
 	it("sends the invitation token with the sign-up and then redeems it", async () => {
-		const { result, effects: eff } = render({ token: "inv-token" });
+		const { result, effects: eff } = render({ invitationToken: "inv-token" });
 
 		act(() => fillValid(result.current.form));
 		await act(async () => {

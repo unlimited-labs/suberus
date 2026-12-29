@@ -56,7 +56,9 @@ test.describe.serial("Registration survey - audience filtering", () => {
 		registerPage: RegisterPage,
 		accountType: "participant" | "exhibitor",
 	) {
-		await registerPage.goto();
+		await registerPage.openForm(
+			`reg-aud-${accountType}-${suffix}@e2e.local`,
+		);
 		// The account-type selector only renders when the exhibitors feature is on.
 		const typeRadio = registerPage.page.getByTestId(
 			`register-account-type-${accountType}`,
@@ -65,7 +67,6 @@ test.describe.serial("Registration survey - audience filtering", () => {
 		await typeRadio.click();
 
 		await registerPage.fillStep1({
-			email: `reg-aud-${accountType}-${suffix}@e2e.local`,
 			password: "ValidPassword123!",
 			confirmPassword: "ValidPassword123!",
 			firstName: "Aud",

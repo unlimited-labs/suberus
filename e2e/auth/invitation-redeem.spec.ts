@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto"
 import type { UserRole } from "@/generated/prisma/enums"
 import { getPrisma, getTestUserIds } from "../helpers/test-db"
-import { expect, getMailpitMessage, test, waitForEmail } from "./fixtures"
+import { expect, test } from "./fixtures"
 
 const PASSWORD = "ValidPassword123!"
 
@@ -66,7 +66,7 @@ async function completeRegistration(
 }
 
 test.describe("Invitation redemption", () => {
-	test("invited EDITOR holds the role immediately, before verifying email", async ({
+	test("invited EDITOR holds the role immediately", async ({
 		registerPage,
 	}) => {
 		test.slow()
@@ -78,7 +78,6 @@ test.describe("Invitation redemption", () => {
 			await completeRegistration(registerPage)
 			await expect(registerPage.page).toHaveURL("/", { timeout: 15000 })
 
-			// The regression: the role used to wait for the verification link.
 			const db = getPrisma()
 			await expect
 				.poll(
@@ -89,7 +88,7 @@ test.describe("Invitation redemption", () => {
 						}),
 					{ timeout: 10000 },
 				)
-				.toEqual({ role: "EDITOR", emailVerified: false })
+				.toEqual({ role: "EDITOR", emailVerified: true })
 
 			const used = await db.invitation.findUnique({ where: { id: invitation.id } })
 			expect(used?.status).toBe("USED")
@@ -104,7 +103,7 @@ test.describe("Invitation redemption", () => {
 		}
 	})
 
-	test("invited ADMIN can open the admin panel without verifying email", async ({
+	test("invited ADMIN can open the admin panel right away", async ({
 		registerPage,
 	}) => {
 		test.slow()
@@ -240,7 +239,7 @@ test.describe("Invitation redemption", () => {
 
 		try {
 			// Control first, so the absence below actually means something.
-			await registerPage.goto()
+			await registerPage.openForm()
 			const chooser = registerPage.page.getByText("Participant", { exact: true })
 			const chooserExists = await chooser.isVisible().catch(() => false)
 
@@ -252,50 +251,6 @@ test.describe("Invitation redemption", () => {
 			await expect(emailInput).toHaveValue(invitation.email)
 			await expect(emailInput).not.toBeEditable()
 			if (chooserExists) await expect(chooser).not.toBeVisible()
-		} finally {
-			await cleanup(invitation.email)
-		}
-	})
-
-	test("verifying the email afterwards leaves the invited role untouched", async ({
-		registerPage,
-	}) => {
-		test.slow()
-		const invitation = await seedInvitation({ role: "EDITOR" })
-
-		try {
-			await registerPage.page.goto(`/register?token=${invitation.token}`)
-			await completeRegistration(registerPage)
-			await expect(registerPage.page).toHaveURL("/", { timeout: 15000 })
-
-			const mail = await waitForEmail(invitation.email, "verify", 60000)
-			expect(mail).not.toBeNull()
-			const full = (await getMailpitMessage((mail as { ID: string }).ID)) as {
-				HTML?: string
-				Text?: string
-			} | null
-			// EMAIL_VERIFICATION is plain text, so HTML comes back as "" — `??` would
-			// keep the empty string rather than fall through to Text.
-			const link = /https?:\/\/[^\s"'<>]*verify[^\s"'<>]*/i.exec(
-				full?.HTML || full?.Text || "",
-			)?.[0]
-			expect(link).toBeTruthy()
-
-			await registerPage.page.goto(link as string)
-
-			// The deleted userEmailVerified handler used to set the role right here;
-			// nothing on this path may touch it in either direction.
-			const db = getPrisma()
-			await expect
-				.poll(
-					async () =>
-						db.user.findUnique({
-							where: { email: invitation.email },
-							select: { role: true, emailVerified: true },
-						}),
-					{ timeout: 15000 },
-				)
-				.toEqual({ role: "EDITOR", emailVerified: true })
 		} finally {
 			await cleanup(invitation.email)
 		}
