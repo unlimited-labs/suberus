@@ -843,6 +843,29 @@ export async function createTestUser(
 	return { id: result.user.id, email: options.email, affiliationId: affiliation.id };
 }
 
+/** Rows an approved AI assistant leaves behind; enough to see them revoked. */
+export async function connectAssistant(userId: string): Promise<void> {
+	const db = getPrisma();
+	const clientId = `e2e-assistant-${userId}`;
+	await db.oauthConsent.create({ data: { clientId, userId } });
+	const refresh = await db.oauthRefreshToken.create({
+		data: { token: `refresh-${userId}`, clientId, userId },
+	});
+	await db.oauthAccessToken.create({
+		data: { token: `access-${userId}`, clientId, userId, refreshId: refresh.id },
+	});
+}
+
+export async function countAssistantGrants(userId: string): Promise<number> {
+	const db = getPrisma();
+	const where = { userId };
+	return (
+		(await db.oauthConsent.count({ where })) +
+		(await db.oauthRefreshToken.count({ where })) +
+		(await db.oauthAccessToken.count({ where }))
+	);
+}
+
 export async function deleteTestUser(userId: string): Promise<void> {
 	const db = getPrisma();
 
