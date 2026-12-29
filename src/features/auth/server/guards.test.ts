@@ -1,4 +1,5 @@
 import { globSync, readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 const getSession = vi.fn();
@@ -74,16 +75,67 @@ const PUBLIC = [
 	"verifyDocumentFn",
 ];
 
+const serverFunctions = globSync("src/**/*.{ts,tsx}").flatMap((file) => {
+	const source = readFileSync(file, "utf8");
+	return [...source.matchAll(/const (\w+) = createServerFn\(/g)].map(
+		({ index, 1: name }) => {
+			const declaration = source.slice(index);
+			return {
+				name,
+				head: declaration.slice(0, declaration.indexOf(".handler(")),
+			};
+		},
+	);
+});
+
 it("every other server function declares a middleware", () => {
-	const unguarded = globSync("src/**/*.{ts,tsx}").flatMap((file) => {
-		const source = readFileSync(file, "utf8");
-		return [...source.matchAll(/const (\w+) = createServerFn\(/g)]
-			.filter(({ index }) => {
-				const declaration = source.slice(index);
-				const head = declaration.slice(0, declaration.indexOf(".handler("));
-				return !head.includes(".middleware([");
-			})
-			.map(([, name]) => name);
-	});
+	const unguarded = serverFunctions
+		.filter(({ head }) => !head.includes(".middleware(["))
+		.map(({ name }) => name);
 	expect(unguarded.toSorted()).toEqual(PUBLIC.toSorted());
+});
+
+// Any signed-in user may call it: it splits the text they send and saves nothing.
+const NOT_CONFIGURATION = ["splitBillingTextFn"];
+
+it("whatever the admin-only settings screen saves, only an admin can save", () => {
+	const page = readFileSync(
+		"src/routes/_app/admin/_layout/settings/index.tsx",
+		"utf8",
+	);
+	expect(page).toContain("middleware: [adminOnlyRouteMiddleware]");
+	const folders = new Set(
+		[...page.matchAll(/from "@\/(features\/[^"]+\/components\/[^"]+)"/g)].map(
+			([, path]) =>
+				globSync(`src/${path}/index.ts`).length > 0
+					? `src/${path}`
+					: `src/${dirname(path)}`,
+		),
+	);
+	const screen = [...folders]
+		.flatMap((folder) => globSync(`${folder}/**/*.{ts,tsx}`))
+		.map((file) => readFileSync(file, "utf8"))
+		.join("\n");
+	const saves = serverFunctions.filter(
+		({ name, head }) =>
+			head.includes('"POST"') && new RegExp(`\\b${name}\\b`).test(screen),
+	);
+
+	expect(saves.map(({ name }) => name)).toEqual(
+		expect.arrayContaining([
+			"createRoomFn",
+			"createSurveyQuestionFn",
+			"createTrackFn",
+			"updateConferenceSettingsFn",
+			"updateEmailTemplateFn",
+			"updateExtractionSettingsFn",
+		]),
+	);
+	expect(
+		saves
+			.filter(
+				({ head }) => !head.includes(".middleware([adminOnlyMiddleware])"),
+			)
+			.map(({ name }) => name),
+	).toEqual(NOT_CONFIGURATION);
 });

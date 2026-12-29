@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import {
-	adminMiddleware,
+	adminOnlyMiddleware,
 	authMiddleware,
 } from "@/features/auth/server/middleware";
 import {
@@ -30,14 +30,14 @@ export const getAllProgramTracksFn = createServerFn({ method: "GET" })
 	});
 
 export const createProgramTrackFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(trackCreateInput)
 	.handler(async ({ data }) => {
 		return createProgramTrack(data);
 	});
 
 export const updateProgramTrackFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(trackUpdateInput)
 	.handler(async ({ data }) => {
 		const { id, ...update } = data;
@@ -45,7 +45,7 @@ export const updateProgramTrackFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteProgramTrackFn = createServerFn({ method: "POST" })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.validator(idInput)
 	.handler(async ({ data }) => {
 		await deleteProgramTrack(data.id);
@@ -54,7 +54,7 @@ export const deleteProgramTrackFn = createServerFn({ method: "POST" })
 export const importProgramTracksFromIntakeFn = createServerFn({
 	method: "POST",
 })
-	.middleware([adminMiddleware])
+	.middleware([adminOnlyMiddleware])
 	.handler(async () => {
 		return importFromConferenceTracks();
 	});
