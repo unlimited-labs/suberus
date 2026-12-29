@@ -17,10 +17,9 @@ export const rateLimitsEnabled = env.NODE_ENV === "production";
  */
 export const clientIpOptions = { trustedProxies: ["127.0.0.1"] };
 
-export function clientKey(): string {
+export function clientKey(request: Request = getRequest()): string {
 	return (
-		getIP(getRequest(), { advanced: { ipAddress: clientIpOptions } }) ??
-		"unknown"
+		getIP(request, { advanced: { ipAddress: clientIpOptions } }) ?? "unknown"
 	);
 }
 
