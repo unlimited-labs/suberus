@@ -24,4 +24,8 @@ export const installSchema = installBase.refine(
 	},
 );
 
-export type InstallFormData = z.infer<typeof installSchema>;
+export const installRequestSchema = installSchema.safeExtend({
+	token: z.string(),
+});
+
+export type InstallRequest = z.infer<typeof installRequestSchema>;

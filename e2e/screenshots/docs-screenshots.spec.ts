@@ -7,7 +7,7 @@
  *   E2E_WORKERS=1 DOCS_SHOTS=1 pnpm exec playwright test --project=screenshots
  *
  * Shot 03 (installer) needs a separate empty-DB server; set DOCS_INSTALL_URL
- * (e.g. http://127.0.0.1:3055) to a running instance with zero users.
+ * to the setup link from the log of a running instance without an administrator.
  */
 import { test, expect } from "../helpers/base-fixtures";
 import {
@@ -833,10 +833,10 @@ test.describe("docs screenshots", () => {
 
 	test("03 installer", async ({ browser }) => {
 		const installUrl = process.env.DOCS_INSTALL_URL;
-		test.skip(!installUrl, "Set DOCS_INSTALL_URL to a fresh (uninstalled) instance");
+		test.skip(!installUrl, "Set DOCS_INSTALL_URL to the setup link from the log of a fresh instance");
 		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 		const page = await context.newPage();
-		await page.goto(`${installUrl}/install`);
+		await page.goto(installUrl!);
 		await shot(page, "03-configuration-install.png");
 		await context.close();
 	});

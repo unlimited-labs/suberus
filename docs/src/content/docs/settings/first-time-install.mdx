@@ -7,8 +7,9 @@ sidebar:
 
 import { Aside, Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-The very first time Suberus runs, it shows a **one-time setup screen** at `/install`.
-Here you name the conference and create the **first administrator account**. Once
+The very first time Suberus runs, it opens a **one-time setup screen**. The screen
+needs the **setup link**, which the application writes to its log at startup, so only
+someone with access to the server can create the first administrator. Here you name the conference and create the **first administrator account**. Once
 setup is complete, `/install` is locked and anyone visiting it is sent to the login
 page.
 
@@ -24,8 +25,9 @@ record the admin email and password you choose.
 
 <Steps>
 
-1. Open the application — a fresh instance lands on the **Setup Suberus** screen
-   automatically (`/install`).
+1. Find the line starting with `[install]` in the application log (with Docker:
+   `docker compose logs app`) and open the link it contains. The link is valid for
+   24 hours; restarting the application writes a new one.
 
 2. Enter the **Conference Name**.
 

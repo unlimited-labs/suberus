@@ -11,7 +11,7 @@ E2E_WORKERS=1 DOCS_SHOTS=1 pnpm exec playwright test --project=screenshots
 ```
 
 Shot **03** (installer) additionally needs an empty-DB instance: create+migrate a
-fresh DB, start `.output-e2e/server/index.mjs` against it, and pass its URL via
+fresh DB, start `.output-e2e/server/index.mjs` against it, and pass the setup link from its log via
 `DOCS_INSTALL_URL` (the test is skipped otherwise).
 
 **App routes** are relative to the admin app (e.g. `https://<host>/admin/...`).
@@ -31,7 +31,7 @@ Settings tabs deep-link via `?tab=<id>`.
 
 - [x] **01** — `settings/quick-start.mdx` — *admin login screen* — `/login`
 - [x] **02** — `settings/quick-start.mdx` — *Settings tabs* (top bar) — `/admin/settings`
-- [x] **03** — `settings/first-time-install.mdx` — *Setup Suberus screen* — `/install` *(fresh instance only)*
+- [x] **03** — `settings/first-time-install.mdx` — *Setup Suberus screen* — `/install?token=…` *(fresh instance only)*
 - [x] **04** — `settings/conference.mdx` — *Conference tab* (3 sections) — `/admin/settings?tab=conference`
 - [x] **05** — `settings/submissions.mdx` — *Submissions tab* (validation + extraction) — `/admin/settings?tab=submissions`
 - [x] **06** — `settings/submission-types.mdx` — *Submission Types — three accordions* — `/admin/settings?tab=types`

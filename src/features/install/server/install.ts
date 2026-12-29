@@ -1,5 +1,9 @@
 import { auth } from "@/features/auth/server/auth.server";
-import type { InstallFormData } from "@/features/install/validations";
+import {
+	isInstallTokenValid,
+	isSystemInstalled,
+} from "@/features/install/server/install-status";
+import type { InstallRequest } from "@/features/install/validations";
 import { APP_SETTINGS_DEFAULTS } from "@/features/settings/defaults";
 import type { AppSettingsMap } from "@/features/settings/types";
 import type { InputJsonValue } from "@/generated/prisma/internal/prismaNamespace.ts";
@@ -11,22 +15,33 @@ function defaultSettingValue(key: keyof AppSettingsMap): InputJsonValue {
 	return APP_SETTINGS_DEFAULTS[key] as InputJsonValue;
 }
 
-let cachedInstalled = false;
-
-export async function isSystemInstalled(): Promise<boolean> {
-	if (cachedInstalled) return true;
-	const count = await prisma.user.count({ take: 1 });
-	if (count > 0) {
-		cachedInstalled = true;
+export async function performInstall(data: InstallRequest): Promise<void> {
+	if (!isInstallTokenValid(data.token)) {
+		throw new Response(
+			"This setup link is invalid or has expired. Restart the application to get a new one in its log.",
+			{ status: 403 },
+		);
 	}
-	return cachedInstalled;
+	// The transaction only holds the lock; the writes below use other connections.
+	await prisma.$transaction(
+		async (tx) => {
+			const [lock] = await tx.$queryRaw<{ acquired: boolean }[]>`
+				SELECT pg_try_advisory_xact_lock(hashtext('suberus-install')) AS acquired`;
+			if (!lock.acquired) {
+				throw new Response("Setup is already in progress", { status: 409 });
+			}
+			if (await isSystemInstalled()) {
+				throw new Response("System is already installed", { status: 409 });
+			}
+			await seedInitialSettings(data);
+			// Last: an administrator is what closes the installer.
+			await createAdministrator(data);
+		},
+		{ timeout: 60_000 },
+	);
 }
 
-export async function performInstall(data: InstallFormData): Promise<void> {
-	if (await isSystemInstalled()) {
-		throw new Response("System is already installed", { status: 409 });
-	}
-
+async function createAdministrator(data: InstallRequest): Promise<void> {
 	const affiliation = await prisma.affiliation.upsert({
 		where: { name: data.affiliation },
 		update: {},
@@ -56,7 +71,9 @@ export async function performInstall(data: InstallFormData): Promise<void> {
 			affiliationId: affiliation.id,
 		},
 	});
+}
 
+async function seedInitialSettings(data: InstallRequest): Promise<void> {
 	await prisma.appSetting.upsert({
 		where: { key: "CONFERENCE_NAME" },
 		update: { value: data.conferenceName },
@@ -135,6 +152,4 @@ export async function performInstall(data: InstallFormData): Promise<void> {
 			value: defaultSettingValue("INVITATION_VALIDITY_HOURS"),
 		},
 	});
-
-	cachedInstalled = true;
 }
