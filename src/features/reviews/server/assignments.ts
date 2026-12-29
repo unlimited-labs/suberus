@@ -23,6 +23,10 @@ import { personName } from "@/shared/lib/person-name";
 import { todayInZone } from "@/shared/lib/zoned";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
+import {
+	canReadAsReviewer,
+	reviewerAccessSelect,
+} from "@/shared/server/file-access-rules";
 import { compareAssignmentUrgency } from "./assignment-urgency";
 
 export interface AvailableReviewer {
@@ -370,6 +374,7 @@ export interface ReviewerAssignment {
 	authorName: string;
 	authorAffiliation: string;
 	reviewMode: "OPEN" | "SINGLE_BLIND" | "DOUBLE_BLIND";
+	canOpen: boolean;
 }
 
 export async function getReviewerAssignments(
@@ -399,6 +404,10 @@ export async function getReviewerAssignments(
 				select: {
 					title: true,
 					type: true,
+					reviewAssignments: {
+						where: { reviewerId },
+						select: reviewerAccessSelect,
+					},
 					authors: {
 						where: { isPresenter: true },
 						take: 1,
@@ -456,6 +465,9 @@ export async function getReviewerAssignments(
 			authorName,
 			authorAffiliation,
 			reviewMode,
+			canOpen:
+				a.status !== "CANCELLED" &&
+				canReadAsReviewer(a.submission.reviewAssignments, reviewerId),
 		};
 	});
 

@@ -60,6 +60,7 @@ beforeEach(() => {
 			type: "ABSTRACT",
 			authors: [],
 			keywords: [],
+			reviewAssignments: [{ reviewerId: "r1", round: 2, status: "PENDING" }],
 			currentVersion: version(2),
 			versions: [version(2), version(1)],
 		},

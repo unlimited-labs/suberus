@@ -1,7 +1,35 @@
+import type { AssignmentStatus } from "@/generated/prisma/enums";
+
+export interface ReviewerAccessAssignment {
+	reviewerId: string;
+	round: number;
+	status: AssignmentStatus;
+}
+
+export const reviewerAccessSelect = {
+	reviewerId: true,
+	round: true,
+	status: true,
+} as const;
+
 export interface FileAuthzSubmission {
 	userId: string;
 	authors: { userId: string | null }[];
-	reviewAssignments: { reviewerId: string }[];
+	reviewAssignments: ReviewerAccessAssignment[];
+}
+
+/**
+ * The latest round decides: a completed review can't be cancelled, so an earlier
+ * one must not keep the submission open to someone removed later.
+ */
+export function canReadAsReviewer(
+	assignments: ReviewerAccessAssignment[],
+	userId: string,
+): boolean {
+	const [latest] = assignments
+		.filter((a) => a.reviewerId === userId)
+		.sort((a, b) => b.round - a.round);
+	return latest !== undefined && latest.status !== "CANCELLED";
 }
 
 export function isSubmissionAuthor(
@@ -19,7 +47,7 @@ export function isSubmissionFileAuthorized(
 	userId: string,
 ): boolean {
 	if (isSubmissionAuthor(submission, userId)) return true;
-	return submission.reviewAssignments.some((a) => a.reviewerId === userId);
+	return canReadAsReviewer(submission.reviewAssignments, userId);
 }
 
 export function isReviewFileAuthorized(

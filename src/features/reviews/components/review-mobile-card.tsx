@@ -72,8 +72,12 @@ function CardAuthor({ assignment }: { assignment: ReviewerAssignment }) {
 	);
 }
 
-function CardAction({ id, status }: { id: string; status: string }) {
-	if (status === "CANCELLED") return null;
+function CardAction({
+	assignment: { id, status, canOpen },
+}: {
+	assignment: ReviewerAssignment;
+}) {
+	if (!canOpen) return null;
 	const isCompleted = status === "COMPLETED";
 	return (
 		<Button
@@ -105,7 +109,7 @@ export function ReviewMobileCard(assignment: ReviewerAssignment) {
 							status={assignment.status}
 						/>
 					)}
-					<CardAction id={assignment.id} status={assignment.status} />
+					<CardAction assignment={assignment} />
 				</div>
 			</CardContent>
 		</Card>

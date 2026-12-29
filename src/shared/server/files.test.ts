@@ -26,7 +26,9 @@ const fileOf = (submission: {
 				id: "s1",
 				type: "FULL_PAPER",
 				...submission,
-				reviewAssignments: [{ reviewerId: "reviewer" }],
+				reviewAssignments: [
+					{ reviewerId: "reviewer", round: 1, status: "PENDING" },
+				],
 			},
 		},
 	],
@@ -82,7 +84,9 @@ describe("checkFileAccess", () => {
 					type: "ABSTRACT",
 					userId: "owner",
 					authors: [],
-					reviewAssignments: [{ reviewerId: "reviewer" }],
+					reviewAssignments: [
+						{ reviewerId: "reviewer", round: 1, status: "PENDING" },
+					],
 				},
 			});
 		});

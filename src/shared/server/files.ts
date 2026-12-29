@@ -6,6 +6,7 @@ import {
 	isReviewFileAuthorized,
 	isSubmissionAuthor,
 	isSubmissionFileAuthorized,
+	reviewerAccessSelect,
 } from "@/shared/server/file-access-rules";
 
 /** Whose identity the download name must hide; the review mode decides whether it applies. */
@@ -64,10 +65,7 @@ export async function checkFileAccess(
 							type: true,
 							userId: true,
 							authors: { select: { userId: true } },
-							reviewAssignments: {
-								where: { status: { not: "CANCELLED" } },
-								select: { reviewerId: true },
-							},
+							reviewAssignments: { select: reviewerAccessSelect },
 						},
 					},
 				},
@@ -132,10 +130,7 @@ async function reviewAttachmentAccess(
 					type: true,
 					userId: true,
 					authors: { select: { userId: true } },
-					reviewAssignments: {
-						where: { status: { not: "CANCELLED" } },
-						select: { reviewerId: true },
-					},
+					reviewAssignments: { select: reviewerAccessSelect },
 				},
 			},
 		},
