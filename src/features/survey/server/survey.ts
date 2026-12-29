@@ -157,10 +157,3 @@ export async function upsertSurveyAnswers(
 		),
 	);
 }
-
-export async function acceptTos(userId: string) {
-	return prisma.user.update({
-		where: { id: userId },
-		data: { tosAcceptedAt: new Date() },
-	});
-}

@@ -18,11 +18,6 @@ vi.mock("@/features/auth/detect-country", () => ({
 	detectCountry: () => "",
 }));
 
-const getRegistrationStatusFn = vi.fn();
-vi.mock("@/features/settings/api/settings", () => ({
-	getRegistrationStatusFn: () => getRegistrationStatusFn(),
-}));
-
 vi.mock("@/shared/lib/auth-client", () => ({
 	signUp: { email: vi.fn() },
 }));
@@ -32,8 +27,6 @@ const mockSignUpEmail = vi.mocked(signUp.email);
 function effects(): RegisterEffects {
 	return {
 		consumeInvitation: vi.fn().mockResolvedValue({ success: true }),
-		saveSurveyAnswers: vi.fn().mockResolvedValue(undefined),
-		acceptTos: vi.fn().mockResolvedValue(undefined),
 		becomeExhibitor: vi.fn().mockResolvedValue(undefined),
 	};
 }
@@ -72,8 +65,6 @@ function fillValid(
 describe("useRegisterForm", () => {
 	beforeEach(() => {
 		navigate.mockReset();
-		getRegistrationStatusFn.mockReset();
-		getRegistrationStatusFn.mockResolvedValue({ closed: false });
 		mockSignUpEmail.mockReset();
 		mockSignUpEmail.mockResolvedValue({ error: null } as Awaited<
 			ReturnType<typeof signUp.email>
@@ -101,17 +92,34 @@ describe("useRegisterForm", () => {
 		expect(result.current.tosOpen).toBe(true);
 	});
 
-	it("signs up, persists survey/ToS, and navigates home on the happy path", async () => {
-		const { result, effects: eff } = render({ tosContent: "Terms…" });
+	it("sends the visible answers and the consent with the sign-up, then navigates home", async () => {
+		const question = {
+			label: "Diet?",
+			type: "TEXT",
+			options: null,
+			allowOther: false,
+			isRequired: false,
+		} as const;
+		const { result } = render({
+			tosContent: "Terms…",
+			surveyQuestions: [
+				{ ...question, id: "q-all", audience: "ALL" },
+				{ ...question, id: "q-exhibitors", audience: "EXHIBITORS" },
+			],
+		});
 
 		act(() => fillValid(result.current.form));
 		await act(async () => {
 			await result.current.form.handleSubmit();
 		});
 
-		expect(mockSignUpEmail).toHaveBeenCalledOnce();
-		expect(eff.saveSurveyAnswers).toHaveBeenCalledOnce();
-		expect(eff.acceptTos).toHaveBeenCalledOnce();
+		expect(mockSignUpEmail).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				acceptTerms: true,
+				accountType: "participant",
+				surveyAnswers: [{ questionId: "q-all", value: "" }],
+			}),
+		);
 		await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/" }));
 	});
 
@@ -149,20 +157,7 @@ describe("useRegisterForm", () => {
 		);
 	});
 
-	it("aborts when registration is closed and no invitation token is present", async () => {
-		getRegistrationStatusFn.mockResolvedValue({ closed: true });
-		const { result } = render();
-
-		act(() => fillValid(result.current.form));
-		await act(async () => {
-			await result.current.form.handleSubmit();
-		});
-
-		expect(mockSignUpEmail).not.toHaveBeenCalled();
-		expect(navigate).not.toHaveBeenCalled();
-	});
-
-	it("skips the closed-registration check when an invitation token is present", async () => {
+	it("sends the invitation token with the sign-up and then redeems it", async () => {
 		const { result, effects: eff } = render({ token: "inv-token" });
 
 		act(() => fillValid(result.current.form));
@@ -170,23 +165,23 @@ describe("useRegisterForm", () => {
 			await result.current.form.handleSubmit();
 		});
 
-		expect(getRegistrationStatusFn).not.toHaveBeenCalled();
+		expect(mockSignUpEmail).toHaveBeenCalledWith(
+			expect.objectContaining({ invitationToken: "inv-token" }),
+		);
 		expect(eff.consumeInvitation).toHaveBeenCalledWith("inv-token");
-		expect(mockSignUpEmail).toHaveBeenCalledOnce();
 	});
 
 	it("does not navigate when sign-up returns an error", async () => {
 		mockSignUpEmail.mockResolvedValue({
 			error: { message: "Email already registered" },
 		} as Awaited<ReturnType<typeof signUp.email>>);
-		const { result, effects: eff } = render();
+		const { result } = render();
 
 		act(() => fillValid(result.current.form));
 		await act(async () => {
 			await result.current.form.handleSubmit();
 		});
 
-		expect(eff.saveSurveyAnswers).not.toHaveBeenCalled();
 		expect(navigate).not.toHaveBeenCalled();
 	});
 

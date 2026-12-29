@@ -20,10 +20,8 @@ import {
 	getRegistrationStatusFn,
 } from "@/features/settings/api/settings";
 import {
-	acceptTosFn,
 	getSurveyQuestionsForRegistrationFn,
 	getTosContentForRegistrationFn,
-	saveUserSurveyAnswersFn,
 } from "@/features/survey/api/survey";
 import { Form } from "@/shared/components/composable/form";
 import { cn } from "@/shared/lib/utils";
@@ -145,12 +143,6 @@ function RegisterForm() {
 		billingConfig,
 		effects: {
 			consumeInvitation: (t) => consumeInvitationFn({ data: { token: t } }),
-			saveSurveyAnswers: async (answers) => {
-				await saveUserSurveyAnswersFn({ data: { answers } });
-			},
-			acceptTos: async () => {
-				await acceptTosFn();
-			},
 			becomeExhibitor: () => becomeExhibitorFn(),
 		},
 	});

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { detectCountry } from "@/features/auth/detect-country";
 import { useMultiStep } from "@/features/auth/hooks/use-multi-step";
 import { registerSchema } from "@/features/auth/register-validations";
-import { getRegistrationStatusFn } from "@/features/settings/api/settings";
+import type { RegistrationExtras } from "@/features/auth/server/registration-gate";
 import {
 	applyBillingConfig,
 	EMPTY_BILLING_FIELDS,
@@ -27,10 +27,6 @@ export type RegisterTosContent = string;
 
 export interface RegisterEffects {
 	consumeInvitation: (token: string) => Promise<{ success: boolean }>;
-	saveSurveyAnswers: (
-		answers: { questionId: string; value: string }[],
-	) => Promise<void>;
-	acceptTos: () => Promise<void>;
 	becomeExhibitor: () => Promise<void>;
 }
 
@@ -82,22 +78,6 @@ const STEP_FIELDS = {
 
 type RegisterNavigate = (opts: { to: "/" }) => void;
 
-/**
- * Defense-in-depth: invited users bypass the closed gate; everyone else is
- * re-checked against the live registration status right before submit.
- */
-async function ensureRegistrationOpen(
-	token: string | undefined,
-): Promise<boolean> {
-	if (token) return true;
-	const status = await getRegistrationStatusFn();
-	if (status.closed) {
-		toast.error("Registration is currently closed");
-		return false;
-	}
-	return true;
-}
-
 async function redeemInvitation(
 	effects: RegisterEffects,
 	token: string,
@@ -113,24 +93,6 @@ async function redeemInvitation(
 		);
 	}
 	return applied;
-}
-
-async function persistSurveyAndTos(
-	surveyAnswers: Record<string, string>,
-	tosContent: RegisterTosContent,
-	effects: RegisterEffects,
-): Promise<void> {
-	try {
-		const answers = Object.entries(surveyAnswers).map(
-			([questionId, value]) => ({
-				questionId,
-				value,
-			}),
-		);
-		const promises: Promise<void>[] = [effects.saveSurveyAnswers(answers)];
-		if (tosContent) promises.push(effects.acceptTos());
-		await Promise.all(promises);
-	} catch {}
 }
 
 async function finishRegistration(
@@ -216,9 +178,17 @@ export function useRegisterForm({
 			onSubmit: applyBillingConfig(registerSchema, billingConfig),
 		},
 		onSubmit: async ({ value }) => {
-			if (!(await ensureRegistrationOpen(token))) return;
-
-			// SAFETY: every key below except email/password/name is a better-auth additionalField.
+			const registration: RegistrationExtras = {
+				acceptTerms: value.acceptTerms,
+				accountType,
+				invitationToken: token,
+				surveyAnswers: visibleQuestions.map((q) => ({
+					questionId: q.id,
+					value: value.surveyAnswers[q.id] ?? "",
+				})),
+			};
+			// SAFETY: every key below except email/password/name is a better-auth
+			// additionalField or read by registration-gate.ts.
 			const result = await signUp.email({
 				email: value.email,
 				password: value.password,
@@ -230,6 +200,7 @@ export function useRegisterForm({
 				contactConsent: value.contactConsent,
 				...submittedBillingValues(value, billingConfig),
 				country: value.country || undefined,
+				...registration,
 			} as Parameters<typeof signUp.email>[0]);
 
 			if (result.error) {
@@ -242,13 +213,6 @@ export function useRegisterForm({
 			const roleGranted = token
 				? await redeemInvitation(effects, token)
 				: false;
-			const visibleIds = new Set(visibleQuestions.map((q) => q.id));
-			const visibleAnswers = Object.fromEntries(
-				Object.entries(value.surveyAnswers).filter(([id]) =>
-					visibleIds.has(id),
-				),
-			);
-			await persistSurveyAndTos(visibleAnswers, tosContent, effects);
 			await finishRegistration(accountType, effects, navigate, roleGranted);
 		},
 	});

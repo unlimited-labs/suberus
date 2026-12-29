@@ -28,7 +28,12 @@ import {
 	containsAccountData,
 	isLeakedPassword,
 } from "@/features/auth/server/password-policy";
-import { mayRegister } from "@/features/auth/server/registration-gate";
+import {
+	registrationSchema,
+	requireValidRegistration,
+	saveRegistrationAnswers,
+	termsAcceptedAt,
+} from "@/features/auth/server/registration-gate";
 import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
@@ -157,15 +162,18 @@ async function passwordBeingSet(
 	return { password: data.newPassword, owner };
 }
 
-async function requireOpenRegistration(ctx: AuthHookContext): Promise<void> {
-	if (ctx.path !== "/sign-up/email") return;
-	const { data } = signUpBodySchema.safeParse(ctx.body);
-	if (data && !(await mayRegister(data.email))) {
-		throw new APIError("FORBIDDEN", {
-			code: "REGISTRATION_CLOSED",
-			message: "Registration is currently closed",
+async function requireRegistrationRules(ctx: AuthHookContext): Promise<void> {
+	// No request means our own server code: the installer, seeds.
+	if (ctx.path !== "/sign-up/email" || !ctx.request) return;
+	const { data, error } = registrationSchema.safeParse(ctx.body);
+	if (error) {
+		const [issue] = error.issues;
+		throw new APIError("BAD_REQUEST", {
+			code: "REGISTRATION_INCOMPLETE",
+			message: `${issue.path.join(".")}: ${issue.message}`,
 		});
 	}
+	await requireValidRegistration(data);
 }
 
 async function requireStrongPassword(ctx: AuthHookContext): Promise<void> {
@@ -359,7 +367,7 @@ export const auth = betterAuth({
 	hooks: {
 		before: createAuthMiddleware(async (ctx) => {
 			await requireAccountSession(ctx);
-			await requireOpenRegistration(ctx);
+			await requireRegistrationRules(ctx);
 			await requireStrongPassword(ctx);
 		}),
 		after: createAuthMiddleware(async (ctx) => {
@@ -449,6 +457,12 @@ export const auth = betterAuth({
 				input: true,
 				returned: false,
 			},
+			tosAcceptedAt: {
+				type: "date",
+				required: false,
+				input: false,
+				returned: false,
+			},
 			role: {
 				// SAFETY: Object.keys over a generated enum returns exactly its member names.
 				type: Object.keys(UserRole) as (keyof typeof UserRole)[],
@@ -499,8 +513,11 @@ export const auth = betterAuth({
 		},
 		user: {
 			create: {
-				before: async (user) => {
+				before: async (user, ctx) => {
 					const config = await getSetting("BILLING_DETAILS");
+					const { data: registration } = registrationSchema.safeParse(
+						ctx?.body,
+					);
 					const extUser = authUserExtras(user);
 					const lengths = billingColumnsSchema.safeParse(extUser);
 					if (!lengths.success) {
@@ -517,10 +534,22 @@ export const auth = betterAuth({
 							...user,
 							needInvoice: billing.needInvoice,
 							vatId: billing.vatId || undefined,
+							tosAcceptedAt:
+								registration && (await termsAcceptedAt(registration)),
 						},
 					};
 				},
-				after: async (user) => {
+				after: async (user, ctx) => {
+					const { data: registration } = registrationSchema.safeParse(
+						ctx?.body,
+					);
+					if (registration) {
+						// The account already exists here; failing would only hide that.
+						await saveRegistrationAnswers(user.id, registration).catch(
+							(error) =>
+								logger.error("[auth] survey answers not saved:", error),
+						);
+					}
 					await logActivity({
 						type: "USER_REGISTERED",
 						userId: user.id,

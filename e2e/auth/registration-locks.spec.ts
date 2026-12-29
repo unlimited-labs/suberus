@@ -109,8 +109,8 @@ test.describe.serial("Registration deadline & lock", () => {
 			const registerPage = new RegisterPage(page)
 			await page.goto(`/register?token=${invitation.token}`)
 
-			// Rendering the form is not enough — ensureRegistrationOpen re-checks the
-			// lock at submit time and only the token short-circuits it.
+			// Rendering the form is not enough: the server checks the lock again at
+			// sign-up and only the token sent with it lets the invitee through.
 			await registerPage.fillStep1({
 				password: "ValidPassword123!",
 				confirmPassword: "ValidPassword123!",
