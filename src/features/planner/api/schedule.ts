@@ -37,7 +37,8 @@ export const scheduleIssuesQueryOptions = () =>
 export const getScheduleStateFn = createServerFn({ method: "GET" })
 	.middleware([authMiddleware])
 	.handler(async () => {
-		return getScheduleState();
+		const { status } = await getScheduleState();
+		return { status };
 	});
 
 export const scheduleCapacityQueryOptions = () =>

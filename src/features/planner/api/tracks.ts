@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import {
+	adminMiddleware,
 	adminOnlyMiddleware,
-	authMiddleware,
 } from "@/features/auth/server/middleware";
 import {
 	createProgramTrack,
@@ -24,7 +24,7 @@ export const allProgramTracksQueryOptions = () =>
 	});
 
 export const getAllProgramTracksFn = createServerFn({ method: "GET" })
-	.middleware([authMiddleware])
+	.middleware([adminMiddleware])
 	.handler(async () => {
 		return getAllProgramTracks();
 	});
