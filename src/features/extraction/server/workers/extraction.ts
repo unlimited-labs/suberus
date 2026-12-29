@@ -5,6 +5,7 @@ import {
 	extractFromDocx,
 	extractFromPdf,
 } from "@/features/extraction/server/extraction";
+import { purgeOldExtractionJobs } from "@/features/extraction/server/extraction-queue";
 import { logger } from "@/logger.ts";
 import { clientSafeMessage } from "@/shared/errors/sanitize";
 import {
@@ -14,6 +15,8 @@ import {
 } from "@/shared/server/job-progress";
 import { isLastAttempt } from "@/shared/server/queue";
 import { deleteFile, getFileBuffer } from "@/shared/server/storage";
+
+const PURGE_QUEUE = "extraction-purge";
 
 export interface ExtractionJobData {
 	jobId: string;
@@ -31,6 +34,12 @@ export async function handleExtraction(
 	for (const job of jobs) {
 		await processExtractionJob(job);
 	}
+}
+
+async function deleteStagedFile(storageKey: string): Promise<void> {
+	await deleteFile(storageKey).catch((err) => {
+		logger.error("[extraction-worker] failed to delete staged file:", err);
+	});
 }
 
 async function processExtractionJob(
@@ -56,15 +65,16 @@ async function processExtractionJob(
 
 		// SAFETY: the extraction result is a plain JSON object.
 		await completeJob(jobId, result as object);
-		await deleteFile(storageKey).catch((err) => {
-			logger.error("[extraction-worker] failed to delete staged file:", err);
-		});
+		await deleteStagedFile(storageKey);
 		return result;
 	} catch (error) {
 		const message =
 			error instanceof Error ? error.message : "Unknown extraction error";
 		logger.error(`[extraction-worker] ${jobId}: ${message}`);
-		if (isLastAttempt(job)) await failJob(jobId, clientSafeMessage(error));
+		if (isLastAttempt(job)) {
+			await deleteStagedFile(storageKey);
+			await failJob(jobId, clientSafeMessage(error));
+		}
 		throw error;
 	}
 }
@@ -75,4 +85,9 @@ export async function registerExtractionWorker(boss: PgBoss): Promise<void> {
 		{ localConcurrency: 2, includeMetadata: true },
 		handleExtraction,
 	);
+	await boss.work(PURGE_QUEUE, async () => {
+		const count = await purgeOldExtractionJobs();
+		logger.info(`[extraction-worker] purged ${count} old results`);
+	});
+	await boss.schedule(PURGE_QUEUE, "41 * * * *");
 }

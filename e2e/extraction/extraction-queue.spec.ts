@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "path";
 import {
 	setAppSetting,
@@ -10,6 +11,8 @@ import {
 	SAMPLE_PDF,
 	EXTRACTION_FIXTURES_DIR,
 } from "./fixtures";
+import { loginAs } from "../helpers/auth";
+import { REVIEWER_USER } from "../helpers/test-users";
 
 test.describe("Extraction Queue", () => {
 	test.beforeAll(async () => {
@@ -93,5 +96,64 @@ test.describe("Extraction Queue", () => {
 		await extractionPage.submissionPage.fillTitle("Manual Override Title");
 		const title = await extractionPage.getExtractedTitle();
 		expect(title).toBe("Manual Override Title");
+	});
+
+	test("the server refuses a file while switched off and shows a result to its owner only", async ({
+		extractionPage,
+		page,
+	}) => {
+		const serverFnRequest = (method: string, marker: string) =>
+			page.waitForRequest(
+				(r) =>
+					r.method() === method &&
+					r.url().includes("/_serverFn/") &&
+					(method === "GET"
+						? decodeURIComponent(r.url()).includes(marker)
+						: (r.headers()["content-type"] ?? "").includes(marker)),
+			);
+		await extractionPage.gotoFullPaperForm();
+		const uploading = serverFnRequest("POST", "multipart/form-data");
+		const reading = serverFnRequest("GET", "jobId");
+		await extractionPage.uploadFile(SAMPLE_DOCX);
+		const [upload, read] = [await uploading, await reading];
+		await expect(extractionPage.titleInput).not.toHaveValue("");
+		const title = await extractionPage.getExtractedTitle();
+
+		const { "content-type": _, "content-length": __, ...headers } = upload.headers();
+		const uploadAgain = async () => {
+			const response = await page.request.post(upload.url(), {
+				headers: { ...headers, "sec-fetch-site": "same-origin" },
+				multipart: {
+					file: {
+						name: "again.docx",
+						mimeType:
+							"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+						buffer: readFileSync(SAMPLE_DOCX),
+					},
+				},
+			});
+			return response.status();
+		};
+		const readAgain = async () => {
+			const response = await page.request.get(read.url(), {
+				headers: { ...read.headers(), "sec-fetch-site": "same-origin" },
+			});
+			expect(response.status()).toBe(200);
+			return response.text();
+		};
+
+		expect(await uploadAgain()).toBe(200);
+		await setAppSetting("EXTRACTION_ENABLED", false);
+		try {
+			expect(await uploadAgain()).toBe(403);
+		} finally {
+			await setAppSetting("EXTRACTION_ENABLED", true);
+		}
+
+		expect(await readAgain()).toContain(title);
+		await loginAs(page, REVIEWER_USER, { clearCookies: true });
+		const refused = await readAgain();
+		expect(refused).toContain("notFound");
+		expect(refused).not.toContain(title);
 	});
 });

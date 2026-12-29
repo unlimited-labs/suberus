@@ -4,6 +4,7 @@ import { logger } from "@/logger.ts";
 
 const QUEUES = [
 	"extraction",
+	"extraction-purge",
 	"autoplan",
 	"bulk-email",
 	"bulk-email-orphans",
