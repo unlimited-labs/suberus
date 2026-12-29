@@ -45,6 +45,7 @@ describe("server function guards", () => {
 
 // Reachable without signing in, on purpose. Anything else needs a guard.
 const PUBLIC = [
+	"checkInstallLinkFn",
 	"checkInstallStatusFn",
 	"checkVatIdFn",
 	"createAffiliation",

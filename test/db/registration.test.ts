@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auth } from "@/features/auth/server/auth.server";
 import { mayRegister } from "@/features/auth/server/registration-gate";
+import { createEmailToken } from "@/features/auth/server/registration-link";
 import { prisma } from "@/shared/server/db.server";
 import { createUser } from "./fixtures";
 
@@ -73,6 +74,7 @@ describe("a direct POST to the sign-up endpoint", () => {
 					firstName: "Ada",
 					affiliationId,
 					country: "Poland",
+					emailToken: createEmailToken(email),
 					...overrides,
 				}),
 			}),
@@ -113,6 +115,19 @@ describe("a direct POST to the sign-up endpoint", () => {
 		},
 	);
 
+	it("needs the token mailed to that address", async () => {
+		for (const emailToken of [
+			undefined,
+			createEmailToken("other@test.local"),
+		]) {
+			expect(await signUp({ emailToken })).toEqual({
+				status: 400,
+				code: "EMAIL_NOT_CONFIRMED",
+			});
+		}
+		expect(await account()).toBeNull();
+	});
+
 	it("is refused while registration is closed, unless invited", async () => {
 		await setSetting("REGISTRATION_LOCKED", true);
 		await invite(email);
@@ -122,9 +137,12 @@ describe("a direct POST to the sign-up endpoint", () => {
 			code: "REGISTRATION_CLOSED",
 		});
 		expect(await account()).toBeNull();
-		expect((await signUp({ invitationToken: `token-${email}` })).status).toBe(
-			200,
-		);
+		expect(
+			await signUp({
+				emailToken: undefined,
+				invitationToken: `token-${email}`,
+			}),
+		).toMatchObject({ status: 200 });
 	});
 
 	it("needs the terms accepted, and records when", async () => {

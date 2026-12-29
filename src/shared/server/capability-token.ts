@@ -4,8 +4,9 @@ export const UPLOAD_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 export const DOWNLOAD_LINK_TTL_MS = 15 * 60 * 1000;
 
 export const REGISTRATION_LINK_TTL_MS = 24 * 60 * 60 * 1000;
+export const INSTALL_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 
-export type CapabilityPurpose = "up" | "dl" | "dup" | "reg";
+export type CapabilityPurpose = "up" | "dl" | "dup" | "reg" | "install";
 
 export type CapabilityTokenError =
 	| "malformed"

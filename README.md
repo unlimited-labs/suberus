@@ -58,7 +58,7 @@ pnpm db:update
 pnpm dev
 ```
 
-The app is served at **http://localhost:3001**; the first visit opens `/install`, which creates the administrator. Mail sent by the app lands in Mailpit at http://localhost:8025.
+The app is served at **http://localhost:3001**; on an empty database the terminal prints an `[install]` link; open it to create the administrator. Mail sent by the app lands in Mailpit at http://localhost:8025.
 
 The optional services (document extraction, DOCX comparison and PDF generation, autoplan) start with `docker compose up -d`, which builds large images. Then uncomment their `*_API_URL` lines in `.env`.
 
