@@ -14,6 +14,10 @@ import { type FileSummary, fileSummarySelect } from "@/shared/lib/file-summary";
 import { personName } from "@/shared/lib/person-name";
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
+import {
+	canReadAsReviewer,
+	reviewerAccessSelect,
+} from "@/shared/server/file-access-rules";
 import { findAttachment, isAttachmentWindowOpen } from "./review-attachment";
 
 export interface ReviewSubmitData {
@@ -149,6 +153,7 @@ export async function getAssignmentForReview(
 						},
 					},
 					keywords: { include: { keyword: { select: { name: true } } } },
+					reviewAssignments: { select: reviewerAccessSelect },
 					versions: {
 						select: {
 							id: true,
@@ -172,6 +177,10 @@ export async function getAssignmentForReview(
 	if (!assignment) return null;
 
 	if (assignment.reviewerId !== reviewerId) return null;
+	if (assignment.status === "CANCELLED") return null;
+	if (!canReadAsReviewer(assignment.submission.reviewAssignments, reviewerId)) {
+		return null;
+	}
 
 	const { review } = assignment;
 	const attachment = review && (await findAttachment(review.id));

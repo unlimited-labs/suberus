@@ -1,5 +1,9 @@
 import { UserRole } from "@/generated/prisma/enums";
 import { prisma } from "@/shared/server/db.server";
+import {
+	canReadAsReviewer,
+	reviewerAccessSelect,
+} from "@/shared/server/file-access-rules";
 import { getFileBuffer, getFileBufferIfExists } from "@/shared/server/storage";
 import { diffVersionArtifacts, resolveHtmlKeyForVersion } from "./diff-version";
 import { inlineFigures } from "./figure-inline";
@@ -20,14 +24,16 @@ async function canSeeSubmission(
 	if (PRIVILEGED_ROLES.includes(role)) return true;
 	const submission = await prisma.submission.findUnique({
 		where: { id: submissionId },
-		select: { userId: true },
+		select: {
+			userId: true,
+			reviewAssignments: { select: reviewerAccessSelect },
+		},
 	});
-	if (submission?.userId === userId) return true;
-	const assignment = await prisma.reviewAssignment.findFirst({
-		where: { submissionId, reviewerId: userId },
-		select: { id: true },
-	});
-	return assignment !== null;
+	if (!submission) return false;
+	return (
+		submission.userId === userId ||
+		canReadAsReviewer(submission.reviewAssignments, userId)
+	);
 }
 
 async function previousVersionId(

@@ -1,5 +1,5 @@
 import path from "path";
-import { test, expect, createSubmissionWithAssignment, addSubmissionVersions, seedNormalizedPdfVersions } from "./fixtures";
+import { test, expect, createSubmissionWithAssignment, addSubmissionVersions, getPrisma, seedNormalizedPdfVersions } from "./fixtures";
 import { servicesHealthy } from "../helpers/services";
 
 // Tests use reviewer storageState from playwright.config.ts
@@ -255,6 +255,55 @@ test.describe("Reviewer - Double-blind Mode", () => {
 		await expect(page.getByText(/v1\.pdf/)).toBeVisible();
 		await expect(page.getByText(/v2\.pdf/)).toBeVisible();
 	});
+});
+
+test("a reviewer cancelled in round 2 can no longer open the submission", async ({ page, reviewerAssignmentsPage, testRun, cleanup }) => {
+	test.skip(!(await servicesHealthy(process.env.PDF_API_URL, process.env.DOCX_API_URL)), "pdf-api/docx-api sidecars not running");
+	const { submissionId, assignmentId, title } = await createSubmissionWithAssignment({
+		testRunId: testRun.testRunId,
+		title: "Cancelled Reviewer Access Test",
+	});
+	cleanup.track(submissionId);
+	// "fifteen" is only in the second PDF, so it marks the redline response.
+	await seedNormalizedPdfVersions(submissionId, [
+		{ fixturePath: "e2e/reviews/fixtures/redline-v1.pdf", fileName: "v1.pdf", title, content: "First text." },
+		{ fixturePath: "e2e/reviews/fixtures/redline-v2.pdf", fileName: "v2.pdf", title, content: "Second text." },
+	]);
+	const db = getPrisma();
+	const { fileId } = await db.submissionVersion.findFirstOrThrow({ where: { submissionId, version: 2 } });
+	const fileUrl = `/api/files/${fileId}`;
+
+	await reviewerAssignmentsPage.openReviewForm(title);
+	const redlineResponse = page.waitForResponse(
+		async (r) => r.url().includes("/_serverFn/") && (await r.text()).includes("fifteen"),
+	);
+	await page.getByTestId("reviewer-compare-link").click();
+	const redlineRequest = (await redlineResponse).request();
+	const redlineAgain = async () =>
+		(await page.request.get(redlineRequest.url(), { headers: await redlineRequest.allHeaders() })).text();
+	expect(await redlineAgain()).toContain("fifteen");
+	expect((await page.request.get(fileUrl)).status()).toBe(200);
+
+	const { reviewerId } = await db.reviewAssignment.update({
+		where: { id: assignmentId },
+		data: { status: "COMPLETED" },
+	});
+	await db.reviewAssignment.create({
+		data: { submissionId, reviewerId, round: 2, status: "CANCELLED", orderIndex: 0 },
+	});
+
+	const refused = await redlineAgain();
+	expect(refused).toContain("unavailable");
+	expect(refused).not.toContain("fifteen");
+	expect((await page.request.get(fileUrl)).status()).toBe(403);
+
+	await page.goto(`/reviews/${assignmentId}`);
+	await expect(page.getByText("Review Not Found")).toBeVisible();
+
+	await reviewerAssignmentsPage.goto();
+	const rows = page.getByTestId("assignment-row").filter({ visible: true, hasText: title });
+	await expect(rows).toHaveCount(2);
+	await expect(rows.getByRole("link", { name: /Review$/ })).toHaveCount(0);
 });
 
 test.describe("Reviewer - Attachment", () => {
