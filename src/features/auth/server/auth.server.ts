@@ -254,10 +254,12 @@ async function dropAccessGrantedBefore(user: {
 	});
 }
 
-async function onEmailVerified(user: {
+async function recordVerifiedEmail(user: {
 	id: string;
 	email: string;
+	emailVerified: boolean;
 }): Promise<void> {
+	if (!user.emailVerified) return;
 	await linkCoAuthorsByEmail(user.email, user.id);
 	const alreadyLogged = await prisma.activityLog.findFirst({
 		where: { userId: user.id, type: "USER_EMAIL_VERIFIED" },
@@ -604,7 +606,7 @@ export const auth = betterAuth({
 						userId: user.id,
 						detail: activityDetail("USER_REGISTERED", { email: user.email }),
 					});
-					if (user.emailVerified) await onEmailVerified(user);
+					await recordVerifiedEmail(user);
 					const extUser = authUserExtras(user);
 					checkVatIdInBackground(extUser.vatId);
 					void sendEmail("ACCOUNT_CREATED", user.email, {
@@ -631,7 +633,7 @@ export const auth = betterAuth({
 			},
 			update: {
 				after: async (user) => {
-					if (user.emailVerified) await onEmailVerified(user);
+					await recordVerifiedEmail(user);
 				},
 			},
 		},
