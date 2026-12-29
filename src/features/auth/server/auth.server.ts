@@ -38,8 +38,8 @@ import { revokeUserAccess } from "@/features/auth/server/revoke-access";
 import { sendSecurityNotice } from "@/features/auth/server/security-notice";
 import {
 	clearSignInAttempts,
-	delaySignIn,
-} from "@/features/auth/server/sign-in-delay";
+	limitSignIn,
+} from "@/features/auth/server/sign-in-attempts";
 import { participantBillingWrite } from "@/features/settings/billing-details-rules";
 import { getSetting } from "@/features/settings/server/settings";
 import { checkVatIdInBackground } from "@/features/settings/server/vat-id-check";
@@ -53,7 +53,11 @@ import {
 import { prisma } from "@/shared/server/db.server";
 import { sendEmail } from "@/shared/server/email";
 import { linkCoAuthorsByEmail } from "@/shared/server/link-coauthors";
-import { clientIpOptions, rateLimitsEnabled } from "@/shared/server/rate-limit";
+import {
+	clientIpOptions,
+	clientKey,
+	rateLimitsEnabled,
+} from "@/shared/server/rate-limit";
 
 import "dotenv/config";
 
@@ -377,7 +381,7 @@ export const auth = betterAuth({
 	hooks: {
 		before: createAuthMiddleware(async (ctx) => {
 			const email = signInEmail(ctx);
-			if (email) await delaySignIn(email);
+			if (email) await limitSignIn(email, clientKey(ctx.request));
 			await requireAccountSession(ctx);
 			await requireRegistrationRules(ctx);
 			await requireStrongPassword(ctx);
