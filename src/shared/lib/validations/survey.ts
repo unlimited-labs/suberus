@@ -31,8 +31,9 @@ export const surveyQuestionFormSchema = z
 		}
 	});
 
+// A multi-select answer is the JSON of every chosen option, so it outgrows one text field.
 export const surveyAnswersSchema = z
-	.array(z.object({ questionId: z.uuid(), value: z.string().max(500) }))
+	.array(z.object({ questionId: z.uuid(), value: z.string().max(5000) }))
 	.max(200);
 
 export type SurveyQuestionFormValues = z.infer<typeof surveyQuestionFormSchema>;

@@ -7,7 +7,6 @@ import {
 } from "@/features/auth/server/middleware";
 import { getSetting } from "@/features/settings/server/settings";
 import {
-	acceptTos,
 	createSurveyQuestion,
 	deleteSurveyQuestion,
 	getSurveyQuestions,
@@ -155,13 +154,6 @@ export const saveAdminUserSurveyAnswersFn = createServerFn({ method: "POST" })
 	)
 	.handler(async ({ data }) => {
 		await upsertSurveyAnswers(data.userId, data.answers);
-		return { success: true };
-	});
-
-export const acceptTosFn = createServerFn({ method: "POST" })
-	.middleware([authMiddleware])
-	.handler(async ({ context }) => {
-		await acceptTos(context.user.id);
 		return { success: true };
 	});
 
